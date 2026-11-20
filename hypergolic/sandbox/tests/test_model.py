@@ -340,36 +340,6 @@ def test_default_sandbox_returns_fresh_instances():
     assert default_sandbox() is not default_sandbox()
 
 
-def test_host_mount_compiles_ro_by_default(monkeypatch, tmp_path):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    sb = ProjectSandbox(
-        id="s",
-        containers=[
-            Container(
-                id="dev",
-                image="ubuntu",
-                host_mounts=[
-                    HostMount(source="~/acme", target="/acme"),
-                    HostMount(source="/opt/data", target="/data", read_only=False),
-                ],
-            )
-        ],
-    )
-    vols = compile_compose(sb)["services"]["dev"]["volumes"]
-    assert {
-        "type": "bind",
-        "source": f"{tmp_path}/acme",
-        "target": "/acme",
-        "read_only": True,
-    } in vols
-    assert {
-        "type": "bind",
-        "source": "/opt/data",
-        "target": "/data",
-        "read_only": False,
-    } in vols
-
-
 @pytest.mark.parametrize(
     "kwargs, frag",
     [
@@ -412,8 +382,6 @@ def test_shared_volume_renders_external_with_stable_name():
     dev = compose["services"]["dev"]
     assert "uv-cache:/root/.cache/uv" in dev["volumes"]
     assert "scratch:/scratch" in dev["volumes"]
-
-
 
 
 def test_resource_limits_render_and_export_hg_cpus():

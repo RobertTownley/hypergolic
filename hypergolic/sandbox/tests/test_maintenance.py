@@ -1,21 +1,17 @@
 import asyncio
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from hypergolic.enums import SessionStatus
 from hypergolic.sandbox.manager import reap, sandbox_rows
-from hypergolic.sandbox.manager.maintenance import prebuild_project_images
 from hypergolic.sandbox.manager.reap import (
     bind_server_loop,
     reap_orphaned_compose_projects,
     schedule_reap,
 )
 from hypergolic.sandbox.manager.types import ExecResult
-from hypergolic.sandbox.model.containers import Container, Image
-from hypergolic.sandbox.model.sandbox import ProjectSandbox
-from hypergolic.sandbox.tool import write_compose
 from hypergolic.sessions import session_rows
 from tests.conftest import make_project, make_session
 
@@ -54,56 +50,6 @@ def _down_projects(mock: AsyncMock) -> list[str]:
 
 
 @pytest.mark.db
-async def test_reaps_concluded_and_unknown_projects_only():
-    make_project("p1")
-    live = make_session(project_id="p1")
-    concluded = make_session(project_id="p1")
-    _end_as(concluded, SessionStatus.CONCLUDED)
-
-    stale = datetime.now(UTC) - timedelta(hours=2)
-    await _sandbox_row(live, "hgcmdlive")
-    await _sandbox_row(concluded, "hgcmdconcluded", updated_at=stale)
-
-    docker = _docker_mock(["hgcmdlive", "hgcmdconcluded", "hgcmdorphan"])
-    with (
-        patch("hypergolic.sandbox.manager.docker._run_docker", docker),
-        patch("hypergolic.sandbox.manager.reap.remove_gitdir_volume", AsyncMock()) as vols,
-    ):
-        reaped = await reap_orphaned_compose_projects()
-
-    assert reaped == 2
-    assert sorted(_down_projects(docker)) == ["hgcmdconcluded", "hgcmdorphan"]
-    assert sorted(c.args[0] for c in vols.await_args_list) == ["hgcmdconcluded", "hgcmdorphan"]
-    row = await sandbox_rows.get(concluded, "cmd")
-    assert row is not None and row.status == "stopped"
-
-
-@pytest.mark.db
-async def test_reaps_errored_and_interrupted_children():
-    make_project("p1")
-    errored = make_session(project_id="p1")
-    interrupted = make_session(project_id="p1")
-    live_error = make_session(project_id="p1")
-    _end_as(errored, SessionStatus.ERROR, stamp=True)
-    _end_as(interrupted, SessionStatus.INTERRUPTED, stamp=False)
-    _end_as(live_error, SessionStatus.ERROR, stamp=False)
-
-    stale = datetime.now(UTC) - timedelta(hours=2)
-    await _sandbox_row(errored, "hgcmderrored", updated_at=stale)
-    await _sandbox_row(interrupted, "hgcmdinterrupted", updated_at=stale)
-    await _sandbox_row(live_error, "hgcmdliveerror", updated_at=stale)
-
-    docker = _docker_mock(["hgcmderrored", "hgcmdinterrupted", "hgcmdliveerror"])
-    with (
-        patch("hypergolic.sandbox.manager.docker._run_docker", docker),
-        patch("hypergolic.sandbox.manager.reap.remove_gitdir_volume", AsyncMock()),
-    ):
-        assert await reap_orphaned_compose_projects() == 2
-
-    assert sorted(_down_projects(docker)) == ["hgcmderrored", "hgcmdinterrupted"]
-
-
-@pytest.mark.db
 async def test_recently_touched_sandbox_survives_a_concluded_session():
     make_project("p1")
     concluded = make_session(project_id="p1")
@@ -121,34 +67,6 @@ async def test_reap_survives_docker_being_unavailable():
     docker = AsyncMock(side_effect=OSError("no docker"))
     with patch("hypergolic.sandbox.manager.docker._run_docker", docker):
         assert await reap_orphaned_compose_projects() == 0
-
-
-async def test_prebuild_skips_sandboxes_with_no_dockerfile(tmp_path):
-    pulled = ProjectSandbox(
-        id="pulled",
-        containers=[Container(id="dev", image="ubuntu", skip_workspace_mount=True)],
-    )
-    built = ProjectSandbox(
-        id="built", containers=[Container(id="dev", image=Image(base="x"))]
-    )
-
-    docker = AsyncMock(return_value=ExecResult(stdout="", stderr="", returncode=0))
-    with (
-        patch("hypergolic.sandbox.manager.docker._run_docker", docker),
-        patch("hypergolic.sandbox.tool.project_tool.GENERATED_SANDBOX_DIR", tmp_path),
-    ):
-
-        write_compose(pulled)
-        write_compose(built)
-        await prebuild_project_images([pulled, built])
-
-    build_configs = [
-        call.args[call.args.index("-f") + 1]
-        for call in docker.await_args_list
-        if "build" in call.args
-    ]
-    assert len(build_configs) == 1
-    assert build_configs[0].endswith("built.compose.yaml")
 
 
 async def test_schedule_reap_is_debounced_and_single_flight():

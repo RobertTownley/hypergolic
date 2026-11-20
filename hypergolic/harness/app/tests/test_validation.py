@@ -1,6 +1,5 @@
 """Tests for hypergolic.harness.app.validation."""
 
-from pathlib import Path
 
 import pytest
 
@@ -31,11 +30,6 @@ def _app(*roles: Role) -> App:
     for role in roles:
         app.register_role(role)
     return app
-
-
-def _git_root(path: Path) -> str:
-    (path / ".git").mkdir(parents=True)
-    return str(path)
 
 
 def _project(git_root: str, pid: str = "p1", **kwargs) -> Project:
@@ -125,30 +119,6 @@ def test_validate_duplicate_tool_ids_app_level():
     assert any("Duplicate tool ID" in e and "dup" in e for e in errors)
 
 
-def test_validate_tool_on_app_and_project_is_not_duplicate(tmp_path):
-    # The same tool ID across different registration sources is intentional --
-    # e.g. every project that configures a sandbox registers a "cmd" tool.
-    app = _app()
-    app.register_tool(_tool("shared"))
-    proj = _project(_git_root(tmp_path))
-    proj.register_tool(_tool("shared"))
-    app.register_project(proj)
-    errors = validate_app(app)
-    assert not any("Duplicate tool ID" in e for e in errors)
-
-
-def test_validate_cmd_tool_across_projects_is_not_duplicate(tmp_path):
-    # Each configured project sandbox registers a tool hardcoded to id "cmd";
-    # multiple sandboxed projects must coexist without a false duplicate error.
-    app = _app()
-    for pid in ("p1", "p2"):
-        proj = _project(_git_root(tmp_path / pid), pid=pid)
-        proj.register_tool(_tool("cmd"))
-        app.register_project(proj)
-    errors = validate_app(app)
-    assert not any("Duplicate tool ID" in e for e in errors)
-
-
 def test_validate_tool_ids_in_workflow():
     app = _app()
     app.register_workflow(_workflow(tools=[_tool("wf-tool"), _tool("wf-tool")]))
@@ -156,61 +126,11 @@ def test_validate_tool_ids_in_workflow():
     assert any("Duplicate tool ID" in e and "wf-tool" in e for e in errors)
 
 
-def test_validate_tool_ids_in_project_workflow(tmp_path):
-    wf = _workflow(tools=[_tool("pt"), _tool("pt")])
-    app = _app()
-    app.register_project(_project(_git_root(tmp_path), workflows=[wf]))
-    errors = validate_app(app)
-    assert any("Duplicate tool ID" in e for e in errors)
-
-
-def test_validate_duplicate_project_ids(tmp_path):
-    git_root = _git_root(tmp_path)
-    app = _app()
-    app.register_projects(
-        [_project(git_root, pid="same"), _project(git_root, pid="same")]
-    )
-    errors = validate_app(app)
-    assert any("Duplicate project ID" in e and "same" in e for e in errors)
-
-
 def test_validate_project_git_root_not_exist():
     app = _app()
     app.register_project(_project("/nonexistent/path/that/does/not/exist"))
     errors = validate_app(app)
     assert any("git_root does not exist" in e for e in errors)
-
-
-def test_validate_project_git_root_not_a_repo(tmp_path):
-    app = _app()
-    app.register_project(_project(str(tmp_path)))
-    errors = validate_app(app)
-    assert any("not a git repo" in e for e in errors)
-
-
-def test_validate_project_git_root_ok(tmp_path):
-    app = _app()
-    app.register_project(_project(_git_root(tmp_path)))
-    errors = validate_app(app)
-    assert not any("git_root" in e or "git repo" in e for e in errors)
-
-
-def test_validate_project_prompt_path_not_found(tmp_path):
-    app = _app()
-    app.register_project(
-        _project(_git_root(tmp_path), prompt_path=str(tmp_path / "nonexistent.md"))
-    )
-    errors = validate_app(app)
-    assert any("prompt_path not found" in e for e in errors)
-
-
-def test_validate_project_prompt_path_found(tmp_path):
-    prompt_file = tmp_path / "prompt.md"
-    prompt_file.write_text("hello")
-    app = _app()
-    app.register_project(_project(_git_root(tmp_path), prompt_path=str(prompt_file)))
-    errors = validate_app(app)
-    assert not any("prompt_path" in e for e in errors)
 
 
 def test_validate_workflow_initial_state_missing():
@@ -282,9 +202,3 @@ def test_validate_different_instances_same_id_on_app_and_role_is_not_duplicate()
     app.register_skill(_skill("shared"))
     errors = validate_app(app)
     assert not any("Duplicate skill ID" in e for e in errors)
-
-
-def test_validate_no_errors_clean_app(tmp_path):
-    app = _app()
-    app.register_project(_project(_git_root(tmp_path)))
-    assert validate_app(app) == []

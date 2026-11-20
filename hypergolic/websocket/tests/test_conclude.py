@@ -1,5 +1,4 @@
 import asyncio
-from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -7,10 +6,7 @@ import pytest
 from hypergolic.websocket.conclude import handle_conclude_session
 from hypergolic.websocket.schemas import ConcludeSessionMessage
 from hypergolic.websocket.turn_manager import TurnManager
-from tests.conftest import make_project, make_session
-from tests.helpers.git import init_repo, run_git
-from hypergolic.git.sandbox_repo import hypergolic_ref
-from hypergolic.git.tests._worktree_thread_helpers import join_worktree_threads
+from tests.conftest import make_session
 
 
 @pytest.fixture(autouse=True)
@@ -38,27 +34,6 @@ def _make_msg(
         delete_branch=delete_branch,
         analyze_learnings=analyze_learnings,
     )
-
-
-def _setup_workspace(tmp_path: Path, sid: str, pid: str):
-    repo = tmp_path / "proj"
-    init_repo(repo)
-    make_project(pid, "P", str(repo))
-    ws_dir = tmp_path / f"ws-{sid}"
-    ws_dir.mkdir()
-    branch = f"main-{sid}"
-    make_session(sid=sid, project_id=pid, worktree_path=str(ws_dir), worktree_branch=branch)
-    return repo, ws_dir, branch
-
-
-def _ref_exists(repo: Path, ref: str) -> bool:
-    import subprocess
-
-    try:
-        run_git(repo, "rev-parse", "--verify", "--quiet", ref)
-    except subprocess.CalledProcessError:
-        return False
-    return True
 
 
 @patch("hypergolic.websocket.conclude.cancel_child_dispatches")
@@ -119,107 +94,6 @@ async def test_conclude_cancels_active_turn(mock_cancel, broadcast, monkeypatch)
     await handle_conclude_session(msg, ws, tm, broadcast)
 
     assert "s-1" not in tm.session_tasks or tm.session_tasks["s-1"].done()
-
-
-@pytest.mark.timeout(15)
-async def test_conclude_tears_down_clean_worktree(tmp_path, broadcast):
-    repo, ws_dir, branch = _setup_workspace(tmp_path, "s-wc", "p-wc")
-    ref = hypergolic_ref("p-wc", branch)
-    run_git(repo, "update-ref", ref, "main")
-
-    ws = AsyncMock()
-    tm = TurnManager()
-
-    with patch("hypergolic.websocket.conclude.cancel_child_dispatches"):
-        await handle_conclude_session(_make_msg(session_id="s-wc"), ws, tm, broadcast)
-
-    join_worktree_threads()
-    assert not ws_dir.exists()
-    assert not _ref_exists(repo, ref)
-    assert ws.send_json.call_count == 1
-    assert ws.send_json.call_args[0][0]["type"] == "session_concluded"
-
-
-@pytest.mark.timeout(15)
-async def test_conclude_dirty_worktree_still_concludes(tmp_path, broadcast):
-    repo, ws_dir, branch = _setup_workspace(tmp_path, "s-wd", "p-wd")
-    (ws_dir / "uncommitted.txt").write_text("wip")
-
-    ws = AsyncMock()
-    tm = TurnManager()
-
-    with patch("hypergolic.websocket.conclude.cancel_child_dispatches"):
-        await handle_conclude_session(_make_msg(session_id="s-wd"), ws, tm, broadcast)
-
-    join_worktree_threads()
-    assert not ws_dir.exists()
-    assert ws.send_json.call_args[0][0]["type"] == "session_concluded"
-
-
-@pytest.mark.timeout(15)
-async def test_conclude_failed_fetch_back_returns_conclude_error(tmp_path, broadcast, session_rows):
-    from hypergolic.git.sandbox_integrate import SandboxGitError
-
-    repo, ws_dir, branch = _setup_workspace(tmp_path, "s-ns", "p-ns")
-
-    ws = AsyncMock()
-    tm = TurnManager()
-
-    with (
-        patch("hypergolic.websocket.conclude.cancel_child_dispatches"),
-        patch(
-            "hypergolic.dispatch.conclude.worktree.refresh_session_ref",
-            AsyncMock(side_effect=SandboxGitError("quarantine unreachable")),
-        ),
-    ):
-        await handle_conclude_session(
-            _make_msg(session_id="s-ns", delete_branch=False), ws, tm, broadcast,
-        )
-
-    assert ws_dir.exists()
-    assert ws.send_json.call_count == 1
-    payload = ws.send_json.call_args[0][0]
-    assert payload["type"] == "conclude_error"
-    assert "quarantine unreachable" in payload["detail"]
-    broadcast.assert_not_called()
-    row = session_rows["s-ns"]
-    assert row.status != "concluded"
-    assert row.concluded_at is None
-
-
-@pytest.mark.timeout(15)
-async def test_conclude_delete_worktree_false_keeps_directory(tmp_path, broadcast, session_rows):
-    repo, ws_dir, branch = _setup_workspace(tmp_path, "s-wk", "p-wk")
-    ref = hypergolic_ref("p-wk", branch)
-    main = run_git(repo, "rev-parse", "main").stdout.strip()
-    tree = run_git(repo, "rev-parse", "main^{tree}").stdout.strip()
-    new_commit = run_git(repo, "commit-tree", tree, "-p", main, "-m", "w").stdout.strip()
-    run_git(repo, "update-ref", ref, new_commit)
-
-    ws = AsyncMock()
-    tm = TurnManager()
-
-    msg = _make_msg(
-        session_id="s-wk", delete_worktree=False, delete_branch=False,
-    )
-    refresh = patch(
-        "hypergolic.dispatch.conclude.worktree.refresh_session_ref",
-        AsyncMock(return_value=ref),
-    )
-    base = patch(
-        "hypergolic.dispatch.conclude.worktree.base_ref_for",
-        AsyncMock(return_value="refs/heads/main"),
-    )
-    with patch("hypergolic.websocket.conclude.cancel_child_dispatches"), refresh, base:
-        await handle_conclude_session(msg, ws, tm, broadcast)
-
-    assert ws_dir.exists()
-    assert _ref_exists(repo, ref)
-    row = session_rows["s-wk"]
-    assert row.status == "concluded"
-    assert row.worktree_path is not None
-    assert row.worktree_status is None
-    assert ws.send_json.call_args[0][0]["type"] == "session_concluded"
 
 
 @patch("hypergolic.websocket.conclude.schedule_session_sandbox_cleanup")

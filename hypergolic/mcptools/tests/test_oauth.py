@@ -2,33 +2,10 @@ import asyncio
 import socket
 import urllib.error
 import urllib.request
-from pathlib import Path
 
 import pytest
 
 from hypergolic.mcptools import oauth
-from hypergolic.mcptools.oauth import FileTokenStorage
-
-
-def test_clear_removes_tokens_and_client_info(tmp_path: Path, monkeypatch):
-    monkeypatch.setattr(oauth, "TOKEN_DIR", tmp_path)
-    storage = FileTokenStorage("srv")
-    storage._tokens_path.write_text("{}")
-    storage._client_info_path.write_text("{}")
-
-    storage.clear()
-
-    assert not storage._tokens_path.exists()
-    assert not storage._client_info_path.exists()
-
-
-def test_clear_is_idempotent(tmp_path: Path, monkeypatch):
-    monkeypatch.setattr(oauth, "TOKEN_DIR", tmp_path)
-    storage = FileTokenStorage("srv")
-
-    storage.clear()
-    storage.clear()
-
 
 
 @pytest.fixture

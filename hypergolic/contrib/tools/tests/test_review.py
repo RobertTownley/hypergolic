@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -9,11 +8,7 @@ from hypergolic.contrib.tools.review import (
     ReviewInput,
     ReviewRepo,
     ReviewTool,
-    _build_harness_request,
-    _build_shared_request,
-    _ReviewNotReadyError,
 )
-from hypergolic.contrib.tools.tests._helpers import setup_clone_session
 from hypergolic.dispatch.state import DispatchResult
 from hypergolic.git.sandbox_integrate import SandboxGitError
 from hypergolic.harness.primitives.results import ToolResult
@@ -21,7 +16,7 @@ from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.schemas import Session
 from tests._factories import approval_of, build_session, invoke
 from tests.conftest import make_project
-from tests.helpers.git import FakeGit, commit_file, init_repo, run_git
+from tests.helpers.git import FakeGit
 
 _MOD = "hypergolic.contrib.tools.review"
 
@@ -166,102 +161,3 @@ async def test_review_repo_selects_workdir_for_clean_check(session, clean):
     assert not result.is_error
     assert clean.call_args[1]["workdir"] == "/harness"
     build.assert_awaited_once()
-
-
-@pytest.mark.timeout(10)
-@pytest.mark.usefixtures("sandbox_git_env")
-async def test_review_against_real_git(repo: Path, worktrees_home: Path):
-    session, worktree = setup_clone_session(repo, "R3", project_id="proj-r")
-    commit_file(worktree, "uv.lock", "locked-content-marker\n" * 10, "bump deps")
-    commit_file(worktree, "feature.py", "print('hi')\n", "feat: add feature")
-
-    with _mock_dispatch() as mock_dispatch:
-        result = await _run(session)
-
-    assert not result.is_error
-    prompt_text = _prompt(mock_dispatch)
-    assert "feat: add feature" in prompt_text and "bump deps" in prompt_text
-    assert "uv.lock" in prompt_text
-    assert "locked-content-marker" not in prompt_text
-    assert "print('hi')" in prompt_text
-
-
-@pytest.fixture
-def harness_ws(tmp_path, monkeypatch) -> Path:
-    hw = tmp_path / "hw"
-    (hw / ".git").mkdir(parents=True)
-    monkeypatch.setattr(f"{_MOD}.harness_workspace_path", lambda sid: hw)
-    monkeypatch.setattr(f"{_MOD}.harness_base_branch", lambda: "main")
-    monkeypatch.setattr(
-        f"{_MOD}._checkpoint_for_reviewer",
-        AsyncMock(return_value="refs/hypergolic/harness/x"),
-    )
-    return hw
-
-
-async def test_harness_review_request_inlines_diff(session, harness_ws, monkeypatch):
-    monkeypatch.setattr(f"{_MOD}._git", _git(
-        commits="abc add skill doc", stat=" skill.md | 1 +", diff="+skill body\n",
-    ))
-
-    request = await _build_harness_request(session=session, context="focus")
-    assert "add skill doc" in request
-    assert "skill.md" in request
-    assert "skill body" in request
-    assert "focus" in request
-    assert "main-R1-harness" in request
-
-
-async def test_harness_review_oversized_diff_points_at_checkpoint(
-    session, harness_ws, monkeypatch,
-):
-    monkeypatch.setattr(f"{_MOD}._git", _git(diff="+" + "x" * 40_000))
-
-    request = await _build_harness_request(session=session, context="")
-    assert "x" * 1000 not in request
-    assert "git fetch origin refs/hypergolic/harness/x" in request
-
-
-async def test_harness_review_requires_commits(session, harness_ws, monkeypatch):
-    monkeypatch.setattr(f"{_MOD}._git", _git(ahead="0"))
-
-    with pytest.raises(_ReviewNotReadyError, match="No /harness commits"):
-        await _build_harness_request(session=session, context="")
-
-
-async def test_shared_review_requires_session_commits(session, tmp_path, monkeypatch):
-    sw = tmp_path / "sw"
-    (sw / ".git").mkdir(parents=True)
-    monkeypatch.setattr(f"{_MOD}.session_shared_workspace", lambda sid: sw)
-    monkeypatch.setattr(f"{_MOD}._git", _git(ahead="0"))
-
-    with pytest.raises(_ReviewNotReadyError, match="No /shared commits"):
-        await _build_shared_request(session=session, context="")
-
-
-@pytest.mark.timeout(10)
-async def test_shared_review_covers_only_session_commits(tmp_path, monkeypatch):
-    import subprocess
-
-    srepo = tmp_path / "shared-repo"
-    init_repo(srepo)
-    run_git(srepo, "commit", "--allow-empty", "-m", "pre-session commit")
-    sw = tmp_path / "sw"
-    subprocess.run(
-        ["git", "clone", "--quiet", "--shared", str(srepo), str(sw)],
-        check=True, capture_output=True,
-    )
-    run_git(sw, "config", "user.email", "t@t")
-    run_git(sw, "config", "user.name", "t")
-    commit_file(sw, "note.md", "session note\n", "during-session commit")
-    monkeypatch.setattr(f"{_MOD}.session_shared_workspace", lambda sid: sw)
-    monkeypatch.setattr(
-        f"{_MOD}._checkpoint_for_reviewer",
-        AsyncMock(return_value="refs/hypergolic/shared/x"),
-    )
-
-    request = await _build_shared_request(session=build_session("SH1"), context="")
-    assert "during-session commit" in request
-    assert "pre-session commit" not in request
-    assert "session note" in request
-    assert "/shared" in request

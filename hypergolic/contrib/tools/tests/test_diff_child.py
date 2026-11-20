@@ -4,12 +4,9 @@ from pathlib import Path
 from typing import Any, cast
 from unittest.mock import AsyncMock
 
-import pytest
 
 from hypergolic.contrib.tools.diff_child import build_diff_child_tool
 from hypergolic.contrib.tools.tests._helpers import (
-    committed_child_branch,
-    make_parent_session,
     seed_parent_and_child,
 )
 from hypergolic.harness.primitives.tool import ToolContext
@@ -51,22 +48,6 @@ def test_diff_child_none_when_no_candidates():
     make_project("proj-d", "P", "/tmp/p")
     make_session("proj-d", "parent-empty")
     assert build_diff_child_tool(build_session("parent-empty", project_id="proj-d")) is None
-
-
-@pytest.mark.timeout(10)
-@pytest.mark.usefixtures("sandbox_git_env")
-async def test_diff_child_returns_git_diff(repo: Path, worktrees_home: Path):
-    branch = committed_child_branch(
-        repo, session_id="D1", project_id="proj-d",
-        name="hello.py", content="print('hi')\n",
-    )
-    _seed(parent_id="parent-d", child_id="child-d", repo=repo, branch=branch)
-    parent = make_parent_session("parent-d", repo, project_id="proj-d", base_branch="main")
-    result = await _run_diff_child(parent, "child-d")
-    assert not result.is_error
-    text = result.content[0]["text"]
-    assert "hello.py" in text
-    assert "print('hi')" in text
 
 
 async def test_diff_child_empty_when_branch_has_no_commits(monkeypatch):

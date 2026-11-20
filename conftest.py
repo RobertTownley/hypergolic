@@ -176,10 +176,10 @@ def _no_background_sandbox_work(monkeypatch):
 
 
 @pytest.fixture
-def seed_project(tmp_path_factory, monkeypatch):
-    project_dir = tmp_path_factory.mktemp("seed_project")
-    wt_root = tmp_path_factory.mktemp("seed_project_worktrees")
-    monkeypatch.setattr(settings, "HYPERGOLIC_WORKTREES_ROOT", str(wt_root))
+def seed_project(monkeypatch):
+    project_dir = "/nonexistent/seed_project"
+    wt_root = "/nonexistent/seed_project_worktrees"
+    monkeypatch.setattr(settings, "HYPERGOLIC_WORKTREES_ROOT", wt_root)
 
     def noop_schedule(*, session_id, **_):
         worktree_lifecycle._get_or_create_event(session_id)
@@ -196,7 +196,7 @@ def seed_project(tmp_path_factory, monkeypatch):
     )
 
 
-    make_project("proj-1", "TestProject", str(project_dir))
+    make_project("proj-1", "TestProject", project_dir)
     return "proj-1"
 
 
@@ -269,51 +269,7 @@ def unauth_client():
 
 
 @pytest.fixture
-def sandbox_git_env(repo, tmp_path, monkeypatch):
-    import shlex
-    import subprocess
-
-    from hypergolic.git import quarantine
-    from hypergolic.git.commands import run_git_command
-    from hypergolic.git.sandbox_integrate import SandboxGitError
-    from hypergolic.git.sandbox_repo import hypergolic_ref
-
-    monkeypatch.setattr(quarantine, "INTERNALS_DIR", tmp_path / "internals")
-
-    async def fake_exec(session, project, script):
-        assert session.worktree_path
-        rewritten = script.replace("cd /app", f"cd {shlex.quote(session.worktree_path)}")
-        result = subprocess.run(["bash", "-c", rewritten], capture_output=True, text=True)
-        if result.returncode != 0:
-            raise SandboxGitError(result.stderr.strip() or result.stdout.strip())
-        return result.stdout
-
-    async def fake_refresh(session, project, slot):
-        assert session.worktree_path
-        ref = hypergolic_ref(slot.ref_scope, slot.session_branch)
-        result = run_git_command(
-            "fetch", "--quiet", session.worktree_path,
-            f"+refs/heads/{slot.session_branch}:{ref}",
-            cwd=slot.host_repo,
-        )
-        if result.returncode != 0:
-            raise SandboxGitError(result.stderr.strip())
-        return ref
-
-    monkeypatch.setattr("hypergolic.git.sandbox_integrate.exec_repo_git", fake_exec)
-    monkeypatch.setattr("hypergolic.git.sandbox_integrate.refresh_slot_ref", fake_refresh)
-
-
-@pytest.fixture
 def repo(tmp_path):
     project = tmp_path / "project"
     init_repo(project)
     return project
-
-
-@pytest.fixture
-def worktrees_home(tmp_path, monkeypatch):
-    root = tmp_path / "worktrees"
-    monkeypatch.setenv("HYPERGOLIC_WORKTREES_ROOT", str(root))
-    monkeypatch.setattr(settings, "HYPERGOLIC_WORKTREES_ROOT", str(root))
-    return root

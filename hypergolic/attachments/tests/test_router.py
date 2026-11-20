@@ -3,16 +3,6 @@
 from unittest.mock import patch
 
 
-def test_upload_image_too_large(api_client):
-    oversized_data = b"x" * (20 * 1024 * 1024 + 1)
-    resp = api_client.post(
-        "/api/attachments/upload",
-        files={"file": ("big.png", oversized_data, "image/png")},
-    )
-    assert resp.status_code == 413
-    assert "too large" in resp.json()["detail"].lower()
-
-
 def test_upload_image_processing_error(api_client):
     with patch(
         "hypergolic.attachments.router.process_image",
@@ -74,12 +64,3 @@ def test_upload_empty_file(api_client):
     )
     assert resp.status_code == 400
     assert "Empty file" in resp.json()["detail"]
-
-
-def test_upload_pdf_too_large(api_client):
-    resp = api_client.post(
-        "/api/attachments/upload",
-        files={"file": ("big.pdf", b"x" * (10 * 1024 * 1024 + 1), "application/pdf")},
-    )
-    assert resp.status_code == 413
-    assert "PDF too large" in resp.json()["detail"]

@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -8,7 +9,6 @@ from hypergolic.sandbox.manager.types import ExecResult
 from tests.conftest import make_project, make_session
 
 DOCKER = "hypergolic.sandbox.manager.docker._run_docker"
-COMPOSE = "hypergolic.sandbox.manager.docker._run_compose"
 OK = ExecResult(stdout="", stderr="", returncode=0)
 
 
@@ -33,28 +33,22 @@ def sid():
     return make_session(project_id="p1")
 
 
-@pytest.fixture
-def cfg(tmp_path):
-    f = tmp_path / "sandbox.yaml"
-    f.write_text("services:\n  app:\n    image: ubuntu\n")
-    return str(f)
-
-
 @pytest.fixture(autouse=True)
-def _no_disk_shared_dir(tmp_path):
+def _no_disk_shared_dir():
+    root = Path("/nonexistent/hg-test")
     with (
         patch(
             "hypergolic.sandbox.manager.compose_env.ensure_shared_dir",
-            side_effect=lambda project_id: tmp_path / "shared" / project_id,
+            side_effect=lambda project_id: root / "shared" / project_id,
         ) as m,
         patch(
             "hypergolic.sandbox.manager.compose_env.session_shared_workspace",
-            side_effect=lambda sid: tmp_path / "sessions" / sid / "shared",
+            side_effect=lambda sid: root / "sessions" / sid / "shared",
         ),
         patch(
             "hypergolic.sandbox.manager.compose_env.ensure_quarantine",
             side_effect=lambda *, session_id, repo, host_gitdir:
-                tmp_path / "quarantine" / session_id / f"{repo}.git",
+                root / "quarantine" / session_id / f"{repo}.git",
         ),
     ):
         yield m

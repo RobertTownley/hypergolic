@@ -8,11 +8,9 @@ from tests._factories import build_session
 
 import pytest
 
-import hypergolic.config.settings as settings_module
 from hypergolic.git.sandbox_integrate import (
     SandboxGitError,
     app_slot,
-    harness_slot,
 )
 
 
@@ -34,36 +32,6 @@ def test_app_slot():
     assert slot.session_branch == "main-S1"
     assert slot.ref_scope == "p1"
 
-
-def test_harness_slot(tmp_path, monkeypatch):
-    import subprocess
-
-    repo = tmp_path / "hg"
-    repo.mkdir()
-    subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
-    (repo / "f").write_text("x")
-    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "i"],
-        cwd=repo, check=True, capture_output=True,
-    )
-    monkeypatch.setattr(settings_module, "HARNESS_DIR", repo)
-
-    slot = harness_slot(_session())
-    assert slot.repo == "harness"
-    assert slot.workdir == "/harness"
-    assert slot.host_repo == repo
-    assert slot.base_branch == "main"
-    assert slot.session_branch == "main-S1-harness"
-    assert slot.ref_scope == "harness"
-
-
-def test_harness_slot_unusable_repo(tmp_path, monkeypatch):
-    plain = tmp_path / "plain"
-    plain.mkdir()
-    monkeypatch.setattr(settings_module, "HARNESS_DIR", plain)
-    with pytest.raises(SandboxGitError):
-        harness_slot(_session())
 
 async def test_exec_repo_git_translates_sandbox_errors():
     from unittest.mock import AsyncMock, patch

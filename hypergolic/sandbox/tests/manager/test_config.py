@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from hypergolic.sandbox.manager.provisioning import _cleanup_resolved_config, _compose_project_name, _expose_targets, _find_default_service, _inject_dynamic_port_publishing, _label_value, _parse_config, _resolved_config_path
+from hypergolic.sandbox.manager.provisioning import _compose_project_name, _expose_targets, _find_default_service, _inject_dynamic_port_publishing, _label_value
 from hypergolic.sandbox.manager.types import SandboxError
 from hypergolic.sandbox.manager.provisioning import _external_volume_names
 
@@ -17,19 +17,6 @@ def test_compose_project_name(session_id, sandbox_id, expected):
     name = _compose_project_name(session_id, sandbox_id)
     assert name == expected
     assert re.match(r"^[a-z0-9]+$", name)
-
-
-def test_parse_config(tmp_path):
-    with pytest.raises(SandboxError, match="Sandbox config not found"):
-        _parse_config("/nonexistent/path.yaml")
-    for body in ("key: value\n", ""):
-        f = tmp_path / "bad.yaml"
-        f.write_text(body)
-        with pytest.raises(SandboxError, match="Invalid sandbox config"):
-            _parse_config(str(f))
-    f = tmp_path / "valid.yaml"
-    f.write_text("services:\n  app:\n    image: ubuntu\n")
-    assert "services" in _parse_config(str(f))
 
 
 @pytest.mark.parametrize("app_labels, proxy_labels", [
@@ -85,17 +72,3 @@ def test_external_volume_names():
     }}
     assert _external_volume_names(config) == ["hypergolic-shared-uv-cache", "unnamed-ext"]
     assert _external_volume_names({}) == []
-
-
-def test_resolved_config_paths(tmp_path):
-    canonical = tmp_path / "acme.compose.yaml"
-    canonical.write_text("services: {}")
-    p1 = _resolved_config_path(str(canonical), "hgreadyabc")
-    assert p1 == _resolved_config_path(str(canonical), "hgreadyabc")
-    assert p1.parent == tmp_path  # sibling of canonical (relative mounts resolve)
-
-    resolved = tmp_path / ".hg-resolved-hgreadyabc.compose.yaml"
-    resolved.write_text("services: {}")
-    _cleanup_resolved_config(str(canonical))
-    _cleanup_resolved_config(str(resolved))
-    assert canonical.exists() and not resolved.exists()

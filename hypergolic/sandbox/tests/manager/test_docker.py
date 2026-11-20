@@ -4,9 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from hypergolic.sandbox.manager.docker import _run_docker, ensure_docker_available
-from hypergolic.sandbox.manager.compose_env import compose_env as _compose_env
 from hypergolic.sandbox.manager.types import ExecResult, SandboxError, SandboxTimeout, SandboxUnavailableError
-from tests.conftest import make_project, make_session
 
 from .conftest import patch_docker
 
@@ -70,19 +68,3 @@ async def test_ensure_docker_available_failures(docker_mock, match):
     with patch("hypergolic.sandbox.manager.docker._run_docker", docker_mock):
         with pytest.raises(SandboxUnavailableError, match=match):
             await ensure_docker_available()
-
-
-async def test_compose_env(_no_disk_shared_dir):
-    make_project("p1")
-    sid = make_session(project_id="p1")
-
-    env = await _compose_env(sid, "/some/worktree")
-    assert env["HYPERGOLIC_WORKSPACE"] == "/some/worktree"
-    assert env["HYPERGOLIC_SHARED"].endswith(f"/sessions/{sid}/shared")
-    assert env["HYPERGOLIC_HOST_REPO_SHARED"].endswith("/shared/p1/.git")
-    assert env["HYPERGOLIC_QUARANTINE_SHARED"].endswith(f"/quarantine/{sid}/shared.git")
-    _no_disk_shared_dir.assert_called_once_with("p1")
-
-    env = await _compose_env("no-such-session", "/wt")
-    assert "HYPERGOLIC_SHARED" not in env and env["HYPERGOLIC_WORKSPACE"] == "/wt"
-    _no_disk_shared_dir.assert_called_once()

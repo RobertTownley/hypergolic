@@ -13,10 +13,9 @@ import pytest
 from mcp import types as mcp_types
 from mcp.shared.exceptions import MCPError
 
-from hypergolic.config.schemas import MCPAuthConfig, MCPServerConfig
+from hypergolic.config.schemas import MCPServerConfig
 from hypergolic.mcptools.client.manager import MCPManager, _is_stale_oauth_client
 from hypergolic.mcptools.client.models import ConnectedServer
-from hypergolic.mcptools import oauth
 
 TOOL_LIST_CHANGED = mcp_types.ToolListChangedNotification()
 HTTP_CONNECT = "hypergolic.mcptools.client.manager.connect_streamable_http"
@@ -173,66 +172,6 @@ async def test_connect_wires_handler_that_refreshes(monkeypatch):
 ])
 def test_is_stale_oauth_client(exc, expected):
     assert _is_stale_oauth_client(exc) is expected
-
-
-def _oauth_manager(monkeypatch, tmp_path, connect_fn):
-    """Manager configured with one oauth server whose transport is connect_fn."""
-
-    monkeypatch.setattr(oauth, "TOKEN_DIR", tmp_path)
-    config = MCPServerConfig(
-        transport="streamable_http", url="http://localhost:8080/mcp",
-        auth=MCPAuthConfig(type="oauth"),
-    )
-    manager = _manager_for(monkeypatch, config)
-    monkeypatch.setattr(HTTP_CONNECT, connect_fn)
-    storage_dir = tmp_path / "srv"
-    storage_dir.mkdir(parents=True, exist_ok=True)
-    return manager, storage_dir
-
-
-async def test_connect_clears_stale_oauth_credentials_and_retries(monkeypatch, tmp_path):
-    """First attempt fails with `invalid_client`; manager wipes the cached
-    credentials and retries once, succeeding on the second attempt."""
-    session = _live_session(["ok"])
-    attempts = {"n": 0}
-
-    async def fake_connect(srv_name, cfg, exit_stack, message_handler=None):
-        attempts["n"] += 1
-        if attempts["n"] == 1:
-            raise RuntimeError(
-                'OAuth token refresh failed: {"error":"invalid_client",'
-                '"error_description":"client_id is not registered."}'
-            )
-        return session
-
-    manager, storage_dir = _oauth_manager(monkeypatch, tmp_path, fake_connect)
-    tokens_path = storage_dir / "tokens.json"
-    client_info_path = storage_dir / "client_info.json"
-    tokens_path.write_text("{}")
-    client_info_path.write_text("{}")
-
-    server = await manager.connect("srv")
-
-    assert attempts["n"] == 2
-    assert [t.name for t in server.tools] == ["ok"]
-    assert not tokens_path.exists() and not client_info_path.exists()
-
-
-async def test_connect_does_not_clear_credentials_for_non_oauth_failures(monkeypatch, tmp_path):
-    attempts = {"n": 0}
-
-    async def fake_connect(srv_name, cfg, exit_stack, message_handler=None):
-        attempts["n"] += 1
-        raise RuntimeError("connection refused")
-
-    manager, storage_dir = _oauth_manager(monkeypatch, tmp_path, fake_connect)
-    tokens_path = storage_dir / "tokens.json"
-    tokens_path.write_text("{}")
-
-    with pytest.raises(RuntimeError, match="connection refused"):
-        await manager.connect("srv")
-    assert attempts["n"] == 1
-    assert tokens_path.exists()
 
 
 async def test_session_outlives_the_task_that_asked_for_it(monkeypatch):

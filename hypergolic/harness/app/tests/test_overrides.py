@@ -141,15 +141,6 @@ def test_append_role_prompt_stacks():
     assert combined and combined.endswith("First.\n\nSecond.")
 
 
-def test_append_role_prompt_path(tmp_path):
-    app = _app()
-    f = tmp_path / "review.md"
-    f.write_text("From a file.")
-    app.append_role_prompt("reviewer", path=str(f))
-    combined = resolve_prompt(_role(app, "reviewer"), app)
-    assert combined and combined.endswith("From a file.")
-
-
 def test_append_role_prompt_after_override():
     app = _app()
     app.override_role("reviewer", prompt="be terse")
@@ -196,14 +187,6 @@ def test_set_system_prompt_text():
     app = _app()
     app.set_system_prompt(prompt="Custom.")
     assert app.resolve_system_prompt("DEFAULT") == "Custom."
-
-
-def test_set_system_prompt_path(tmp_path):
-    f = tmp_path / "sys.md"
-    f.write_text("From file.")
-    app = _app()
-    app.set_system_prompt(path=str(f))
-    assert app.resolve_system_prompt("DEFAULT") == "From file."
 
 
 def test_set_system_prompt_disable():

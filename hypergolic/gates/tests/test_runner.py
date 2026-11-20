@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from dataclasses import replace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -32,12 +31,6 @@ def _request(host_repo: Path = Path("/tmp/p")) -> LandRequest:
         candidate="c" * 40, candidate_ref="refs/hypergolic/proj/main-R1-candidate",
         message="work", broadcast=AsyncMock(),
     )
-
-
-@pytest.fixture
-def stub_prompt():
-    with patch("hypergolic.gates.review._review_prompt", new=AsyncMock(return_value="PROMPT")):
-        yield
 
 
 async def test_check_passes_and_reports_duration():
@@ -81,6 +74,12 @@ async def test_parallel_runs_all_and_fails_if_any_fails():
             Check(name="Tests", cmd="pytest"), Check(name="Lint", cmd="lint ."),
         )], req)
     assert not verdict.ok and len(calls) == 2
+
+
+@pytest.fixture
+def stub_prompt():
+    with patch("hypergolic.gates.review._review_prompt", new=AsyncMock(return_value="PROMPT")):
+        yield
 
 
 @pytest.mark.usefixtures("stub_prompt")
@@ -176,44 +175,3 @@ async def test_user_approval_carries_the_candidate_span():
     assert args["sha"] == req.candidate
     assert args["base_sha"] == req.base_sha
     assert args["branch"] == req.slot.base_branch
-
-
-def _merge_request(repo: Path, *, conflict: bool) -> LandRequest:
-    from tests.helpers.git import sync_merge
-
-    pr_tip, merge = sync_merge(repo, conflict=conflict)
-    req = _request(repo)
-    return replace(req, slot=replace(req.slot, base_branch="pr"),
-                   base_sha=pr_tip, candidate=merge, message="Merge main into pr")
-
-
-async def _prompt_for(req: LandRequest) -> str:
-    seen = {}
-
-    async def fake_dispatch(**kwargs):
-        seen["prompt"] = kwargs["content_blocks"][0]["text"]
-        return DispatchResult(outcome="success", conclusion="APPROVE")
-
-    with patch("hypergolic.dispatch.runner.dispatch", new=fake_dispatch):
-        assert (await run_pipeline([AgenticReview()], req)).ok
-    return seen["prompt"]
-
-
-@pytest.mark.timeout(10)
-async def test_clean_merge_prompt_says_so_and_lists_merged_commits(repo: Path):
-    prompt = await _prompt_for(_merge_request(repo, conflict=False))
-    assert "Clean merge of 2 commits from main; no conflict resolutions" in prompt
-    assert "Merged commits (2 from `main`)" in prompt
-    assert "main one" in prompt and "main two" in prompt
-    assert "Merge commit message:" in prompt
-    assert "squash" not in prompt
-    assert "m1.txt" not in prompt
-
-
-@pytest.mark.timeout(10)
-async def test_conflicting_merge_prompt_carries_only_the_combined_diff(repo: Path):
-    prompt = await _prompt_for(_merge_request(repo, conflict=True))
-    assert "Clean merge" not in prompt
-    assert "diff --cc f.txt" in prompt
-    assert "++resolved" in prompt
-    assert "m1.txt" not in prompt

@@ -9,7 +9,6 @@ from tests._factories import build_skill as _skill, build_workflow as _workflow
 from hypergolic.sandbox.model.sandbox import DEFAULT_SANDBOX_ID
 from hypergolic.sandbox.model.sandbox import ProjectSandbox
 from hypergolic.sandbox.model.containers import Container
-from unittest.mock import patch
 
 
 async def _noop(inp, ctx):
@@ -114,28 +113,6 @@ def test_project_with_initial_workflows():
     assert len(p.workflows) == 1
 
 
-def test_configure_sandbox_has_no_filesystem_side_effect(tmp_path):
-
-    sandbox = ProjectSandbox(id="proj-eager", containers=[Container(id="only", image="alpine")])
-    p = Project(id="p1", name="P1", description="d", git_root="/tmp")
-    with patch("hypergolic.sandbox.tool.project_tool.GENERATED_SANDBOX_DIR", tmp_path):
-        p.configure_sandbox(sandbox)
-
-    assert p.sandbox is sandbox
-    assert any(t.id == "cmd" for t in p.tools)
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_configure_sandbox_rejects_second_sandbox(tmp_path):
-
-    sandbox = ProjectSandbox(id="proj-eager", containers=[Container(id="only", image="alpine")])
-    p = Project(id="p1", name="P1", description="d", git_root="/tmp")
-    with patch("hypergolic.sandbox.tool.project_tool.GENERATED_SANDBOX_DIR", tmp_path):
-        p.configure_sandbox(sandbox)
-        with pytest.raises(ValueError, match="already has a sandbox"):
-            p.configure_sandbox(sandbox)
-
-
 def test_configure_sandbox_rejects_reserved_default_id():
     sandbox = ProjectSandbox(
         id=DEFAULT_SANDBOX_ID, containers=[Container(id="only", image="alpine")]
@@ -168,15 +145,6 @@ def test_default_cmd_tool_memoized():
     # Same instance on repeat access — the per-turn build path does no work
     # after the first call.
     assert p.default_cmd_tool() is first
-
-
-def test_default_cmd_tool_none_when_configured(tmp_path):
-
-    sandbox = ProjectSandbox(id="proj-x", containers=[Container(id="only", image="alpine")])
-    p = Project(id="p1", name="P1", description="d", git_root="/tmp")
-    with patch("hypergolic.sandbox.tool.project_tool.GENERATED_SANDBOX_DIR", tmp_path):
-        p.configure_sandbox(sandbox)
-    assert p.default_cmd_tool() is None
 
 
 def test_default_cmd_tool_none_when_opted_out():

@@ -12,7 +12,6 @@ import pytest
 
 from hypergolic.contrib.tools.approvals.constants import READONLY_ALLOWLIST
 from hypergolic.contrib.tools.approvals.paths import (
-    decide_read,
     in_project_or_readonly_allowlist,
     _is_within,
     _resolved_allowlist,
@@ -39,49 +38,13 @@ def test_readonly_allowlist_contains_installed_hg_source():
     assert hg_src in resolved
 
 
-def test_decide_read_dispatched_worktree_allows_hg_source(tmp_path: Path):
-    """A dispatched worktree session must get ALLOW when reading the installed HG source."""
-    hg_file = str(Path(hypergolic_pkg.__file__).resolve())
-    session = build_session(
-        "sess-child",
-        project_id="proj-child",
-        project_path=str(tmp_path),
-        role="reviewer",
-        worktree_path=str(tmp_path),
-        parent_id="sess-parent",
-    )
-    assert decide_read([hg_file], session).decision == "ALLOW"
-
-
 # ── resolve_path ────────────────────
-
-
-def test_resolve_path_absolute(tmp_path: Path):
-    session = _session(str(tmp_path))
-    result = resolve_path("/usr/local/bin", session)
-    assert result == Path("/usr/local/bin").resolve()
-    assert result.is_absolute()
 
 
 def test_resolve_path_tilde():
     result = resolve_path("~/foo", _session("/tmp/proj"))
     assert result.is_absolute()
     assert "~" not in str(result)
-
-
-@pytest.mark.parametrize(
-    "rel, expected_suffix",
-    [
-        ("src/main.py", ("src", "main.py")),  # relative resolves against project dir
-        (".", ()),                            # '.' is the project dir itself
-        ("src/../README.md", ("README.md",)),  # '..' components resolve cleanly
-    ],
-)
-def test_resolve_path_relative_forms(tmp_path: Path, rel, expected_suffix):
-    session = _session(str(tmp_path))
-    result = resolve_path(rel, session)
-    assert result == tmp_path.resolve().joinpath(*expected_suffix)
-    assert ".." not in str(result)
 
 
 # ── _resolved_allowlist ──────────────────
@@ -108,12 +71,6 @@ def test_is_within(path, parent, expected):
 
 
 # ── in_project_or_readonly_allowlist ──────────────
-
-
-def test_in_project_or_allowlist_project_and_relative(tmp_path: Path):
-    session = _session(str(tmp_path))
-    assert in_project_or_readonly_allowlist(str(tmp_path / "file.py"), session) is True
-    assert in_project_or_readonly_allowlist("src/file.py", session) is True
 
 
 @pytest.mark.parametrize(

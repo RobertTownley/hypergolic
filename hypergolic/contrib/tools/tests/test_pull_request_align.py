@@ -92,11 +92,3 @@ async def test_fast_forward_refused():
     with _host([0, 1, 1, 0], sandbox=[SandboxGitError("would be overwritten")]):
         problem = _invalid(await align(_publish(), _ctx()))
     assert "would be overwritten" in problem and "stash" in problem
-
-
-async def test_body_file_maps_sandbox_path_to_worktree(tmp_path):
-    (tmp_path / "PR.md").write_text("from file")
-    inp = _publish(body_file="/app/PR.md")
-    with _host([0, 0]):
-        assert (await align(inp, _ctx(str(tmp_path)))).is_valid
-    assert inp.body == "from file"

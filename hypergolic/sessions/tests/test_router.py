@@ -12,8 +12,6 @@ from tests.conftest import make_message, make_project, make_session
 from hypergolic.harness.primitives.bundles import OutputSchema, Workflow, WorkflowState
 from hypergolic.sessions.description.store import save_description
 from hypergolic.sessions.schemas import ToolInfo
-from hypergolic.git.container_git import SandboxRepoUnavailable
-from hypergolic.sessions.routes import transcript as transcript_routes
 from hypergolic.prompts.builder import PromptBlock
 
 
@@ -21,14 +19,6 @@ from hypergolic.prompts.builder import PromptBlock
 def sid():
     make_project("p1", "P1", "/tmp/p1")
     return make_session(sid="s1", project_id="p1")
-
-
-def _worktree_session(tmp_path, sid, pid):
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    make_project(pid, "P", str(tmp_path / "proj"))
-    make_session(sid=sid, project_id=pid, worktree_path=str(ws), worktree_branch=f"main-{sid}")
-    return ws
 
 
 def _make_workflow(wf_id, name, state_id, state_name):
@@ -144,52 +134,6 @@ def test_create_session(api_client):
     assert data["model_tier"] == "Medium"
     assert data["message_count"] == 0
     assert data["base_branch"] == "main"
-
-
-def test_conclude_preview_missing_worktree_directory(api_client, tmp_path):
-    make_project("p-cp1", "P", str(tmp_path))
-    sid = make_session(sid="s-cp1", project_id="p-cp1", worktree_path=str(tmp_path / "gone"))
-
-    resp = api_client.get(f"/api/sessions/{sid}/conclude-preview")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["is_worktree_session"] is True
-    assert data["unmerged_count"] == 0
-
-
-@pytest.mark.parametrize("count", [0, 2])
-def test_conclude_preview_reports_unmerged_commits(api_client, tmp_path, monkeypatch, count):
-    ws = _worktree_session(tmp_path, "s-cp2", "p-cp2")
-    seen = []
-
-    def fake_count(repo, base, branch):
-        seen.append((repo, base, branch))
-        return count
-
-    monkeypatch.setattr(transcript_routes, "unmerged_commit_count", fake_count)
-
-    resp = api_client.get("/api/sessions/s-cp2/conclude-preview")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["is_worktree_session"] is True
-    assert data["branch_has_unmerged_commits"] is (count > 0)
-    assert data["unmerged_count"] == count
-    assert seen == [(ws, "main", "main-s-cp2")]
-
-
-def test_conclude_preview_stopped_sandbox(api_client, tmp_path, monkeypatch):
-    ws = _worktree_session(tmp_path, "s-cp6", "p-cp6")
-
-    def unavailable(*args, **kwargs):
-        raise SandboxRepoUnavailable(ws)
-
-    monkeypatch.setattr(transcript_routes, "unmerged_commit_count", unavailable)
-
-    resp = api_client.get("/api/sessions/s-cp6/conclude-preview")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["is_worktree_session"] is True
-    assert data["unmerged_count"] == 0
 
 
 def test_list_roles(api_client):

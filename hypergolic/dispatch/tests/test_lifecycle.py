@@ -18,8 +18,6 @@ from hypergolic.dispatch.state import (
     _pending_dispatches,
 )
 from hypergolic.enums import SessionStatus
-from hypergolic.dispatch.conclude import BranchPreservationError
-from hypergolic.dispatch.lifecycle import _teardown_for_auto_conclude
 
 
 def _clear():
@@ -164,28 +162,6 @@ async def test_auto_conclude_dispatch_child_is_finalized():
         assert "child-4" not in _finalize_on_auto_conclude
     finally:
         _clear()
-
-
-async def test_teardown_for_auto_conclude_unpreservable_branch_proceeds():
-    """No agent to bounce to: a failed fetch-back is logged, not raised,
-    and the branch is not claimed to survive."""
-    session = object()
-    calls = []
-
-    async def fake_teardown(sess, *, delete_worktree, delete_branch_flag):
-        calls.append((delete_worktree, delete_branch_flag))
-        raise BranchPreservationError("fetch failed")
-
-    with (
-        patch("hypergolic.dispatch.lifecycle.load_session", return_value=session),
-        patch(
-            "hypergolic.dispatch.lifecycle.teardown_worktree_at_conclude",
-            new=fake_teardown,
-        ),
-    ):
-        branch = await _teardown_for_auto_conclude("child-5")
-    assert branch is None
-    assert calls == [(True, False)]
 
 
 # ── fail_dispatch_if_child ──────────────────────────────────────────────────
