@@ -35,7 +35,7 @@ def session_internals_dir(session_id: str) -> Path:
 #              "bedrock", but routes through Mantle, which some models (e.g.
 #              claude-fable-5) require because native Bedrock's 'default' data
 #              retention mode is unavailable for them.
-Provider = Literal["anthropic", "bedrock", "mantle"]
+Provider = Literal["anthropic", "bedrock", "mantle", "gemini"]
 
 
 class Settings(BaseSettings):
@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     # every shim from the server it is supposed to reach.
     HYPERGOLIC_PORT: int = 54322
     HYPERGOLIC_BASE_URL: str = "https://api.anthropic.com"
+    GEMINI_API_KEY: str = ""
+    HYPERGOLIC_GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/"
     # Defaults to the managed Postgres container (hypergolic.db.container);
     # set explicitly to run against any other Postgres. The async runtime
     # uses asyncpg while migrations use psycopg, both derived from this URL.

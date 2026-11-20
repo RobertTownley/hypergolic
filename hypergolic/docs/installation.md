@@ -53,8 +53,8 @@ app = App(
 ```
 
 Tiers you leave out keep their defaults. `provider` is `anthropic`, `bedrock`
-(native AWS Bedrock), or `mantle` (Anthropic's managed AWS gateway); the
-default is `anthropic`. Unset `aws_profile` / `aws_region` use the default AWS
+(native AWS Bedrock), `mantle` (Anthropic's managed AWS gateway), or `gemini` (Google's Gemini
+API, keyed by `GEMINI_API_KEY`); the default is `anthropic`. Unset `aws_profile` / `aws_region` use the default AWS
 credential chain. `max_tokens` (default 64000) caps output per request, and
 `headers` adds HTTP headers to that tier's requests. With AWS SSO, run `aws sso login --profile <name>`
 first. Changes apply after `restart`.

@@ -20,6 +20,7 @@ from hypergolic.providers import (
 from hypergolic.providers import _create_aws_client
 from hypergolic.providers import REQUEST_TIMEOUT
 from hypergolic.providers import tier_to_thinking_config
+from hypergolic.gemini.client import AsyncGemini
 
 
 def _response(text: str = "result") -> MagicMock:
@@ -77,6 +78,17 @@ def test_bedrock_tier_client(fresh_client_cache):
     assert kwargs["aws_profile"] is None
     assert kwargs["max_retries"] == 0
     assert kwargs["timeout"] is REQUEST_TIMEOUT
+
+
+def test_gemini_tier_client(fresh_client_cache):
+    with (
+        _app_with(HIGH=TierModel(id="gemini-4-neon", provider="gemini", headers={"x-a": "1"})),
+        patch.object(settings, "GEMINI_API_KEY", "k"),
+    ):
+        client = client_for_tier(ModelTier.HIGH)
+    assert isinstance(client, AsyncGemini)
+    assert client.messages._http.headers["x-goog-api-key"] == "k"
+    assert client.messages._http.headers["x-a"] == "1"
 
 
 def test_tier_headers_reach_client_and_split_cache(fresh_client_cache):

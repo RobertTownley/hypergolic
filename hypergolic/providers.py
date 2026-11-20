@@ -11,9 +11,10 @@ from anthropic.types import MessageParam, ModelParam, ThinkingConfigParam
 from hypergolic.config.models import DEFAULT_MODELS, TierModel
 from hypergolic.config.settings import Provider, settings
 from hypergolic.enums import ModelTier
+from hypergolic.gemini.client import AsyncGemini
 from hypergolic.harness.app.state import get_app
 
-AsyncClient = AsyncAnthropic | AsyncAnthropicBedrock | AsyncAnthropicBedrockMantle
+AsyncClient = AsyncAnthropic | AsyncAnthropicBedrock | AsyncAnthropicBedrockMantle | AsyncGemini
 
 _AWS_PROVIDERS: frozenset[Provider] = frozenset({"bedrock", "mantle"})
 
@@ -120,6 +121,14 @@ def _create_anthropic_client(client_config: ClientConfig) -> AsyncAnthropic:
     )
 
 
+def _create_gemini_client(client_config: ClientConfig) -> AsyncGemini:
+    return AsyncGemini(httpx2.AsyncClient(
+        base_url=settings.HYPERGOLIC_GEMINI_BASE_URL,
+        headers={"x-goog-api-key": settings.GEMINI_API_KEY, **(client_config["default_headers"] or {})},
+        timeout=REQUEST_TIMEOUT,
+    ))
+
+
 # Cache one client per (event loop, provider configuration): httpx pools bind
 # their primitives to the loop that opens their connections, so a cached
 # client must never cross loops (the CLI runs two — main + broker thread).
@@ -146,7 +155,7 @@ def _cache_key(tier: ModelTier, provider: Provider) -> tuple:
             _bedrock_region_for_tier(tier),
             headers,
         )
-    return ("anthropic", headers)
+    return (provider if provider == "gemini" else "anthropic", headers)
 
 
 def client_for_tier(tier: ModelTier) -> AsyncClient:
@@ -162,6 +171,8 @@ def client_for_tier(tier: ModelTier) -> AsyncClient:
                 aws_profile=bedrock_profile_for_tier(tier),
                 aws_region=_bedrock_region_for_tier(tier),
             )
+        elif provider == "gemini":
+            client = _create_gemini_client(_client_config(tier))
         else:
             client = _create_anthropic_client(_client_config(tier))
         cache[key] = client
