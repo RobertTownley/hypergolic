@@ -11,7 +11,6 @@ DEFAULT_DATABASE_URL = "postgresql://hypergolic:hypergolic@127.0.0.1:54320/hyper
 DEFAULT_OTEL_ENDPOINT = "http://127.0.0.1:54318"
 DEFAULT_GRAFANA_URL = "http://127.0.0.1:54330"
 DEFAULT_TRUNCATE_TOKEN_THRESHOLD = 50_000
-DEFAULT_STRIP_HISTORY_THINKING = False
 DEFAULT_TURN_COMPACTION_FLOOR_TOKENS = 5_000
 
 # Hypergolic's own runtime state that should NOT be exposed to project

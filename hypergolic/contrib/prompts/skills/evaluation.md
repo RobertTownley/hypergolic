@@ -10,7 +10,7 @@ Find the source session with `history`: its recorded shas (`sessions.repo_shas`)
 - Pass a role only when the source session had one. `evaluate` accepts any registered role, including ones you can't `dispatch` (e.g. `reviewer`)
 - To replay a dispatched child (e.g. a reviewer), use its parent's opening message to it as the prompt. It won't get the child rules prompt the original had
 - A harness pin needs the user's approval
-- To test an App setting without a harness commit, add its flag, e.g. `--strip-history-thinking=true` (see `evaluate --help`)
+- To test an App setting without a harness commit, add its flag, e.g. `--truncate-token-threshold=90000` (see `evaluate --help`)
 - To test a role prompt change without a harness commit, write the whole new prompt to a file in your worktree and pass its relative path, e.g. `--role-prompt eval/reviewer.md`; it replaces the child role's prompt
 
 ## Conduct

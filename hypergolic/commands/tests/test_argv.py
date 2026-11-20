@@ -254,12 +254,12 @@ def test_dispatch_leading_operation_word_is_prompt(word):
 
 def test_dispatch_app_override_flags():
     out = parse(_dispatch_tool(), [
-        "fix", "it", "--strip-history-thinking=false", "--truncate-token-threshold", "90000",
+        "fix", "it", "--truncate-token-threshold", "90000",
         "--turn-compaction-floor-tokens=0", "--shape-grep-output=true",
     ])
     assert out.prompt == "fix it"
     assert out.set_values() == {
-        "strip_history_thinking": False, "truncate_token_threshold": 90000,
+        "truncate_token_threshold": 90000,
         "turn_compaction_floor_tokens": 0, "shape_grep_output": True,
     }
 

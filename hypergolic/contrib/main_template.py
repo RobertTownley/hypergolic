@@ -20,7 +20,6 @@ app.use_defaults()
 # app.modify_role("generalist", remove_tools=["host_cmd"], add_skills=[my_skill])
 # app.override_skill("history", prompt_path="~/.hypergolic/prompts/skills/history.md")
 # app.override_tool("git", approval=my_approval_policy)
-# app.override_role("worker", strip_history_thinking=True)  # drop its thinking
 #
 # Override or disable the default (generalist) base system prompt:
 # app.set_system_prompt(prompt="You are a focused coding assistant.")

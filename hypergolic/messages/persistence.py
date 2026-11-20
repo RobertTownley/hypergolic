@@ -6,9 +6,7 @@ from anthropic.types import Message, MessageParam
 from pydantic import BaseModel
 
 from hypergolic.ids import new_id
-from hypergolic.sessions import session_rows
 from hypergolic.messages import message_rows
-from hypergolic.config.settings import DEFAULT_STRIP_HISTORY_THINKING
 from hypergolic.db.models import DBMessage
 from hypergolic.messages.repair import repair_message_sequence, sanitize_tool_input
 from hypergolic.messages.types import (
@@ -19,7 +17,6 @@ from hypergolic.messages.types import (
     EXCLUDED_CONTENT_FIELDS,
     EXCLUDED_FIELDS,
 )
-from hypergolic.harness.app.state import get_app
 
 logger = logging.getLogger(__name__)
 
@@ -34,41 +31,6 @@ def strip_excluded_fields(content: list[Any]) -> list[Any]:
         else:
             cleaned.append(block)
     return cleaned
-
-
-THINKING_BLOCK_TYPES = frozenset({"thinking", "redacted_thinking"})
-THINKING_ELIDED_STUB = "[thinking elided]"
-
-
-def strip_thinking_blocks(messages: list[MessageParam]) -> list[MessageParam]:
-    out: list[MessageParam] = []
-    for msg in messages:
-        content = msg.get("content")
-        if msg["role"] != "assistant" or not isinstance(content, list):
-            out.append(msg)
-            continue
-        kept = [
-            b for b in content
-            if not (isinstance(b, dict) and b.get("type") in THINKING_BLOCK_TYPES)
-        ]
-        if len(kept) == len(content):
-            out.append(msg)
-            continue
-        if not kept:
-            kept = [{"type": "text", "text": THINKING_ELIDED_STUB}]
-        out.append(MessageParam(role=msg["role"], content=cast(Any, kept)))
-    return out
-
-
-def should_strip_thinking(role_id: str | None) -> bool:
-    try:
-        app = get_app()
-    except RuntimeError:
-        return DEFAULT_STRIP_HISTORY_THINKING
-    role = app.get_role(role_id) if role_id is not None else None
-    if role is not None and role.strip_history_thinking is not None:
-        return role.strip_history_thinking
-    return app.strip_history_thinking
 
 
 _SYNTHESIZED_USER_PREFIXES = (
@@ -124,9 +86,6 @@ def _project_survivors(
 
 def load_session_messages(session_id: str) -> list[MessageParam]:
     messages, message_ids = _project_survivors(message_rows.for_session(session_id))
-    session = session_rows.fetch(session_id)
-    if should_strip_thinking(session.role if session else None):
-        messages = strip_thinking_blocks(messages)
     return repair_message_sequence(messages, session_id=session_id, message_ids=message_ids)
 
 

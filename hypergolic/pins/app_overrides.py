@@ -10,9 +10,6 @@ if TYPE_CHECKING:
 
 
 class AppOverrides(BaseModel):
-    strip_history_thinking: bool | None = Field(
-        default=None, description="Override App.strip_history_thinking for the session and every role",
-    )
     truncate_token_threshold: int | None = Field(
         default=None, ge=1, description="Override App.truncate_token_threshold",
     )
@@ -37,9 +34,6 @@ def overridden_app(base: "App", overrides: dict[str, object]) -> "App":
         if name != ROLE_PROMPTS:
             setattr(app, name, value)
     role_updates: dict[str, dict[str, object]] = {r.id: {} for r in base.roles}
-    if "strip_history_thinking" in overrides:
-        for update in role_updates.values():
-            update["strip_history_thinking"] = overrides["strip_history_thinking"]
     prompts = cast("dict[str, str]", overrides.get(ROLE_PROMPTS) or {})
     for role_id, text in prompts.items():
         if role_id in role_updates:

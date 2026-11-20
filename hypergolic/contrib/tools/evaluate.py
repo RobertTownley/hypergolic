@@ -83,7 +83,7 @@ def build_evaluate_tool(role_ids: Iterable[str], receiver_can_read_files: bool =
         argv=evaluate_argv,
         usage=(
             "evaluate [<role>] <prompt...> [--tier T] [--attach PATH] [--project P] [--base B] [--pins JSON] "
-            "[--role-prompt FILE] [--strip-history-thinking=BOOL] [--truncate-token-threshold=N] "
+            "[--role-prompt FILE] [--truncate-token-threshold=N] "
             "[--turn-compaction-floor-tokens=N] [--shape-grep-output=BOOL] | evaluate --reply <child> <text...> | "
             "evaluate --conclude <child> [--keep-branch] | evaluate --resume <request> --outcome "
             "approve|deny|escalate|mock|answer [--message TEXT] [--result TEXT [--error]]"

@@ -13,7 +13,6 @@ from hypergolic.config.models import (
     WorkingHours,
 )
 from hypergolic.config.settings import (
-    DEFAULT_STRIP_HISTORY_THINKING,
     DEFAULT_TRUNCATE_TOKEN_THRESHOLD,
     DEFAULT_TURN_COMPACTION_FLOOR_TOKENS,
 )
@@ -43,7 +42,6 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
     def __init__(
         self,
         truncate_token_threshold: int = DEFAULT_TRUNCATE_TOKEN_THRESHOLD,
-        strip_history_thinking: bool = DEFAULT_STRIP_HISTORY_THINKING,
         default_model_tier: ModelTier = ModelTier.MEDIUM,
         shape_grep_output: bool = True,
         knowledge_distillation: bool = True,
@@ -58,7 +56,6 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
         working_hours_message: str = DEFAULT_WORKING_HOURS_MESSAGE,
     ) -> None:
         self.truncate_token_threshold = truncate_token_threshold
-        self.strip_history_thinking = strip_history_thinking
         self.default_model_tier = default_model_tier
         self.models = {**DEFAULT_MODELS, **(models or {})}
         self.turn_compaction_floor_tokens = turn_compaction_floor_tokens

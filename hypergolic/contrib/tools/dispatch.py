@@ -96,14 +96,14 @@ def build_dispatch_tool(
             "`--outcome answer --message TEXT`, or escalate it to the user. "
             "`dispatch --reply <child> <text>` answers a child that ended its turn; "
             "`dispatch --conclude <child>` ends a child that is not running. Simulated sessions use `evaluate`. "
-            "--strip-history-thinking, --truncate-token-threshold, --turn-compaction-floor-tokens "
+            "--truncate-token-threshold, --turn-compaction-floor-tokens "
             "and --shape-grep-output override those App settings for the new session, on top of a harness pin"
         ),
         input_schema=DispatchInput,
         argv=dispatch_argv,
         usage=(
             "dispatch [<role>] <prompt...> [--tier T] [--attach PATH] [--standalone] [--project P] [--base B] "
-            "[--pins JSON] [--strip-history-thinking=BOOL] [--truncate-token-threshold=N] "
+            "[--pins JSON] [--truncate-token-threshold=N] "
             "[--turn-compaction-floor-tokens=N] [--shape-grep-output=BOOL] | dispatch --reply <child> <text...> | "
             "dispatch --conclude <child> [--keep-branch] | dispatch --resume <request> --outcome "
             "approve|deny|escalate|mock|answer [--message TEXT] [--result TEXT [--error]]"

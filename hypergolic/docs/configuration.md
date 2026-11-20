@@ -134,8 +134,6 @@ from hypergolic import App, ModelTier, SsoConfig
 
 app = App(
     truncate_token_threshold=50_000,               # Token limit before context truncation
-    strip_history_thinking=False,                  # True drops thinking blocks from replayed history
-                                                   # (per-role override: Role(strip_history_thinking=...))
     default_model_tier=ModelTier.MEDIUM,           # Default model tier for sessions
     knowledge_distillation=True,                   # Background knowledge capture (see below)
     knowledge_distillation_prompt=None,            # Custom distillation prompt; "{sid}" = session id
@@ -151,9 +149,8 @@ app = App(
 )
 ```
 
-`dispatch` can change four of these for one new session, on top of a harness pin:
-`--strip-history-thinking=BOOL` (applies to every role too), `--truncate-token-threshold=N`,
-`--turn-compaction-floor-tokens=N` and `--shape-grep-output=BOOL`. The values are stored in
+`dispatch` can change three of these for one new session, on top of a harness pin:
+`--truncate-token-threshold=N`, `--turn-compaction-floor-tokens=N` and `--shape-grep-output=BOOL`. The values are stored in
 `sessions.app_overrides`, so a resumed session keeps them. A session with overrides runs on a copy of
 the App, so a harness reload during that session does not reach it.
 

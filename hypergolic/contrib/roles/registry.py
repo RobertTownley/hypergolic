@@ -47,9 +47,6 @@ reviewer_role = Role(
     name="Reviewer",
     prompt_path=contrib_path("prompts/roles/reviewer.md"),
     skills=REVIEWER_SKILLS,
-    # A reviewer re-reads the same diff every turn; without its own thinking in
-    # history it re-derives the same analysis from scratch each time.
-    strip_history_thinking=False,
 )
 
 researcher_role = Role(
