@@ -11,7 +11,7 @@ import importlib
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from hypergolic.config.models import WEEKDAYS, SsoConfig, TierModel, WorkingHours
+    from hypergolic.config.models import WEEKDAYS, Pricing, SsoConfig, TierModel, WorkingHours
     from hypergolic.enums import ModelTier
     from hypergolic.harness.app.core import App, MCPApprovalPolicy
     from hypergolic.harness.primitives.approval import (
@@ -67,6 +67,7 @@ _EXPORTS = {
     "run_in_project_sandbox": "hypergolic.sandbox.tool.project_exec",
     "ModelTier": "hypergolic.enums",
     "TierModel": "hypergolic.config.models",
+    "Pricing": "hypergolic.config.models",
     "SsoConfig": "hypergolic.config.models",
     "WorkingHours": "hypergolic.config.models",
     "WEEKDAYS": "hypergolic.config.models",
@@ -85,6 +86,7 @@ __all__ = [
     "MarkdownBlock",
     "ModelTier",
     "OutputSchema",
+    "Pricing",
     "Project",
     "Role",
     "Skill",

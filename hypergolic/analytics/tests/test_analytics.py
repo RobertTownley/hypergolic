@@ -4,6 +4,9 @@ from decimal import Decimal
 
 import pytest
 
+from hypergolic import App, ModelTier, Pricing, TierModel
+from hypergolic.harness.app.state import app_context
+
 from hypergolic.analytics.queries import (
     _aggregate_summary_rows,
     _aggregate_timeseries_rows,
@@ -47,6 +50,12 @@ def test_date_filter():
 def test_compute_cost():
     assert compute_cost(1_000_000, 1_000_000, 1_000_000, 1_000_000, "High") == 5.0 + 25.0 + 6.25 + 0.50
     assert compute_cost(1000, 500, 200, 100, "Unknown") == compute_cost(1000, 500, 200, 100, "High")
+
+
+def test_compute_cost_uses_the_tier_models_pricing():
+    pricing = Pricing(input=3.0, output=15.0, cache_write=3.0, cache_read=0.15)
+    with app_context(App(models={ModelTier.HIGH: TierModel(id="m", pricing=pricing)})):
+        assert compute_cost(1_000_000, 1_000_000, 0, 1_000_000, "High") == pytest.approx(18.15)
 
 
 @pytest.mark.parametrize("project_id, cutoff, extra, where_sql, params", [

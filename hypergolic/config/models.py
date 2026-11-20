@@ -7,6 +7,15 @@ from hypergolic.config.settings import Provider
 from hypergolic.enums import ModelTier
 
 
+class Pricing(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    input: float
+    output: float
+    cache_write: float
+    cache_read: float
+
+
 class TierModel(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -16,6 +25,7 @@ class TierModel(BaseModel):
     aws_region: str | None = None
     max_tokens: int = 64_000
     headers: dict[str, str] | None = None
+    pricing: Pricing | None = None
 
 
 class SsoConfig(BaseModel):
@@ -60,4 +70,11 @@ DEFAULT_MODELS: dict[ModelTier, TierModel] = {
     ModelTier.MEDIUM: TierModel(id="claude-sonnet-4-6"),
     ModelTier.HIGH: TierModel(id="claude-opus-4-8"),
     ModelTier.EXTRA_HIGH: TierModel(id="claude-fable-5"),
+}
+
+DEFAULT_PRICING: dict[ModelTier, Pricing] = {
+    ModelTier.LOW: Pricing(input=1.0, output=5.0, cache_write=1.25, cache_read=0.10),
+    ModelTier.MEDIUM: Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30),
+    ModelTier.HIGH: Pricing(input=5.0, output=25.0, cache_write=6.25, cache_read=0.50),
+    ModelTier.EXTRA_HIGH: Pricing(input=10.0, output=50.0, cache_write=12.5, cache_read=1.0),
 }

@@ -14,10 +14,18 @@ export interface WorkingHoursConfig {
   message: string;
 }
 
+export interface Pricing {
+  input: number;
+  output: number;
+  cache_write: number;
+  cache_read: number;
+}
+
 export interface SystemConfig {
   default_model_tier: ModelTier;
   truncate_token_threshold: number;
   working_hours: WorkingHoursConfig | null;
+  pricing: Record<ModelTier, Pricing>;
 }
 
 export async function fetchSystemConfig(): Promise<SystemConfig> {

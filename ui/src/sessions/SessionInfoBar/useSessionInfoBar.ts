@@ -1,20 +1,15 @@
 import { useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { loadSessionContext } from "@/store/sessionsSlice";
+import { selectPricing } from "@/store/uiSlice";
+import type { Pricing } from "@/api/system";
 import { fetchSessionPrompt, fetchSessionSkills } from "@/api/sessions";
 import type { PromptPartInfo, SkillInfo, Session } from "@/types/api";
 import type { TokenTotals, ChildSessionCost } from "@/modals/TokenCostModal";
 
 const EMPTY: string[] = [];
 
-const PRICING: Record<string, { input: number; output: number; cacheWrite: number; cacheRead: number }> = {
-  Low:    { input: 1,  output: 5,   cacheWrite: 1.25, cacheRead: 0.10 },
-  Medium: { input: 3,  output: 15,  cacheWrite: 3.75, cacheRead: 0.30 },
-  High:   { input: 5,  output: 25,  cacheWrite: 6.25, cacheRead: 0.50 },
-  "Extra High": { input: 10, output: 50, cacheWrite: 12.5, cacheRead: 1.0 },
-};
-
-function computeTokenTotals(messages: { usage?: { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number } | null }[], modelTier: string): TokenTotals {
+function computeTokenTotals(messages: { usage?: { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number } | null }[], modelTier: string, rates: Pricing | undefined): TokenTotals {
   let inputTokens = 0;
   let outputTokens = 0;
   let cacheCreation = 0;
@@ -29,11 +24,10 @@ function computeTokenTotals(messages: { usage?: { input_tokens?: number; output_
     }
   }
 
-  const rates = PRICING[modelTier] ?? PRICING.High;
-  const inputCost = (inputTokens / 1_000_000) * rates.input;
-  const outputCost = (outputTokens / 1_000_000) * rates.output;
-  const cacheWriteCost = (cacheCreation / 1_000_000) * rates.cacheWrite;
-  const cacheReadCost = (cacheRead / 1_000_000) * rates.cacheRead;
+  const inputCost = (inputTokens / 1_000_000) * (rates?.input ?? 0);
+  const outputCost = (outputTokens / 1_000_000) * (rates?.output ?? 0);
+  const cacheWriteCost = (cacheCreation / 1_000_000) * (rates?.cache_write ?? 0);
+  const cacheReadCost = (cacheRead / 1_000_000) * (rates?.cache_read ?? 0);
   const totalCost = inputCost + outputCost + cacheWriteCost + cacheReadCost;
 
   return {
@@ -52,13 +46,16 @@ export function useTokenTotals() {
     (s) => (activeSessionId ? s.sessions.entities[activeSessionId]?.model_tier : undefined) ?? "High",
   );
 
-  return useMemo(() => computeTokenTotals(messages, modelTier), [messages, modelTier]);
+  const pricing = useAppSelector(selectPricing);
+
+  return useMemo(() => computeTokenTotals(messages, modelTier, pricing[modelTier]), [messages, modelTier, pricing]);
 }
 
 export function useChildSessionCosts(): { childCosts: ChildSessionCost[]; totalChildCost: number } {
   const activeSessionId = useAppSelector((s) => s.sessions.activeSessionId);
   const entities = useAppSelector((s) => s.sessions.entities);
   const messagesBySessionId = useAppSelector((s) => s.messages.bySessionId);
+  const pricing = useAppSelector(selectPricing);
 
   return useMemo(() => {
     if (!activeSessionId) return { childCosts: [], totalChildCost: 0 };
@@ -71,13 +68,13 @@ export function useChildSessionCosts(): { childCosts: ChildSessionCost[]; totalC
       if (typedSession?.parent_id !== activeSessionId) continue;
       const messages = messagesBySessionId[sessionId] ?? [];
       const modelTier = typedSession.model_tier ?? "High";
-      const totals = computeTokenTotals(messages, modelTier);
+      const totals = computeTokenTotals(messages, modelTier, pricing[modelTier]);
       childCosts.push({ sessionId, modelTier, totals });
       totalChildCost += totals.totalCost;
     }
 
     return { childCosts, totalChildCost };
-  }, [activeSessionId, entities, messagesBySessionId]);
+  }, [activeSessionId, entities, messagesBySessionId, pricing]);
 }
 
 export function useSkills() {

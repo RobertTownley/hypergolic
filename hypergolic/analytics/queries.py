@@ -6,18 +6,8 @@ from sqlalchemy import text
 
 from hypergolic.analytics.schemas import AnalyticsSummary, TimeseriesPoint, ToolCount
 from hypergolic.db.engine import get_db
-
-PRICING = {
-    "Low": {"input": 1.0, "output": 5.0, "cache_write": 1.25, "cache_read": 0.10},
-    "Medium": {"input": 3.0, "output": 15.0, "cache_write": 3.75, "cache_read": 0.30},
-    "High": {"input": 5.0, "output": 25.0, "cache_write": 6.25, "cache_read": 0.50},
-    "Extra High": {
-        "input": 10.0,
-        "output": 50.0,
-        "cache_write": 12.5,
-        "cache_read": 1.0,
-    },
-}
+from hypergolic.enums import ModelTier
+from hypergolic.providers import tier_pricing
 
 
 # Analytics runs raw SQL for JSON aggregation (->> operators,
@@ -60,13 +50,14 @@ def compute_cost(
     cache_read_tokens: int,
     model_tier: str,
 ) -> float:
-    rates = PRICING.get(model_tier, PRICING["High"])
+    tier = next((t for t in ModelTier if t.value == model_tier), ModelTier.HIGH)
+    rates = tier_pricing(tier)
     return (
-        (input_tokens / 1_000_000) * rates["input"]
-        + (output_tokens / 1_000_000) * rates["output"]
-        + (cache_write_tokens / 1_000_000) * rates["cache_write"]
-        + (cache_read_tokens / 1_000_000) * rates["cache_read"]
-    )
+        input_tokens * rates.input
+        + output_tokens * rates.output
+        + cache_write_tokens * rates.cache_write
+        + cache_read_tokens * rates.cache_read
+    ) / 1_000_000
 
 
 def build_where_clause(

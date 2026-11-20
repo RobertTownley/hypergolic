@@ -7,9 +7,10 @@ import webbrowser
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from hypergolic.config.models import WorkingHours
+from hypergolic.config.models import Pricing, WorkingHours
 from hypergolic.enums import ModelTier
 from hypergolic.harness.app.state import get_app
+from hypergolic.providers import tier_pricing
 
 router = APIRouter(prefix="/api/system", tags=["system"])
 
@@ -31,6 +32,7 @@ class SystemConfig(BaseModel):
     default_model_tier: ModelTier
     truncate_token_threshold: int
     working_hours: WorkingHoursConfig | None = None
+    pricing: dict[ModelTier, Pricing]
 
 
 @router.get("/config", response_model=SystemConfig)
@@ -45,6 +47,7 @@ def get_system_config() -> SystemConfig:
             if app.working_hours is None
             else WorkingHoursConfig(windows=list(app.working_hours), message=app.working_hours_message)
         ),
+        pricing={tier: tier_pricing(tier) for tier in ModelTier},
     )
 
 

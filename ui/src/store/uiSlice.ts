@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
 import type { CodeSelectionAttachment, CodeSelection, FileAttachment, ModelTier, SummaryRecallAttachment } from "@/types/api";
-import { fetchSystemConfig, type WorkingHoursConfig } from "@/api/system";
+import { fetchSystemConfig, type Pricing, type WorkingHoursConfig } from "@/api/system";
 import { FALLBACK_TRUNCATION_THRESHOLD } from "@/activity/constants";
 import { setActiveSession, concludeSession } from "@/store/sessionsSlice";
 
@@ -73,6 +73,7 @@ interface UIState {
   defaultModelTier: ModelTier | null;
   truncationThreshold: number | null;
   workingHours: WorkingHoursConfig | null;
+  pricing: Partial<Record<ModelTier, Pricing>>;
   ledgerMode: LedgerMode;
   forkNotice: ForkNotice | null;
 }
@@ -88,6 +89,7 @@ const initialState: UIState = {
   defaultModelTier: null,
   truncationThreshold: null,
   workingHours: null,
+  pricing: {},
   forkNotice: null,
 };
 
@@ -106,6 +108,7 @@ const uiSlice = createSlice({
       state.defaultModelTier = action.payload.default_model_tier;
       state.truncationThreshold = action.payload.truncate_token_threshold;
       state.workingHours = action.payload.working_hours;
+      state.pricing = action.payload.pricing;
     });
     builder.addCase(setActiveSession, (state, action) => {
       if (action.payload) state.leftTab = "git";
@@ -216,6 +219,8 @@ export const selectTruncationThreshold = (state: { ui: UIState }): number =>
 
 export const selectWorkingHours = (state: { ui: UIState }): WorkingHoursConfig | null =>
   state.ui.workingHours;
+
+export const selectPricing = (state: { ui: UIState }): Partial<Record<ModelTier, Pricing>> => state.ui.pricing;
 
 export const selectLedgerMode = (state: { ui: UIState }): LedgerMode => state.ui.ledgerMode;
 

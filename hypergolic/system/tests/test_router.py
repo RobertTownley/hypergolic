@@ -4,7 +4,8 @@ from calendar import Day
 from datetime import time
 from unittest.mock import patch
 
-from hypergolic.config.models import WEEKDAYS, WorkingHours
+from hypergolic import App, Pricing, TierModel
+from hypergolic.config.models import DEFAULT_MODELS, DEFAULT_PRICING, WEEKDAYS, WorkingHours
 from hypergolic.enums import ModelTier
 from hypergolic.harness.app import state as app_state
 
@@ -67,6 +68,7 @@ def test_get_system_config_reflects_app_setting(api_client, monkeypatch):
         default_model_tier = ModelTier.MEDIUM
         truncate_token_threshold = 42_000
         working_hours = None
+        models = DEFAULT_MODELS
 
     monkeypatch.setattr(app_state, "_current_app", _FakeApp())
     resp = api_client.get("/api/system/config")
@@ -89,6 +91,7 @@ def test_get_system_config_serializes_working_hours(api_client, monkeypatch):
                 WorkingHours(start=time(22), end=time(1), days=frozenset({Day.SATURDAY})),
             )
             self.working_hours_message = "Not now"
+            self.models = DEFAULT_MODELS
 
     monkeypatch.setattr(app_state, "_current_app", _FakeApp())
     config = api_client.get("/api/system/config").json()["working_hours"]
@@ -96,3 +99,12 @@ def test_get_system_config_serializes_working_hours(api_client, monkeypatch):
     first, second = config["windows"]
     assert (first["start"], first["end"], sorted(first["days"])) == ("12:00:00", "17:00:00", [0, 1, 2, 3, 4])
     assert (second["start"], second["end"], second["days"]) == ("22:00:00", "01:00:00", [5])
+
+
+def test_get_system_config_prices_each_tier_from_its_model(api_client, monkeypatch):
+    neon = Pricing(input=3.0, output=15.0, cache_write=3.0, cache_read=0.15)
+    app = App(models={ModelTier.HIGH: TierModel(id="gemini-4-neon", provider="gemini", pricing=neon)})
+    monkeypatch.setattr(app_state, "_current_app", app)
+    pricing = api_client.get("/api/system/config").json()["pricing"]
+    assert pricing["High"] == neon.model_dump()
+    assert pricing["Low"] == DEFAULT_PRICING[ModelTier.LOW].model_dump()

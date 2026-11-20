@@ -8,7 +8,7 @@ from anthropic import AsyncAnthropicBedrock
 from anthropic.lib.bedrock import AsyncAnthropicBedrockMantle
 from anthropic.types import MessageParam, ModelParam, ThinkingConfigParam
 
-from hypergolic.config.models import DEFAULT_MODELS, TierModel
+from hypergolic.config.models import DEFAULT_MODELS, DEFAULT_PRICING, Pricing, TierModel
 from hypergolic.config.settings import Provider, settings
 from hypergolic.enums import ModelTier
 from hypergolic.gemini.client import AsyncGemini
@@ -28,6 +28,10 @@ def tier_model(tier: ModelTier) -> TierModel:
         return get_app().models[tier]
     except RuntimeError:
         return DEFAULT_MODELS[tier]
+
+
+def tier_pricing(tier: ModelTier) -> Pricing:
+    return tier_model(tier).pricing or DEFAULT_PRICING[tier]
 
 
 def provider_for_tier(tier: ModelTier) -> Provider:

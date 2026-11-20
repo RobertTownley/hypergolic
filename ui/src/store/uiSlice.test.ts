@@ -28,6 +28,7 @@ const initialState = {
   defaultModelTier: null,
   truncationThreshold: null,
   workingHours: null,
+  pricing: {},
   ledgerMode: "trace" as const,
   forkNotice: null,
 };
