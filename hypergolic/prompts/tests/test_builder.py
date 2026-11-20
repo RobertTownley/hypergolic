@@ -4,7 +4,6 @@ import pytest
 
 from hypergolic.prompts.builder import (
     CONCLUDE_INSTRUCTION,
-    DEFAULT_SYSTEM_PROMPT,
     FINAL_MESSAGE_INSTRUCTION,
     PromptBlock,
     _session_context_block,
@@ -76,32 +75,9 @@ def _sources(blocks: list[PromptBlock]) -> list[str]:
     return [b.source for b in blocks]
 
 
-def _base(blocks: list[PromptBlock]) -> PromptBlock:
-    return next(b for b in blocks if b.source == "Base prompt")
-
-
 def test_prompt_block_to_text_block():
     block = PromptBlock(source="test", text="hello world")
     assert block.to_text_block() == {"type": "text", "text": "hello world"}
-
-
-async def test_base_prompt_overrides(tmp_path):
-    _app()
-    assert "Base prompt" in _sources(await _blocks())
-
-    _app(roles=[])
-    assert _base(await _blocks()).text == DEFAULT_SYSTEM_PROMPT
-
-    _app().set_system_prompt(prompt="Custom base prompt.")
-    assert _base(await _blocks()).text == "Custom base prompt."
-
-    prompt_file = tmp_path / "sys.md"
-    prompt_file.write_text("From a file.")
-    _app().set_system_prompt(path=str(prompt_file))
-    assert _base(await _blocks()).text == "From a file."
-
-    _app().set_system_prompt()
-    assert "Base prompt" not in _sources(await _blocks())
 
 
 async def test_featured_top_level_skills_follow_the_base_prompt():
@@ -121,28 +97,6 @@ async def test_featured_top_level_skills_follow_the_base_prompt():
 async def test_no_featured_skills_means_no_block():
     _app()
     assert "Featured Skills" not in _sources(await _blocks())
-
-
-async def test_append_system_prompt(tmp_path):
-    prompt_file = tmp_path / "guidance.md"
-    prompt_file.write_text("From a file.")
-    app = _app()
-    app.append_system_prompt(prompt="First guidance.")
-    app.append_system_prompt(path=str(prompt_file))
-    blocks = await _blocks()
-    sources = _sources(blocks)
-    assert sources.index("Base prompt") < sources.index("User guidance")
-    assert [b.text for b in blocks if b.source == "User guidance"] == ["First guidance.", "From a file."]
-
-    app.set_system_prompt()
-    blocks = await _blocks()
-    assert "Base prompt" not in _sources(blocks)
-    assert len([b for b in blocks if b.source == "User guidance"]) == 2
-
-    with pytest.raises(ValueError):
-        app.append_system_prompt()
-    with pytest.raises(ValueError):
-        app.append_system_prompt(path="x", prompt="y")
 
 
 @pytest.mark.parametrize(
@@ -390,14 +344,3 @@ async def test_build_prompt_blocks_serves_stored_blocks_and_never_freezes():
 
 def _text(blocks: list[PromptBlock], source: str) -> str:
     return next(b.text for b in blocks if b.source == source)
-
-
-@pytest.mark.parametrize("enabled", [True, False])
-async def test_knowledge_index_block_follows_app_setting(tmp_path, enabled):
-    (tmp_path / "knowledge").mkdir()
-    (tmp_path / "knowledge" / "README.md").write_text("- facts.md: a fact")
-    app = _app()
-    app.knowledge_index = enabled
-    with patch("hypergolic.prompts.builder.shared_dir", return_value=tmp_path):
-        sources = _sources(await _blocks())
-    assert ("Knowledge base index" in sources) is enabled

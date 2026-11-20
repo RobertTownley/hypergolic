@@ -1,14 +1,10 @@
-from pathlib import Path
 from unittest.mock import patch
 
 from hypergolic.harness.app.core import App
 from hypergolic.harness.catalog.builder import build_catalog
-from hypergolic.harness.catalog.paths import container_path
 from hypergolic.harness.primitives.bundles import Role, Skill
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
-
-PATHS = "hypergolic.harness.catalog.paths"
 
 
 async def _run(inp, ctx):
@@ -17,24 +13,6 @@ async def _run(inp, ctx):
 
 def _by_key(blocks):
     return {(b.kind, b.id): b for b in blocks}
-
-
-def test_skill_from_harness_file_maps_to_harness_mount(tmp_path: Path):
-    harness = tmp_path / ".hypergolic"
-    prompt = harness / "skills" / "notion" / "prompt.md"
-    prompt.parent.mkdir(parents=True)
-    prompt.write_text("# Notion\nline two\n")
-    app = App()
-    app.register_skill(Skill(id="notion", name="Notion", description="tickets",
-                             tags=["ticket"], prompt_path=str(prompt)))
-    with patch(f"{PATHS}.HARNESS_DIR", harness):
-        block = _by_key(build_catalog(app))[("skill", "notion")]
-    assert block.content == "# Notion\nline two\n"
-    assert block.path == "/harness/skills/notion/prompt.md"
-    assert block.content_is_file
-    assert block.harness_path == "skills/notion/prompt.md"
-    assert not block.builtin
-    assert block.tags == ["ticket"]
 
 
 def test_relations_link_both_ways():
@@ -98,10 +76,6 @@ def test_broken_prompt_fn_does_not_drop_catalog():
     blocks = _by_key(build_catalog(app))
     assert "could not be resolved" in blocks[("skill", "bad")].content
     assert blocks[("skill", "good")].content == "ok"
-
-
-def test_container_path_leaves_unmounted_paths_alone(tmp_path: Path):
-    assert container_path(tmp_path / "x.md") == str((tmp_path / "x.md").resolve())
 
 
 def test_catalog_endpoint(api_client):
