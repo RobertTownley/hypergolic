@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import type { RoleOutputSpec } from "@/types/api";
 import type { LedgerCall } from "./ledgerModel";
 
 interface LedgerContextValue {
@@ -15,6 +16,10 @@ interface LedgerContextValue {
   viewportRef: RefObject<HTMLDivElement | null>;
   /** The session's turn is in flight, so its pending calls are really pending. */
   live: boolean;
+  /** Declarative UI spec for the active session role's structured output. */
+  roleOutput?: RoleOutputSpec | null;
+  /** Sends a quick-reply option chip as a user message when interactive. */
+  onQuickReply?: (text: string) => void;
   /** The call open in the inspector, if any. */
   inspected: LedgerCall | null;
   inspect: (call: LedgerCall) => void;
@@ -33,11 +38,15 @@ const LedgerContext = createContext<LedgerContextValue | null>(null);
 export function LedgerProvider({
   viewportRef,
   live = false,
+  roleOutput = null,
+  onQuickReply,
   children,
 }: {
   viewportRef: RefObject<HTMLDivElement | null>;
   /** The session's turn is in flight. Pending calls outside one were interrupted. */
   live?: boolean;
+  roleOutput?: RoleOutputSpec | null;
+  onQuickReply?: (text: string) => void;
   children: ReactNode;
 }) {
   const [inspected, setInspected] = useState<LedgerCall | null>(null);
@@ -48,8 +57,17 @@ export function LedgerProvider({
   );
   const closeInspector = useCallback(() => setInspected(null), []);
   const value = useMemo(
-    () => ({ viewportRef, live, inspected, inspect, toggleInspect, closeInspector }),
-    [viewportRef, live, inspected, inspect, toggleInspect, closeInspector],
+    () => ({
+      viewportRef,
+      live,
+      roleOutput,
+      onQuickReply,
+      inspected,
+      inspect,
+      toggleInspect,
+      closeInspector,
+    }),
+    [viewportRef, live, roleOutput, onQuickReply, inspected, inspect, toggleInspect, closeInspector],
   );
   return <LedgerContext.Provider value={value}>{children}</LedgerContext.Provider>;
 }
@@ -70,4 +88,8 @@ export function useLedgerContext() {
   const ctx = use(LedgerContext);
   if (!ctx) throw new Error("useLedgerContext must be used inside LedgerProvider");
   return ctx;
+}
+
+export function useOptionalLedgerContext() {
+  return use(LedgerContext);
 }

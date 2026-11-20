@@ -5,6 +5,7 @@ from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.approval import ApprovalContext, always
 from hypergolic.harness.primitives.bundles import Role
+from hypergolic.output import CHAT_OUTPUT
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
@@ -35,7 +36,7 @@ def shorthand_tool(tool_id: str = "deploy", **overrides) -> Tool:
 
 def _app_with(*, skills=(), tools=()) -> App:
     app = App()
-    app.register_role(Role(id="generalist", name="G", prompt="t"))
+    app.register_role(Role(id="generalist", name="G", prompt="t", output_format=CHAT_OUTPUT))
     for skill in skills:
         app.register_skill(skill)
     if tools:

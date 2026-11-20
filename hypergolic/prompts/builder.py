@@ -5,7 +5,7 @@ from pathlib import Path
 from hypergolic.config.settings import settings
 from hypergolic.prompts.blocks import PromptBlock
 from hypergolic.prompts.store import load_prompt_blocks, save_prompt_blocks
-from hypergolic.harness.app.state import get_app, role_output_schema
+from hypergolic.harness.app.state import get_app
 from hypergolic.harness.primitives.bundles import resolve_prompt
 from hypergolic.schemas import Session
 from hypergolic.skills import activation_rows
@@ -18,11 +18,7 @@ logger = logging.getLogger(__name__)
 _GENERALIST_MD = Path(__file__).resolve().parent.parent / "contrib" / "prompts" / "roles" / "generalist.md"
 DEFAULT_SYSTEM_PROMPT = _GENERALIST_MD.read_text()
 
-CONCLUDE_INSTRUCTION = (
-    "When done (or blocked), you must run `conclude <success|failure> <conclusion…>` in your shell: "
-    "success with a summary of what you did, failure with the reason you couldn't."
-)
-FINAL_MESSAGE_INSTRUCTION = "Your final message is your answer; your parent receives it when you end your turn."
+
 
 
 def _egress_summary(egress) -> str:
@@ -215,10 +211,6 @@ def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
 
     if session.dispatch_prompt:
         blocks.append(PromptBlock(source="Dispatch context", text=session.dispatch_prompt))
-
-    if session.parent_id:
-        text = FINAL_MESSAGE_INSTRUCTION if role_output_schema(session.role) else CONCLUDE_INSTRUCTION
-        blocks.append(PromptBlock(source="Conclude instruction", text=text))
 
     return blocks
 

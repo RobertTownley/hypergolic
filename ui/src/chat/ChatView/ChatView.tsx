@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useMemo } from "react";
 import { Text } from "@/shared/components/Text";
 import { Spinner } from "@/shared/components/Spinner";
 import { ZapIcon } from "lucide-react";
@@ -17,6 +18,7 @@ import { useMergeReviewButtons } from "./useMergeReviewButtons";
 import { useApprovalDisplayed } from "@/hooks/useApprovalDisplayed";
 import { StreamingSection } from "./StreamingSection";
 import { useAppDispatch, useAppSelector } from "@/store";
+import { loadProjectRoles, selectProjectRoles } from "@/store/projectsSlice";
 import { clearReviewState } from "@/store/reviewSlice";
 import { useReviewDenial } from "@/review/useReviewDenial";
 import type { Annotation } from "@/types/api";
@@ -46,6 +48,28 @@ export function ChatView({ sessionId }: ChatViewProps) {
 
   const session = useAppSelector((s) => s.sessions.entities[sessionId]);
   const dispatch = useAppDispatch();
+  const rolesEntry = useAppSelector((s) => selectProjectRoles(s, session?.project_id));
+  useEffect(() => {
+    if (session?.project_id && !rolesEntry.loaded && !rolesEntry.loading) {
+      void dispatch(loadProjectRoles({ projectId: session.project_id }));
+    }
+  }, [dispatch, session?.project_id, rolesEntry.loaded, rolesEntry.loading]);
+  const roleOutput = useMemo(
+    () => rolesEntry.data.find((r) => r.id === session?.role)?.output_format ?? null,
+    [rolesEntry.data, session?.role],
+  );
+  const canQuickReply =
+    !streaming &&
+    sessionStatus !== "concluded" &&
+    sessionStatus !== "concluding" &&
+    sessionStatus !== "interrupted";
+  const handleQuickReply = useCallback(
+    (text: string) => {
+      if (!session) return;
+      void handleSend(text, session.model_tier);
+    },
+    [handleSend, session],
+  );
   const { sendAnswer } = useWebSocket();
   const reviewDenial = useReviewDenial(sessionId);
   const respondToApproval = (approved: boolean, reason?: string) => {
@@ -74,7 +98,12 @@ export function ChatView({ sessionId }: ChatViewProps) {
   const empty = messageCount === 0 && !streaming;
 
   return (
-    <LedgerProvider viewportRef={viewportRef} live={streaming}>
+    <LedgerProvider
+      viewportRef={viewportRef}
+      live={streaming}
+      roleOutput={roleOutput}
+      onQuickReply={canQuickReply ? handleQuickReply : undefined}
+    >
       <div className={styles.container}>
         <ConversationLedger
           sessionId={sessionId}

@@ -244,7 +244,7 @@ Roles replace the base system prompt entirely. While skills are read on demand, 
 ### Defining Roles
 
 ```python
-from hypergolic import Role
+from hypergolic import REVIEW_OUTPUT, Role
 
 reviewer = Role(
     id="reviewer",
@@ -252,6 +252,7 @@ reviewer = Role(
     prompt_path="~/.hypergolic/prompts/roles/reviewer.md",
     skills=[security_skill],   # Reachable in every session under this role
     tools=[ReviewTool],        # Scoped tools (`git` is already universal)
+    output_format=REVIEW_OUTPUT,
 )
 app.register_role(reviewer)
 ```

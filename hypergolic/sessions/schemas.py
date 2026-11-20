@@ -84,6 +84,7 @@ class RoleInfo(BaseModel):
     id: str
     name: str
     source: str
+    output_format: dict[str, Any] | None = None
 
 
 class SkillInfo(BaseModel):

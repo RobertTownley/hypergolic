@@ -3,7 +3,8 @@ import { ChevronRightIcon } from "lucide-react";
 import { Chip, MessageMeta } from "@/shared/components";
 import { useAppSelector } from "@/store";
 import { selectLedgerMode } from "@/store/uiSlice";
-import { MarkdownContent } from "@/chat/MarkdownContent";
+import { RoleOutput } from "@/chat/RoleOutput";
+import { useOptionalLedgerContext } from "../LedgerContext";
 import { formatTimestamp } from "@/utils/formatTimestamp";
 import type { LedgerCall } from "../ledgerModel";
 import type { ContentBlock, UsageInfo } from "@/types/api";
@@ -63,6 +64,7 @@ export const Turn = memo(function Turn({
   const [expanded, setExpanded] = useState(false);
   const trace = useAppSelector(selectLedgerMode) === "trace";
   const foldable = !trace && calls.some((c) => c.form !== "subagent");
+  const ledger = useOptionalLedgerContext();
 
   return (
     <div
@@ -87,7 +89,12 @@ export const Turn = memo(function Turn({
       {text.length > 0 && (
         <div data-agent-prose className={cx(styles.prose, isError && styles.errorProse)}>
           {text.map((t, i) => (
-            <MarkdownContent key={`text-${i}`} text={t} />
+            <RoleOutput
+              key={`text-${i}`}
+              text={t}
+              spec={ledger?.roleOutput}
+              onQuickReply={ledger?.onQuickReply}
+            />
           ))}
         </div>
       )}

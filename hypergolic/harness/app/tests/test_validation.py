@@ -10,6 +10,7 @@ from hypergolic.harness.app.validation import (
     validate_app,
 )
 from hypergolic.harness.primitives.bundles import OutputSchema, Role, Workflow, WorkflowState
+from hypergolic.output import CHAT_OUTPUT
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
 from tests._factories import build_skill as _skill
@@ -26,7 +27,7 @@ def _tool(tid: str) -> Tool:
 def _app(*roles: Role) -> App:
     """App with a generalist role (validation's baseline requirement)."""
     app = App()
-    app.register_role(Role(id="generalist", name="Generalist", prompt="test"))
+    app.register_role(Role(id="generalist", name="Generalist", prompt="test", output_format=CHAT_OUTPUT))
     for role in roles:
         app.register_role(role)
     return app
@@ -101,7 +102,7 @@ def test_validate_no_roles_error():
 
 def test_validate_missing_generalist_role():
     app = App()
-    app.register_role(Role(id="other", name="Other", prompt="test"))
+    app.register_role(Role(id="other", name="Other", prompt="test", output_format=CHAT_OUTPUT))
     errors = validate_app(app)
     assert any("generalist" in e for e in errors)
 
@@ -184,7 +185,7 @@ def test_validate_skill_on_app_and_role_is_not_duplicate():
 
 def test_validate_skill_on_multiple_roles_is_not_duplicate():
     shared = _skill("shared")
-    app = _app(Role(id="other", name="Other", prompt="p", skills=[shared]))
+    app = _app(Role(id="other", name="Other", prompt="p", skills=[shared], output_format=CHAT_OUTPUT))
     role = app.get_role("generalist")
     assert role is not None
     role.skills.append(shared)

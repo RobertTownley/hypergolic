@@ -111,8 +111,9 @@ project = Project(
 finance_role = Role(
   id='finance',
   name='Finance',
-  prompt="""You are an expert in business outcomes, strategy, and profit. Politely decline to provide advice outside of finances, suggesting appropriate alternative roles to bring up other questions to."""
-  available_skills=[ebitdta_skill, compliance_obligations_skill],
+  prompt="""You are an expert in business outcomes, strategy, and profit. Politely decline to provide advice outside of finances, suggesting appropriate alternative roles to bring up other questions to.""",
+  skills=[ebitdta_skill, compliance_obligations_skill],
+  output_format=CHAT_OUTPUT,
 )
 project.register_role(finance_role)
 ```

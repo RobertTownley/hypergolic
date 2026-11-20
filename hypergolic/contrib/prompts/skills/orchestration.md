@@ -15,8 +15,8 @@ Split work across children and integrate what they return. You own your sandbox;
   - `deny --message '<reason>'`: the child sees your reason, as if from a reviewer
   - `escalate`: sends the request to the user. Use for anything touching the host: harness/shared changes, host commands, external writes
   - `mock --result '<text>' [--error]`: the call does not run; the child gets your text as its result
-- **Conclusion**: the child called `conclude`. Its committed work survives for `diff_child`/`merge_child`
-- **End of turn**: the child stopped without concluding. Reply with `dispatch --reply <child> "<text>"`, or end the child
+- **Terminal outcome**: the child ended its turn with a terminal outcome (`done`, `failed`, `blocked`, etc.). Its committed work survives for `diff_child`/`merge_child`
+- **Non-terminal outcome**: the child ended its turn with a non-terminal outcome (`needs_input`, `findings`, `respond`). Reply with `dispatch --reply <child> "<text>"`, or end the child
 
 ## Merges into your branch
 A child lands with `git push origin HEAD:main` like any session (it sees your base name). The harness runs the same gates, sends the approval to you, and merges into your sandbox: a fast-forward, or a merge that leaves your uncommitted edits alone.
@@ -24,7 +24,7 @@ A child lands with `git push origin HEAD:main` like any session (it sees your ba
 - Pushes to any other branch go to the user
 
 ## End a child
-- `dispatch --conclude <child> [--keep-branch]` ends a child that is not running, even if it never called `conclude`. `--keep-branch` keeps its branch for `diff_child`/`merge_child`
+- `dispatch --conclude <child> [--keep-branch]` ends a child that is still open after a non-terminal turn. `--keep-branch` keeps its branch for `diff_child`/`merge_child`
 - Your own conclusion ends your open children and removes their host refs
 
 ## Subskills

@@ -9,6 +9,7 @@ from hypergolic.harness.app.lookup import (
 )
 from hypergolic.harness.app.core import App
 from hypergolic.harness.primitives.bundles import Role, Skill, Workflow, WorkflowState
+from hypergolic.output import CHAT_OUTPUT
 from hypergolic.harness.project import Project
 from tests._factories import build_skill as _skill
 
@@ -46,7 +47,7 @@ def _app_with_parent_in_project(parent: Skill) -> App:
 
 def _app_with_parent_in_role(parent: Skill) -> App:
     app = App()
-    app.register_role(Role(id="r1", name="R1", prompt="test", skills=[parent]))
+    app.register_role(Role(id="r1", name="R1", prompt="test", skills=[parent], output_format=CHAT_OUTPUT))
     return app
 
 
@@ -115,7 +116,7 @@ def test_collect_top_level_skills_all_sources():
             skills=[_skill("proj-wf-skill")],
         )],
     ))
-    app.register_role(Role(id="r1", name="R1", prompt="t", skills=[_skill("role-skill")]))
+    app.register_role(Role(id="r1", name="R1", prompt="t", skills=[_skill("role-skill")], output_format=CHAT_OUTPUT))
     app.register_workflow(_wf(
         wf_skills=[_skill("wf-skill")], state_skills=[_skill("state-skill")]))
 

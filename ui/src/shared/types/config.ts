@@ -1,7 +1,51 @@
+export type OutputTone = "neutral" | "info" | "success" | "warning" | "danger";
+
+export interface FieldUiSpec {
+  name?: string;
+  component:
+    | "markdown"
+    | "text"
+    | "callout"
+    | "badge"
+    | "code"
+    | "file_ref"
+    | "file_list"
+    | "chips"
+    | "kv"
+    | "record"
+    | "list"
+    | "table";
+  label?: string;
+  optional?: boolean;
+  tone?: OutputTone;
+  mono?: boolean;
+  language?: string;
+  values?: string[];
+  tones?: Record<string, OutputTone>;
+  collapsible?: boolean;
+  hide_empty?: boolean;
+  item?: FieldUiSpec;
+  fields?: FieldUiSpec[];
+}
+
+export interface OutcomeUiSpec {
+  label: string;
+  terminal: boolean;
+  failed?: boolean;
+  tone: OutputTone;
+  fields: FieldUiSpec[];
+}
+
+export interface RoleOutputSpec {
+  renderer?: string | null;
+  outcomes: Record<string, OutcomeUiSpec>;
+}
+
 export interface RoleInfo {
   id: string;
   name: string;
   source: string;
+  output_format?: RoleOutputSpec | null;
 }
 
 export interface SkillInfo {

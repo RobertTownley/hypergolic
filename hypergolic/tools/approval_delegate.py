@@ -32,8 +32,8 @@ _MAX_INPUT_CHARS = 4_000
 
 NO_PARENT = (
     "This call needs approval, and your parent session is no longer waiting "
-    "on you, so nobody can grant it. Commit your work and conclude, and "
-    "report the blocker."
+    "on you, so nobody can grant it. Commit your work and end your turn "
+    "reporting the blocker."
 )
 
 

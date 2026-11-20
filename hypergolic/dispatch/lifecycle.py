@@ -19,8 +19,10 @@ from hypergolic.dispatch.state import (
     resolve_dispatch,
 )
 from hypergolic.enums import SessionStatus
+from hypergolic.harness.app.state import role_output_format
 from hypergolic.messages.types import BroadcastEvent, BroadcastFn
 from hypergolic.git.worktree_lifecycle import schedule_teardown
+from hypergolic.pins.runtime import release_harness_snapshots
 from hypergolic.sandbox.manager.lifecycle import schedule_session_sandbox_cleanup
 from hypergolic.sessions.operations import clear_session_worktree_fields, load_conducted_by, load_session
 from hypergolic.sessions.status import set_session_status, set_session_status_and_broadcast
@@ -42,13 +44,11 @@ async def auto_conclude_if_needed(
     response: Message,
     broadcast: BroadcastFn,
 ) -> bool:
-    """Resolve a pending dispatch when the child ended its turn without conclude.
+    """Resolve a pending dispatch at end of turn using the role's output schema.
 
-    The parent gets outcome "ended_turn" with the child's last message: the
-    child may be asking a question or may have stopped short. It stays live for
-    `dispatch --reply`/`--conclude`, unless it is in _finalize_on_auto_conclude
-    (internal callers that cannot reply), which gets the full conclude lifecycle
-    — status, worktree, sandboxes — so it doesn't linger as an open session.
+    Terminal outcomes finalize the child (status, worktree preservation,
+    sandbox cleanup, grandchildren). Non-terminal outcomes (and conducted
+    evaluations) keep the child live for `dispatch --reply` / `--conclude`.
     """
     if not parent_id:
         return False
@@ -57,25 +57,63 @@ async def auto_conclude_if_needed(
         return False
 
     final_text = _extract_final_text(response)
-    conclusion = (
-        f"Child session ({session_id}) ended its turn without calling conclude. "
-        f"Final message content:\n{final_text}"
-    )
-    logger.info("Child session %s ended its turn without conclude (parent: %s)", session_id, parent_id)
+    try:
+        session = await asyncio.to_thread(load_session, session_id)
+    except Exception:
+        session = None
 
-    finalize = session_id in _finalize_on_auto_conclude
+    try:
+        conducted = await asyncio.to_thread(load_conducted_by, session_id) == parent_id
+    except Exception:
+        conducted = False
+
+    fmt = role_output_format(session.role) if session is not None else None
+    parsed = fmt.parse(final_text) if fmt is not None else None
+
+    if conducted:
+        finalize = False
+        outcome = "ended_turn"
+        conclusion = parsed.render_text() if parsed is not None else final_text
+        output = parsed.data if parsed is not None else None
+        auto_concluded = True
+    elif parsed is not None:
+        finalize = parsed.terminal or (session_id in _finalize_on_auto_conclude)
+        if parsed.terminal:
+            outcome = "failure" if parsed.failed else "success"
+        else:
+            outcome = "ended_turn"
+        conclusion = parsed.render_text()
+        output = parsed.data
+        auto_concluded = not parsed.terminal
+    else:
+        finalize = session_id in _finalize_on_auto_conclude
+        outcome = "ended_turn"
+        conclusion = (
+            f"Child session ({session_id}) ended its turn.\n"
+            f"Final message content:\n{final_text}"
+        )
+        output = None
+        auto_concluded = True
+
+    logger.info(
+        "Child session %s ended turn (parent: %s, outcome: %s, finalize: %s)",
+        session_id, parent_id, outcome, finalize,
+    )
+
     surviving_branch = (
-        await _teardown_for_auto_conclude(session_id) if finalize else None
+        await _teardown_for_auto_conclude(session_id, broadcast) if finalize else None
     )
 
     resolved = resolve_dispatch(
         session_id,
         DispatchResult(
-            outcome="ended_turn",
+            outcome=outcome,
             conclusion=conclusion,
-            auto_concluded=True,
+            auto_concluded=auto_concluded,
             reply_text=final_text,
+            output=output,
             worktree_branch=surviving_branch,
+            conducted=conducted,
         ),
     )
     if not resolved or not finalize:
@@ -84,6 +122,7 @@ async def auto_conclude_if_needed(
     await set_session_status_and_broadcast(session_id, SessionStatus.CONCLUDED, broadcast)
     await asyncio.to_thread(set_concluded_at, session_id)
     schedule_session_sandbox_cleanup(session_id)
+    await asyncio.to_thread(release_harness_snapshots, session_id)
     await broadcast(BroadcastEvent(
         type="dispatch_concluded",
         role="system",
@@ -93,43 +132,55 @@ async def auto_conclude_if_needed(
     return True
 
 
-async def _teardown_for_auto_conclude(session_id: str) -> str | None:
-    """Worktree teardown for a finalized auto-conclude; returns surviving branch.
+async def _teardown_for_auto_conclude(
+    session_id: str,
+    broadcast: BroadcastFn | None = None,
+) -> str | None:
+    """Worktree and child teardown when finalizing a child turn; never raises."""
+    from hypergolic.dispatch.child_end import drop_child_refs, end_children
 
-    Unlike the conclude tool, there is no agent to bounce a preservation
-    error back to — so it is logged instead of blocking. Never raises.
-    """
     try:
         session = await asyncio.to_thread(load_session, session_id)
     except Exception:
         logger.warning(
-            "Could not load session %s for auto-conclude teardown",
+            "Could not load session %s for turn teardown",
             session_id, exc_info=True,
         )
         return None
 
     try:
         try:
-            return await teardown_worktree_at_conclude(
+            surviving_branch = await teardown_worktree_at_conclude(
                 session, delete_worktree=True, delete_branch_flag=False,
             )
         except BranchPreservationError:
-            # No agent to bounce to; the branch is NOT preserved — don't
-            # claim survival. Session history remains the recovery path.
             logger.error(
-                "Could not preserve session branch during auto-conclude of %s; "
+                "Could not preserve session branch during teardown of %s; "
                 "its committed work survives only in session history",
                 session_id, exc_info=True,
             )
-            return None
+            surviving_branch = None
     except Exception:
         logger.warning(
-            "Worktree teardown failed during auto-conclude of %s",
+            "Worktree teardown failed during teardown of %s",
             session_id, exc_info=True,
         )
-        return session.worktree_branch
+        surviving_branch = session.worktree_branch
     finally:
         await asyncio.to_thread(remove_session_workspaces, session_id)
+
+    try:
+        if broadcast is not None:
+            await end_children(session.id, broadcast)
+        if session.parent_id:
+            await asyncio.to_thread(drop_child_refs, session, keep_branch=True)
+    except Exception:
+        logger.warning(
+            "Child cleanup failed during teardown of %s",
+            session_id, exc_info=True,
+        )
+
+    return surviving_branch
 
 
 def fail_dispatch_if_child(session_id: str, error_detail: str, broadcast: BroadcastFn) -> bool:

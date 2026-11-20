@@ -83,9 +83,9 @@ def stub_prompt():
         yield
 
 
-def _review(verdict: str, **findings: list[Finding]) -> str:
+def _review(outcome: str, **findings: list[Finding]) -> str:
     return Review.model_validate({
-        "verdict": verdict, "summary": "adds retries",
+        "outcome": outcome, "summary": "adds retries",
         "blocking": findings.get("blocking", []), "suggestions": findings.get("suggestions", []),
     }).model_dump_json()
 
@@ -97,16 +97,16 @@ async def test_agentic_review_verdicts():
     def reviewer(conclusion: str):
         return patch(
             "hypergolic.dispatch.runner.dispatch",
-            new=AsyncMock(return_value=DispatchResult(outcome="success", conclusion=conclusion)),
+            new=AsyncMock(return_value=DispatchResult(outcome="success", conclusion=conclusion, reply_text=conclusion)),
         )
 
-    with reviewer(_review("APPROVE", suggestions=[Finding(location="a.py:3", issue="nice work")])):
+    with reviewer(_review("approve", suggestions=[Finding(location="a.py:3", issue="nice work")])):
         verdict = await run_pipeline([AgenticReview()], req)
     assert verdict.ok
     assert "agentic review: approved" in verdict.lines[0]
     assert "nice work" in verdict.lines[1]
 
-    with reviewer(_review("REQUEST_CHANGES", blocking=[Finding(location="r.py:9", issue="loses the original exception")])):
+    with reviewer(_review("request_changes", blocking=[Finding(location="r.py:9", issue="loses the original exception")])):
         verdict = await run_pipeline([AgenticReview()], req)
     assert not verdict.ok
     assert "requesting changes" in verdict.lines[0]
@@ -121,7 +121,7 @@ async def test_agentic_review_verdicts():
 async def test_agentic_review_auto_concluded_verdict_read_from_reply_text():
     req = _request()
     result = DispatchResult(
-        outcome="ended_turn", conclusion="ended its turn", auto_concluded=True, reply_text=_review("APPROVE"),
+        outcome="ended_turn", conclusion="ended its turn", auto_concluded=True, reply_text=_review("approve"),
     )
     with patch("hypergolic.dispatch.runner.dispatch", new=AsyncMock(return_value=result)):
         verdict = await run_pipeline([AgenticReview()], req)
@@ -135,7 +135,7 @@ async def test_agentic_review_prompt_carries_diff_and_focus():
 
     async def fake_dispatch(**kwargs):
         seen["prompt"] = kwargs["content_blocks"][0]["text"]
-        return DispatchResult(outcome="success", conclusion=_review("APPROVE"))
+        return DispatchResult(outcome="success", conclusion=_review("approve"), reply_text=_review("approve"))
 
     git = FakeGit({("diff", "--stat"): " w.txt | 1 +", ("diff",): "+w\n"})
     with (

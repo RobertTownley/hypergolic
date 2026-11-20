@@ -120,12 +120,18 @@ async def test_end_children_ends_open_ones_and_sweeps_refs_of_ended_ones():
     drop.assert_called_once_with(ended, keep_branch=False)
 
 
-async def test_conclude_tool_ends_children_and_drops_its_own_pin_ref():
-    from hypergolic.dispatch.conclude.handler import _end_own_children
+async def test_terminal_teardown_ends_children_and_drops_its_own_pin_ref():
+    from hypergolic.dispatch.lifecycle import _teardown_for_auto_conclude
 
     child = _pinned_child()
-    ctx = MagicMock(broadcast=AsyncMock())
-    with patch(f"{M}.end_children", new=AsyncMock()) as end_all, patch(f"{M}.drop_child_refs") as drop:
-        await _end_own_children(child, ctx)
-    end_all.assert_awaited_once_with("c-1", ctx.broadcast)
+    broadcast = AsyncMock()
+    with (
+        patch("hypergolic.dispatch.lifecycle.load_session", return_value=child),
+        patch("hypergolic.dispatch.lifecycle.teardown_worktree_at_conclude", new=AsyncMock(return_value=None)),
+        patch("hypergolic.dispatch.lifecycle.remove_session_workspaces"),
+        patch(f"{M}.end_children", new=AsyncMock()) as end_all,
+        patch(f"{M}.drop_child_refs") as drop,
+    ):
+        await _teardown_for_auto_conclude(child.id, broadcast)
+    end_all.assert_awaited_once_with("c-1", broadcast)
     drop.assert_called_once_with(child, keep_branch=True)

@@ -2,7 +2,8 @@ import { memo } from "react";
 import type { StreamingBlock } from "@/store/messagesSlice";
 import { Think } from "./items/Think";
 import { Call } from "./items/Turn";
-import { ThrottledMarkdown } from "@/chat/MarkdownContent";
+import { RoleOutput } from "@/chat/RoleOutput";
+import { useOptionalLedgerContext } from "./LedgerContext";
 import type { LedgerCall } from "./ledgerModel";
 import { formOf, partialCommand, headlineOf, previewOf, EMPTY_OUTPUT } from "./callPreview";
 import items from "./items/items.module.css";
@@ -37,6 +38,7 @@ function liveCall(block: StreamingBlock, index: number): LedgerCall {
  */
 export const LiveTurn = memo(function LiveTurn({ blocks }: { blocks: StreamingBlock[] }) {
   const last = blocks.length - 1;
+  const ledger = useOptionalLedgerContext();
   return (
     <div className={items.turn}>
       {blocks.map((block, i) => {
@@ -46,7 +48,7 @@ export const LiveTurn = memo(function LiveTurn({ blocks }: { blocks: StreamingBl
         if (block.type === "text") {
           return (
             <div key={i} data-agent-prose className={items.prose}>
-              {block.text ? <ThrottledMarkdown text={block.text} /> : null}
+              {block.text ? <RoleOutput text={block.text} spec={ledger?.roleOutput} live /> : null}
               {i === last && <span className={items.cursor} />}
             </div>
           );

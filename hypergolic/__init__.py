@@ -30,6 +30,16 @@ if TYPE_CHECKING:
     from hypergolic.harness.primitives.tool import Tool, ToolContext
     from hypergolic.harness.primitives.validation import ValidationOutcome, ValidationResult
     from hypergolic.harness.project import Project
+    from hypergolic.output import (
+        CHAT_OUTPUT,
+        EDITOR_OUTPUT,
+        Outcome,
+        OutputFormat,
+        RESEARCH_OUTPUT,
+        REVIEW_OUTPUT,
+        TASK_OUTPUT,
+        ui,
+    )
     from hypergolic.sandbox.tool.project_exec import run_in_project_sandbox
     from hypergolic.tools.approval_view import (
         ApprovalView,
@@ -63,6 +73,14 @@ _EXPORTS = {
     "ForEachBlock": "hypergolic.tools.approval_view",
     "MarkdownBlock": "hypergolic.tools.approval_view",
     "TextBlock": "hypergolic.tools.approval_view",
+    "CHAT_OUTPUT": "hypergolic.output",
+    "EDITOR_OUTPUT": "hypergolic.output",
+    "Outcome": "hypergolic.output",
+    "OutputFormat": "hypergolic.output",
+    "RESEARCH_OUTPUT": "hypergolic.output",
+    "REVIEW_OUTPUT": "hypergolic.output",
+    "TASK_OUTPUT": "hypergolic.output",
+    "ui": "hypergolic.output",
     "Project": "hypergolic.harness.project",
     "run_in_project_sandbox": "hypergolic.sandbox.tool.project_exec",
     "ModelTier": "hypergolic.enums",
@@ -78,19 +96,26 @@ __all__ = [
     "ApprovalContext",
     "ApprovalView",
     "BadgeBlock",
+    "CHAT_OUTPUT",
     "CodeBlock",
+    "EDITOR_OUTPUT",
     "ForEachBlock",
     "InputSchema",
     "MCPApprovalContext",
     "MCPApprovalPolicy",
     "MarkdownBlock",
     "ModelTier",
+    "Outcome",
+    "OutputFormat",
     "OutputSchema",
     "Pricing",
     "Project",
+    "RESEARCH_OUTPUT",
+    "REVIEW_OUTPUT",
     "Role",
     "Skill",
     "SsoConfig",
+    "TASK_OUTPUT",
     "TextBlock",
     "TierModel",
     "Tool",
@@ -104,6 +129,7 @@ __all__ = [
     "WorkflowState",
     "WorkingHours",
     "run_in_project_sandbox",
+    "ui",
 ]
 
 

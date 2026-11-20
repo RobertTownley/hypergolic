@@ -21,7 +21,8 @@ from hypergolic.contrib.tools.land import LandTool
 from hypergolic.contrib.tools.pull_request import pull_request_tool
 from hypergolic.contrib.tools.readiness import readiness_probes_tool
 from hypergolic.contrib.tools.review import ReviewTool
-from hypergolic.dispatch.conclude import ConcludeTool
+from typing import Literal
+from hypergolic.commands.argv import positional
 from hypergolic.harness.primitives.tool import Tool
 
 
@@ -108,20 +109,43 @@ def test_host_timeout_flag():
     assert (out.commands, out.timeout) == (["make build"], 300)
 
 
+class _FinishInput(BaseModel):
+    outcome: Literal["success", "failure", "suppressed"]
+    conclusion: str
+    merge_ready: bool = False
+    delete_worktree: bool = True
+
+
+_FINISH_TOOL = Tool(
+    id="finish",
+    name="finish",
+    description="test positional tool",
+    input_schema=_FinishInput,
+    argv=positional(
+        "outcome",
+        joined="conclusion",
+        bools={"merge_ready"},
+        negated={"keep_worktree"},
+        remap={"keep_worktree": "delete_worktree"},
+    ),
+    usage="finish <success|failure|suppressed> <conclusion...>",
+)
+
+
 def test_negated_flag_flips_default():
-    out = parse(ConcludeTool, ["success", "--keep-worktree", "Shipped", "it"])
+    out = parse(_FINISH_TOOL, ["success", "--keep-worktree", "Shipped", "it"])
     assert (out.outcome, out.conclusion) == ("success", "Shipped it")
     assert out.delete_worktree is False and out.merge_ready is False
 
 
 def test_invalid_enum_value_is_a_usage_error():
     with pytest.raises(UsageError, match="invalid arguments"):
-        parse(ConcludeTool, ["maybe", "hmm"])
+        parse(_FINISH_TOOL, ["maybe", "hmm"])
 
 
 def test_double_dash_ends_flag_parsing():
     """Prose that starts with dashes stays expressible via flags."""
-    out = parse(ConcludeTool, ["success", "--", "--force", "was", "wrong"])
+    out = parse(_FINISH_TOOL, ["success", "--", "--force", "was", "wrong"])
     assert out.conclusion == "--force was wrong"
 
 
@@ -147,7 +171,7 @@ def test_every_declared_parser_declares_its_usage():
     would advertise the JSON form it does not accept."""
     tools = [
         apropos_tool, command_tool, _dispatch_tool(), git_fetch_tool, LandTool,
-        pull_request_tool, readiness_probes_tool, ReviewTool, ConcludeTool,
+        pull_request_tool, readiness_probes_tool, ReviewTool,
     ]
     assert [t.id for t in tools if t.argv and not t.usage] == []
 

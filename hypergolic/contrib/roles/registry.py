@@ -1,6 +1,12 @@
 from hypergolic.contrib import contrib_path
 from hypergolic.harness.primitives.bundles import Role
-from hypergolic.contrib.roles.review import Review
+from hypergolic.output import (
+    CHAT_OUTPUT,
+    EDITOR_OUTPUT,
+    RESEARCH_OUTPUT,
+    REVIEW_OUTPUT,
+    TASK_OUTPUT,
+)
 from hypergolic.contrib.tools.command import command_tool
 from hypergolic.contrib.tools.review import ReviewTool
 from hypergolic.contrib.tools.ui_token import mint_ui_token_tool
@@ -32,6 +38,7 @@ generalist_role = Role(
     ],
     workflows=ALL_CONTRIB_WORKFLOWS,
     dispatch_targets=["generalist", "worker", "researcher", "editor"],
+    output_format=CHAT_OUTPUT,
 )
 
 worker_role = Role(
@@ -41,6 +48,7 @@ worker_role = Role(
     tools=[
         ReviewTool,
     ],
+    output_format=TASK_OUTPUT,
 )
 
 reviewer_role = Role(
@@ -48,13 +56,14 @@ reviewer_role = Role(
     name="Reviewer",
     prompt_path=contrib_path("prompts/roles/reviewer.md"),
     skills=REVIEWER_SKILLS,
-    output_schema=Review,
+    output_format=REVIEW_OUTPUT,
 )
 
 researcher_role = Role(
     id="researcher",
     name="Researcher",
     prompt_path=contrib_path("prompts/roles/researcher.md"),
+    output_format=RESEARCH_OUTPUT,
 )
 
 editor_role = Role(
@@ -63,6 +72,7 @@ editor_role = Role(
     prompt_path=contrib_path("prompts/roles/editor.md"),
     skills=[writing_prompts_skill],
     max_dispatches_per_session=5,
+    output_format=EDITOR_OUTPUT,
 )
 
 ALL_CONTRIB_ROLES = [

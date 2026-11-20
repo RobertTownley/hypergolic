@@ -6,6 +6,7 @@ from hypergolic.skills.resolver import resolve_roles, resolve_session_skills
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.bundles import Role, Workflow, WorkflowState
+from hypergolic.output import CHAT_OUTPUT, TASK_OUTPUT
 from tests._factories import build_session as _session, build_skill as _skill
 from hypergolic.harness.primitives.tool import Tool
 
@@ -37,9 +38,9 @@ def test_resolve_roles_empty():
 
 def test_resolve_roles_returns_and_deduplicates():
     _app(roles=[
-        Role(id="generalist", name="Generalist", prompt="test"),
-        Role(id="worker", name="Worker", prompt="worker prompt"),
-        Role(id="worker", name="Worker Again", prompt="worker prompt"),
+        Role(id="generalist", name="Generalist", prompt="test", output_format=CHAT_OUTPUT),
+        Role(id="worker", name="Worker", prompt="worker prompt", output_format=TASK_OUTPUT),
+        Role(id="worker", name="Worker Again", prompt="worker prompt", output_format=TASK_OUTPUT),
     ])
     ids = [r["id"] for r in resolve_roles()]
     assert "generalist" in ids
@@ -51,7 +52,7 @@ def test_resolve_roles_includes_tools_and_skills():
     tool = Tool(id="my-tool", name="My Tool", description="d", run=_run)
     _app(roles=[
         Role(id="generalist", name="Generalist", prompt="test",
-             tools=[tool], skills=[_skill("sk-1")])
+             tools=[tool], skills=[_skill("sk-1")], output_format=CHAT_OUTPUT)
     ])
     generalist = next(r for r in resolve_roles() if r["id"] == "generalist")
     assert "my-tool" in generalist["tools"]
@@ -59,7 +60,7 @@ def test_resolve_roles_includes_tools_and_skills():
 
 
 def test_resolve_roles_with_prompt_path_expanded():
-    _app(roles=[Role(id="r1", name="R1", prompt_path="~/some/path.md")])
+    _app(roles=[Role(id="r1", name="R1", prompt_path="~/some/path.md", output_format=CHAT_OUTPUT)])
     r = next(r for r in resolve_roles() if r["id"] == "r1")
     assert "~" not in r["prompt_path"]
 
@@ -83,7 +84,7 @@ def test_resolve_session_skills_unregistered_project(sample_app):
 
 def test_resolve_session_skills_role_level(sample_app):
     sample_app.register_role(
-        Role(id="my-role", name="My Role", prompt="test", skills=[_skill("role-sk")])
+        Role(id="my-role", name="My Role", prompt="test", skills=[_skill("role-sk")], output_format=CHAT_OUTPUT)
     )
     assert "role-sk" in _session_skill_ids(_session(role="my-role"))
 

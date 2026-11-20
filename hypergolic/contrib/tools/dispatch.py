@@ -31,7 +31,7 @@ _DISPATCH_RULES = """- The user can see your conversation, but strongly prefer t
 - When blocked on a question, `ask_user --to parent`, or `--to user` when it needs the user's judgment"""
 
 DISPATCH_PROMPT = (
-    "You are an agent dispatched to complete a task; your parent session waits until you conclude or end your turn.\n\n"
+    "You are an agent dispatched to complete a task; your parent session waits until you end your turn.\n\n"
     + _DISPATCH_RULES
 )
 

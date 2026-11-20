@@ -39,11 +39,11 @@ async def run_agentic_review(gate: AgenticReview, req: LandRequest) -> GateVerdi
         return GateVerdict(ok=False, lines=[
             f"✗ {gate.label}: reviewer {result.outcome}", result.conclusion,
         ])
-    text = (result.reply_text if result.auto_concluded else result.conclusion) or ""
+    text = result.reply_text or result.conclusion or ""
     review = parse_review(text)
     if review is None:
         return GateVerdict(ok=False, lines=[f"✗ {gate.label}: reviewer returned no structured review", text])
-    if review.verdict == "REQUEST_CHANGES":
+    if review.outcome == "request_changes":
         return GateVerdict(ok=False, lines=[f"✗ {gate.label}: requesting changes", review.render()])
     return GateVerdict(ok=True, lines=[passed(f"{gate.label}: approved", started), review.render()])
 

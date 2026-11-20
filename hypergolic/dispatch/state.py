@@ -18,12 +18,9 @@ class DispatchResult:
     merge_ready: bool = False
     worktree_branch: str | None = None
     child_session_id: str | None = None
-    # Set when the child ended its turn without calling conclude (outcome
-    # "ended_turn"). Children in _finalize_on_auto_conclude (internal reviewers,
-    # distillers) are then concluded and torn down; the rest stay live for
-    # `dispatch --reply` or `dispatch --conclude`.
     auto_concluded: bool = False
     reply_text: str | None = None  # the child's final message text that turn
+    output: dict[str, Any] | None = None  # parsed structured output from role output_format
     conducted: bool = False
 
 

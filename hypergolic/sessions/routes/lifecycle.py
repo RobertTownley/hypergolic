@@ -61,7 +61,15 @@ def fork_session_endpoint(session_id: str, req: ForkSessionRequest | None = None
 
 @router.get("/roles", response_model=list[RoleInfo])
 def list_roles(project_id: str | None = None):
-    return [RoleInfo(id=r["id"], name=r["name"], source=r["source"]) for r in resolve_roles()]
+    return [
+        RoleInfo(
+            id=r["id"],
+            name=r["name"],
+            source=r["source"],
+            output_format=r.get("output_format"),
+        )
+        for r in resolve_roles()
+    ]
 
 
 @router.post("/search", response_model=SessionSearchResponse)

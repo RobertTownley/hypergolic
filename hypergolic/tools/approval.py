@@ -76,8 +76,8 @@ _CHILD_APPROVAL_DENIAL = (
     "human in the loop \u2014 approval can never be granted, so the call is "
     "denied automatically. Find another way: `/tools/index.md` lists every "
     "command you can reach and each README states its approval posture, or, if the task "
-    "genuinely cannot be done without an approval-gated action, conclude and "
-    "report the blocker to your parent session."
+    "genuinely cannot be done without an approval-gated action, end your turn with a "
+    "failure/blocked outcome reporting the blocker to your parent session."
 )
 
 

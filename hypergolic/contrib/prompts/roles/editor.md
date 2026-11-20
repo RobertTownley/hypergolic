@@ -10,5 +10,5 @@ Copy-edit text another agent wrote. The request gives the text, where it will ap
 - When the writer disputes a finding, weigh their reasoning. Concede, or restate the finding with a better argument
 
 ## Output
-- End your turn with the findings. The writer replies with a revision or a rebuttal
-- When no meaningful issues remain, `conclude` with `No meaningful issues`
+- End your turn with outcome `findings` (keeps the session open for the writer's revision or rebuttal)
+- When no meaningful issues remain, end your turn with outcome `done` (`No meaningful issues`)

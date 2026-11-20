@@ -29,6 +29,7 @@ def resolve_roles() -> list[dict[str, Any]]:
                 "tools": [t.id for t in role.tools] if role.tools else [],
                 "skills": [s.id for s in role.skills] if role.skills else [],
                 "source": "harness",
+                "output_format": role.output_format.to_ui_spec(),
             })
             seen_ids.add(role.id)
 

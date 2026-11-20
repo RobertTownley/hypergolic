@@ -9,6 +9,7 @@ from hypergolic.config.models import WorkingHours
 from hypergolic.enums import ModelTier
 from hypergolic.harness.app.core import App
 from hypergolic.harness.primitives.bundles import Role
+from hypergolic.output import CHAT_OUTPUT
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
 from tests._factories import build_skill, build_workflow
@@ -23,7 +24,7 @@ def _tool(tid: str = "t1") -> Tool:
 
 
 def _role(rid: str = "r1") -> Role:
-    return Role(id=rid, name=rid, prompt="test")
+    return Role(id=rid, name=rid, prompt="test", output_format=CHAT_OUTPUT)
 
 
 def _project(pid: str = "p1") -> Project:

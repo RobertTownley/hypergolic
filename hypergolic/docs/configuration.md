@@ -95,14 +95,16 @@ Each layer adds specificity. The role sets baseline behavior, user and project p
 Prompts can be provided in three mutually exclusive ways (on any object that accepts them):
 
 ```python
+from hypergolic import REVIEW_OUTPUT, Role
+
 # From a file
-Role(id="reviewer", name="Reviewer", prompt_path="~/.hypergolic/prompts/roles/reviewer.md")
+Role(id="reviewer", name="Reviewer", prompt_path="~/.hypergolic/prompts/roles/reviewer.md", output_format=REVIEW_OUTPUT)
 
 # Inline
-Role(id="reviewer", name="Reviewer", prompt="You are a code reviewer. Focus on...")
+Role(id="reviewer", name="Reviewer", prompt="You are a code reviewer. Focus on...", output_format=REVIEW_OUTPUT)
 
 # Dynamic (computed at runtime)
-Role(id="reviewer", name="Reviewer", prompt_fn=lambda: generate_prompt())
+Role(id="reviewer", name="Reviewer", prompt_fn=lambda: generate_prompt(), output_format=REVIEW_OUTPUT)
 ```
 
 ### Example Role Prompt (`~/.hypergolic/prompts/roles/generalist.md`)

@@ -3,6 +3,7 @@ from unittest.mock import patch
 from hypergolic.harness.app.core import App
 from hypergolic.harness.catalog.builder import build_catalog
 from hypergolic.harness.primitives.bundles import Role, Skill
+from hypergolic.output import CHAT_OUTPUT
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
 
@@ -21,7 +22,7 @@ def test_relations_link_both_ways():
     parent = Skill(id="parent", name="Parent", description="p", prompt="body",
                    skills=[child], tools=[tool])
     app = App()
-    app.register_role(Role(id="ops", name="Ops", prompt="you run ops", skills=[parent]))
+    app.register_role(Role(id="ops", name="Ops", prompt="you run ops", skills=[parent], output_format=CHAT_OUTPUT))
     blocks = _by_key(build_catalog(app))
 
     parent_rels = {(r.label, r.ref.kind, r.ref.id) for r in blocks[("skill", "parent")].relations}

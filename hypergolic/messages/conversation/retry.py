@@ -44,7 +44,7 @@ from hypergolic.providers import (
     tier_to_thinking_config,
     uses_aws_auth,
 )
-from hypergolic.harness.app.state import role_output_schema
+from hypergolic.harness.app.state import role_output_format
 from hypergolic.schemas import Session
 from hypergolic.sessions.status import set_session_status_and_broadcast
 
@@ -230,10 +230,10 @@ async def _stream_once(client: AsyncClient, req: _StreamRequest) -> Message:
 
 
 def _output_format(role_id: str | None) -> dict[str, Any] | None:
-    schema = role_output_schema(role_id)
-    if schema is None:
+    fmt = role_output_format(role_id)
+    if fmt is None:
         return None
-    return {"type": "json_schema", "schema": schema.model_json_schema()}
+    return {"type": "json_schema", "schema": fmt.to_json_schema()}
 
 
 def _drop_rejected_thinking(req: _StreamRequest, exc: BadRequestError) -> bool:

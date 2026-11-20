@@ -2,9 +2,8 @@ from unittest.mock import patch
 
 import pytest
 
+from hypergolic.output import CHAT_OUTPUT, TASK_OUTPUT
 from hypergolic.prompts.builder import (
-    CONCLUDE_INSTRUCTION,
-    FINAL_MESSAGE_INSTRUCTION,
     PromptBlock,
     _session_context_block,
     _build_activated_skills_block,
@@ -51,7 +50,7 @@ def _session(
 def _app(*, roles: list[Role] | None = None, project: Project | None = None) -> App:
     app = App()
     if roles is None:
-        roles = [Role(id="generalist", name="Generalist", prompt="You are Hypergolic.")]
+        roles = [Role(id="generalist", name="Generalist", prompt="You are Hypergolic.", output_format=CHAT_OUTPUT)]
     for role in roles:
         app.register_role(role)
     app.register_project(
@@ -102,13 +101,13 @@ async def test_no_featured_skills_means_no_block():
 @pytest.mark.parametrize(
     "worker_role, session_role, expect_role_block",
     [
-        (Role(id="worker", name="Worker", prompt="Worker prompt"), "worker", True),
-        (Role(id="worker", name="Worker"), "worker", False),
+        (Role(id="worker", name="Worker", prompt="Worker prompt", output_format=TASK_OUTPUT), "worker", True),
+        (Role(id="worker", name="Worker", output_format=TASK_OUTPUT), "worker", False),
         (None, "nonexistent-role", False),
     ],
 )
 async def test_build_prompt_blocks_role_block(worker_role, session_role, expect_role_block):
-    roles = [Role(id="generalist", name="Generalist", prompt="Base")]
+    roles = [Role(id="generalist", name="Generalist", prompt="Base", output_format=CHAT_OUTPUT)]
     if worker_role:
         roles.append(worker_role)
     _app(roles=roles)
@@ -121,7 +120,7 @@ async def test_build_prompt_blocks_role_block(worker_role, session_role, expect_
 @pytest.mark.parametrize("project_prompt", ["Project-level prompt", None])
 async def test_build_prompt_blocks_project_prompt(project_prompt):
     _app(
-        roles=[Role(id="generalist", name="Generalist", prompt="Base")],
+        roles=[Role(id="generalist", name="Generalist", prompt="Base", output_format=CHAT_OUTPUT)],
         project=Project(id="p-1", name="P", description="d", git_root="/tmp", prompt=project_prompt),
     )
     sources = _sources(await _blocks())
@@ -137,16 +136,10 @@ async def test_build_prompt_blocks_dispatch_prompt():
     assert "Dispatch context" not in _sources(await _blocks())
 
 
-async def test_build_prompt_blocks_conclude_instruction_only_for_children():
+async def test_build_prompt_blocks_never_injects_conclude_instruction():
     _app()
     blocks = await _blocks(_session(dispatch_prompt="You are a worker", parent_id="parent"))
-    sources = _sources(blocks)
-    assert sources.index("Conclude instruction") == sources.index("Dispatch context") + 1
-    assert next(b for b in blocks if b.source == "Conclude instruction").text == CONCLUDE_INSTRUCTION
-    with patch("hypergolic.prompts.builder.role_output_schema", return_value=object):
-        blocks = await _blocks(_session(dispatch_prompt="Review it", parent_id="parent"))
-    assert next(b for b in blocks if b.source == "Conclude instruction").text == FINAL_MESSAGE_INSTRUCTION
-
+    assert "Conclude instruction" not in _sources(blocks)
     assert "Conclude instruction" not in _sources(await _blocks())
 
 

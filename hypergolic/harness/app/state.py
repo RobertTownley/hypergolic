@@ -5,9 +5,8 @@ from contextvars import ContextVar
 from typing import TYPE_CHECKING, Iterator
 
 if TYPE_CHECKING:
-    from pydantic import BaseModel
-
     from hypergolic.harness.app.core import App
+    from hypergolic.output.format import OutputFormat
 
 _current_app: App | None = None
 
@@ -30,14 +29,14 @@ def get_app() -> App:
     return _current_app
 
 
-def role_output_schema(role_id: str | None) -> type[BaseModel] | None:
+def role_output_format(role_id: str | None) -> OutputFormat | None:
     if role_id is None:
         return None
     try:
         role = get_app().get_role(role_id)
     except RuntimeError:
         return None
-    return role.output_schema if role else None
+    return role.output_format if role else None
 
 
 def live_app() -> App | None:

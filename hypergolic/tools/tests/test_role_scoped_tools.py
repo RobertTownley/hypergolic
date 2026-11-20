@@ -22,6 +22,7 @@ from hypergolic.dispatch.state import DispatchResult
 from hypergolic.harness.app.core import App
 from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.harness.primitives.bundles import Role
+from hypergolic.output import CHAT_OUTPUT
 from hypergolic.harness.project import Project
 from hypergolic.harness.app.state import set_app
 from hypergolic.schemas import Session
@@ -121,7 +122,7 @@ def test_dispatch_stops_at_the_nesting_limit():
 
 async def test_modify_role_extends_dispatch_targets():
     app = _make_app()
-    app.register_role(Role(id="custom", name="Custom", prompt="p"))
+    app.register_role(Role(id="custom", name="Custom", prompt="p", output_format=CHAT_OUTPUT))
     app.modify_role("generalist", add_dispatch_targets=["custom"])
     assert await _dispatch_targets(_make_session()) == {
         "generalist", "worker", "researcher", "editor", "custom",
@@ -197,7 +198,7 @@ def test_no_role_exposes_an_invocable_host_git_command():
     ``git`` id may still appear as the git *skill*'s advisory README — a docs
     entry, not an invocable command."""
     app = _make_app()
-    app.register_role(Role(id="bare", name="Bare", prompt="p"))
+    app.register_role(Role(id="bare", name="Bare", prompt="p", output_format=CHAT_OUTPUT))
     for role in ("bare", "generalist", "worker", "reviewer", "researcher"):
         session = build_session("s1", project_id="p1", role=role)
         commands = commands_for(session)
