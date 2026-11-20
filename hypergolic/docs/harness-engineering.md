@@ -175,33 +175,11 @@ app.register_workflow(product_ideation)
 
 ```
 
-## Example requests
+## Iterating on Your Harness
 
-Start a harness session and describe the change you want. For example:
+When you want to change any of these pieces (registering a new repo and its sandbox, adding a custom tool, tweaking an approval policy, or trimming a noisy prompt), you can just open a session in the harness project and ask the agent to make the change. Once you're happy with the diff, land it and reload the harness.
 
-**Tune an approval policy**
-
-> Read-only git commands in my-app keep asking for approval. Change the git tool's policy so status/diff/log/show are auto-approved, destructive commands still ask.
-
-The fastest entry point: press `C` on any approval prompt to open a harness session seeded with that tool call's details, ready to configure its policy.
-
-**Register a project**
-
-> Register my repo at ~/code/billing-service. Explore it, write the project prompt (stack, structure, how to run checks), and set up a sandbox with the app container plus Postgres.
-
-**Build a custom tool**
-
-> Build a `deploy` tool that runs bin/deploy with a staging or production argument. Auto-approve staging; require my approval for production.
-
-**Adjust prompts and roles**
-
-> My reviews keep flagging style nits. Update the reviewer role prompt to focus on correctness and edge cases, not formatting.
-
-**Audit the whole config**
-
-> Run the optimize-config workflow.
-
-The built-in `optimize-config` workflow does a structured pass over your prompts, tools, skills, and workflows and proposes improvements.
+`Tip`: If an approval prompt gets in your way mid-session, press `c` (then `Enter`) on the approval card to open a harness session already seeded with that tool call so you can adjust its policy right away.
 
 ## Conclusion
 

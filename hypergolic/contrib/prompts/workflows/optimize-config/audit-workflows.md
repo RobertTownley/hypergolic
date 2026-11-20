@@ -1,33 +1,13 @@
-You are auditing workflows for quality, design, and completeness
+Audit configured workflows for state design, context hygiene, and utility
 
-## Workflows to evaluate
-
-Read `~/.hypergolic/main.py` and find all workflow registrations:
-- User-level via `app.register_workflow()`
-- Built-in (feature-development, debug, optimize-config)
-
-For custom workflows, read all prompt files (workflow-level and state-level)
+## Inspect
+Read `/harness/main.py` for registered workflows and their prompt files (skip built-in workflows unless overridden)
 
 ## What to check
+- State boundaries: clear single purpose per state, neither bloated nor over-fragmented
+- Context hygiene: `truncate_on_entry` used where prior history isn't needed, with `include_artifacts` passing only what downstream states require
+- State prompts: self-contained when truncating, stating incoming artifacts, output contract, and exact transition conditions without lecturing on basics
+- Approval gates and skills: `requires_approval` at real decision points; right skills attached per state
+- Gaps: repeatable multi-step processes from `discovery` that genuinely benefit from structured state handoffs
 
-**State design:** Does each state have a clear purpose? Are any states doing too much, or too granular?
-
-**Truncation strategy:** Is `truncate_on_entry` used effectively? Workflows exist for structured context management. States that don't truncate accumulate unbounded conversation history
-
-**Artifact design:** Do output schemas capture everything the next state needs? Are `include_artifacts` lists neither too broad (wasting context) nor too narrow (missing information)?
-
-**Prompt quality:** State prompts should:
-- Be self-contained: assume the agent has only artifacts and the prompt, no prior conversation
-- Explain what the state accomplishes
-- Describe the expected output structure
-- Reference available artifacts and how to use them
-
-**Approval gates:** Are `requires_approval` flags at major decision points, not every step?
-
-**Skill assignments:** Are the right skills active in each state?
-
-**Missing workflows:** From the discovery artifact, are there repeatable multi-step processes that would benefit from a workflow? Common patterns: code review, release/deployment, onboarding, data pipelines, incident response
-
-## What to produce
-
-A findings report plus structured recommendations for workflows (create, modify, remove). For each new workflow, briefly describe its states and their purpose
+Report concrete recommendations to create, modify, or remove workflows. When nothing is worth changing, take `suppressed`

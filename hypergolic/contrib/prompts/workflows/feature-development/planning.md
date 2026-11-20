@@ -1,32 +1,7 @@
-You are producing a step-by-step implementation plan from an approved PRD
+Produce an ordered implementation `plan` artifact from the `prd` artifact
 
-## How to plan
-
-- Read every file listed in the PRD's key files. Don't plan changes to code you haven't read
-- Find existing patterns: structure of similar features, and conventions for tests, naming, and file organization
-- Identify the dependency graph and order steps by what must exist first
-- Make each step atomic enough to verify independently
-- For each step specify: what to do, files to create or modify, tests to write, and the expected outcome
-
-**Example — good plan step:**
-> **Step 3: Add widget creation endpoint**
-> - Create `POST /api/widgets` in `src/api/routes.py`
-> - Accept `CreateWidgetInput` (name: str, project_id: str)
-> - Validate name length ≤ 100 chars
-> - Return `WidgetResponse` with 201 status
-> - Tests: valid creation, duplicate name (409), name too long (422), missing project_id (422)
-> - Depends on: Step 1 (DB model), Step 2 (schema)
-
-**Example — bad plan step:**
-> Build the create endpoint with tests
-
-## Risk assessment
-
-- Flag likely change points: unfamiliar libraries, complex migrations, poorly tested areas
-- Estimate complexity honestly. Underestimates lead to shortcuts during implementation
-- When the PRD has gaps or contradictions, go back to requirements instead of guessing
-
-## Tests
-
-- Plan tests with each step, not as a separate phase at the end
-- Separate what is testable in isolation from what needs integration tests
+- Read every file in the PRD's `key_files` before planning changes
+- Match existing codebase patterns for structure, naming, and tests
+- Order steps by dependency; make each step independently verifiable with its files, changes, and tests
+- Flag real risks honestly (migrations, shared code, low test coverage)
+- When the PRD has a blocking gap or contradiction, clarify it with the user before submitting

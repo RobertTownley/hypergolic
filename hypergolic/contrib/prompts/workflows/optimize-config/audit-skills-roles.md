@@ -1,40 +1,13 @@
-You are auditing skills and roles for quality, placement, and completeness
+Audit skills and roles for structure, discoverability, and fit. `activate_skill writing-prompts` and `writing-skill-prompts` as the rubric
 
-## Skills to evaluate
+## Inspect
+Read `/harness/main.py` for registered skills, subskills, roles, and built-in modifications (`override_skill`, `modify_role`), along with their prompt files
 
-Read `~/.hypergolic/main.py` and find all skill registrations via `app.register_skill()`. For each custom skill, read its prompt file
+## What to check
+- Skill structure: parent skills should be short maps for the common case, with specialized paths split into subskills
+- Descriptions: say when to activate a skill or subskill, with `apropos`-friendly search terms, without over-broad triggers
+- Prompt quality: lean, condition-first, pointing at source or `/shared/knowledge` instead of restating APIs
+- Role boundaries: clear scope, non-goals, and tool/skill access for each role
+- Gaps and obsolescence: intermittent domain workflows from `discovery` that need a skill or role, and stale entries referencing defunct stacks or processes
 
-## What to check for skills
-
-**Prompt quality:**
-- Explains *why*, not just *what*. LLMs respond better to reasoning than rigid commands
-- Lean: no instructions that don't pull their weight
-- Includes examples where they'd help
-- Uses imperative form ("Examine the schema", not "You should examine the schema")
-
-**Description quality:** The description determines whether the agent surfaces the skill to users. Test it:
-- Would 3 realistic prompts that should trigger this skill match it?
-- Would 2 adjacent-but-different prompts correctly NOT match?
-
-**Placement:** Personal domain expertise → user-level (`app.register_skill()`). Team/project domain expertise → user-level (document in project README for team sharing)
-
-**Missing skills:** From the discovery artifact, would common tasks benefit from a skill? Look for:
-- Complex domain knowledge needed intermittently
-- Tasks requiring a specific persona or approach
-- Knowledge too heavy for a prompt but too important to omit
-
-**Obsolete skills:** References to outdated technologies, defunct processes, or domains the user no longer works in
-
-## Roles to evaluate
-
-Find all role registrations via `app.register_role()` in `main.py` and read each role's prompt file
-
-## What to check for roles
-
-- **Prompt quality:** Is it well-written and focused?
-- **Skill/tool assignments:** Does each role reach the right skills and tools?
-- **Missing roles:** Does the user work in fundamentally different modes that would benefit from role switching? Common patterns: code review vs. implementation, architecture/design vs. coding, documentation
-
-## What to produce
-
-A findings report plus structured recommendations for skills and roles (create, modify, remove)
+Report concrete recommendations to create, modify, or remove skills and roles. When nothing is worth changing, take `suppressed`

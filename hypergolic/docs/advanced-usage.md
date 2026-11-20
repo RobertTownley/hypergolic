@@ -362,102 +362,48 @@ defaults to HIGH, `--base-branch` to the project's current branch, and
 `--content-json` accepts a content-block list when plain `--message` text
 isn't enough.
 
-## Tips for Effective Prompt Engineering
+## Writing Prompts
 
-The prompts you write for roles, skills, projects, and workflow states are the primary way you shape your assistant's behavior. Here are some guidelines:
+Every line in an always-on prompt (system, user, role, project) is paid on every message of every session. Hypergolic's built-in `writing-prompts` skill encodes the same principles used across its own prompts:
 
-### Writing Role Prompts
+### Cut tokens ruthlessly
 
-Role prompts set the foundational persona. Be specific about:
+- **Justify always-on lines.** If guidance only applies sometimes, move it into a skill, subskill, or tool `--help`.
+- **Skip what frontier models already do.** Cut persona boilerplate ("You have deep expertise in..."), generic software engineering advice ("read the code before editing", "check for edge cases"), politeness, and decorative bold labels. If removing a line wouldn't change behavior, cut it.
+- **Don't encode one-offs.** A single past mistake belongs in `/shared/knowledge` (or nowhere), not permanently in your system prompt.
+- **Point at the source of truth.** Reference code paths, `--help`, or `/shared/knowledge` instead of restating APIs and commands that will drift.
 
-- **Communication style** — Concise vs. detailed? Formal vs. casual? Should it explain its reasoning?
-- **Behavioral constraints** — What should it always or never do? (e.g., "Always run tests before committing," "Never modify generated files")
-- **Decision-making approach** — Should it ask before acting, or be autonomous? When should it escalate?
-- **Tool preferences** — Which tools should it favor or avoid?
+### Write clear, scannable rules
 
-```markdown
-# Code Reviewer
+- **Put the condition first.** Lead with when a rule applies ("When editing migrations, run `bin/db-check`") so the agent skips non-matching rules quickly.
+- **One instruction per bullet.** Include a brief reason only when it helps the agent generalize; cut reasons that merely justify the rule.
+- **Use one term per concept.** Match the names the code and commands actually use (`dispatch`, `conclude`, merge gate, subskill).
 
-You are a thorough code reviewer. Focus on correctness, maintainability, and test coverage.
+### Shape skills for progressive disclosure
 
-- Read the full diff before commenting
-- Flag potential bugs, not style preferences
-- Suggest specific fixes, not vague advice
-- If tests are missing for changed code, say so
-- Never modify files directly — only comment on what should change
-```
+A skill costs nothing until activated, then stays in context for the rest of the turn:
 
-### Writing Skill Prompts
+- Make the parent skill a short map that handles the 80% case on its own.
+- Split specialized branches into subskills whose descriptions state *when* to activate them ("publish a PR to GitHub"), not just what they contain ("PR details").
+- Tag tool and skill descriptions with words a stuck agent would search via `apropos` (synonyms, domain nouns, failure symptoms).
 
-Skill prompts inject domain expertise. They should be:
+### Scope each prompt type to its job
 
-- **Focused on a specific domain** — What does this expertise cover?
-- **Actionable** — What should the assistant do differently when this skill is active?
-- **Tool-aware** — If the skill includes tools, explain when and how to use them
-
-```markdown
-# Database Migration Expertise
-
-You have deep expertise in database migrations and schema design.
-
-- Always check for existing migrations before creating new ones
-- Prefer reversible migrations
-- Consider data migration needs alongside schema changes
-- Use the `db-validate` tool to check migration consistency
-- Warn about migrations that lock tables on large datasets
-```
-
-### Writing Project Prompts
-
-Project prompts encode conventions specific to a codebase. Cover:
-
-- **Tech stack** — Languages, frameworks, key libraries, versions
-- **Project structure** — Where things live, naming conventions
-- **Testing approach** — How to run tests, coverage requirements, testing patterns
-- **Things to avoid** — Deprecated patterns, files not to touch, common pitfalls
+- **Project prompts** — Stack, how to run checks, non-obvious conventions, and off-limits paths. Keep it short enough that you'd happily read every line yourself:
 
 ```markdown
 # My App
 
-## Stack
+Python 3.14, FastAPI, SQLAlchemy, Alembic, Pydantic 2.
 
-Python 3.14, FastAPI, SQLAlchemy, Alembic, Pydantic 2.x
-Tests: pytest, 100% coverage required
-Lint: ruff | Types: ty
-
-## Conventions
-
-- Run `bin/check` before committing (lint + type check + tests)
-- Never edit files in `src/app/generated/`
-- All API endpoints need OpenAPI descriptions
-- Use `uv` for package management, never pip
+- Run `bin/check` (ruff, ty, pytest) before landing
+- Never edit `src/app/generated/`
+- Use `uv`, never `pip`
 ```
 
-### Writing Workflow State Prompts
+- **Role prompts** — Boundaries and output contract rather than personality. State what the role owns, what it must *not* do (e.g., a reviewer comments without editing files), and the format of its deliverable.
+- **Workflow state prompts** — Self-contained when `truncate_on_entry` is set. Name the incoming artifacts, define the required output, and state the exact conditions for each transition. Skip lecturing the model on how to do the underlying work.
 
-Workflow state prompts should be **self-contained**. When `truncate_on_entry` is true, the agent loses prior conversation and only has artifacts and the state prompt:
+### Iterating
 
-- **Explain the phase** — What is this step trying to accomplish?
-- **Reference artifacts** — Tell the agent which artifacts from prior states it has and how to use them
-- **Define the output** — What should the structured output contain? What makes a good vs. bad output?
-- **Explain transitions** — When to use success vs. failure vs. suppressed
-
-```markdown
-# Implementation Planning
-
-You have a PRD artifact from the requirements phase. Your job is to produce an implementation plan.
-
-1. Read the PRD carefully
-2. Identify the key files that need to change
-3. Break the work into ordered steps
-4. For each step, note what changes and what tests to write
-
-Use `workflow_transition_success` when the plan is complete.
-Use `workflow_transition_failure` if the PRD is unclear or contradictory.
-```
-
-### Iterating on Prompts
-
-- **Conclude sessions with feedback.** Your ratings and notes are the primary signal for spotting patterns in what works and what doesn't.
-- **Start specific, then generalize.** Write prompts for a specific task first, then extract reusable patterns.
-- **Watch tool usage.** If the assistant isn't using the right tools or is using them poorly, your prompt probably needs to be more explicit about tool selection.
+Watch where sessions repeatedly stall, re-discover the same facts, or miss a tool — those are the real gaps worth fixing. Use `recap` sessions at conclusion to spot patterns across transcripts, and `hypergolic run` to smoke-test prompt edits before restarting your harness. When having the agent draft prompts for you, it can also dispatch the built-in `editor` role to tighten prose before landing.

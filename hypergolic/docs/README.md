@@ -4,12 +4,11 @@
 
 - [Installation](installation.md) — Requirements, install, environment variables, database, updating
 - [Getting Started](getting-started.md) — First launch, the onboarding conversation, sessions
-- [The Interface](the-interface.md) — Session navigation, attachments, session lifecycle
-- [Conversing with Your Assistant](conversing.md) — Practical techniques for effective sessions
+- [The Interface](the-interface.md) — Sessions, shortcuts, attachments, approvals
 
 ## Configuring Your Harness
 
-- [Harness Engineering](harness-engineering.md) — The loop for evolving your assistant with the agent: ask, review the diff, land, restart
+- [Harness Engineering](harness-engineering.md) — The core building blocks: projects, tools, prompts, skills, roles, sandboxes, workflows
 - [Configuration](configuration.md) — `main.py`, projects, prompts, system prompt assembly
 - [Tools](tools.md) — The command surface, built-in commands, approval policies, scoping
 - [Advanced Usage](advanced-usage.md) — Custom tools, MCP servers, skills, roles, sandboxes, headless runs
