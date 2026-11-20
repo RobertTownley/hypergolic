@@ -14,7 +14,7 @@ function Thumb({ attachment, onPreview }: { attachment: Attachment; onPreview: (
   if (attachment.type === "document") {
     return (
       <div className={styles.codeThumb} aria-label={attachment.filename} title={attachment.filename}>
-        <FileTextIcon style={{ fontSize: 16, color: "#f87171" }} />
+        <FileTextIcon style={{ fontSize: 16, color: "var(--color-error)" }} />
         <span className={styles.codeThumbLabel}>{attachment.filename}</span>
       </div>
     );
@@ -34,7 +34,7 @@ function Thumb({ attachment, onPreview }: { attachment: Attachment; onPreview: (
   if (attachment.type === "summary_recall") {
     return (
       <div className={styles.codeThumb} aria-label="Unsummarized content" title="Original content of a summarized turn">
-        <ShrinkIcon style={{ fontSize: 16, color: "#fbbf24" }} />
+        <ShrinkIcon style={{ fontSize: 16, color: "var(--color-warning)" }} />
         <span className={styles.codeThumbLabel}>unsummarized content</span>
       </div>
     );
@@ -47,7 +47,7 @@ function Thumb({ attachment, onPreview }: { attachment: Attachment; onPreview: (
       onClick={() => onPreview(attachment)}
       aria-label={`Preview ${filePath} lines ${startLine}-${endLine}`}
     >
-      <SquareTerminalIcon style={{ fontSize: 16, color: "#818cf8" }} />
+      <SquareTerminalIcon style={{ fontSize: 16, color: "var(--color-primary-light)" }} />
       <span className={styles.codeThumbLabel}>{filePath.split("/").pop()}</span>
       <span className={styles.codeThumbLines}>
         L{startLine}{startLine !== endLine ? `-${endLine}` : ""}
@@ -68,7 +68,7 @@ export function AttachmentBar({ attachments, uploading, onPreview, onRemove }: A
             onClick={() => onRemove(a.id)}
             aria-label="Remove attachment"
           >
-            <Trash2Icon style={{ fontSize: 10 }} />
+            <Trash2Icon style={{ fontSize: 11 }} />
           </button>
         </div>
       ))}

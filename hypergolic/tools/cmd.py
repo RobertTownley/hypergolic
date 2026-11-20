@@ -77,7 +77,7 @@ async def _run_cmd(inp: BaseModel, ctx: ToolContext) -> ToolResult:
     problem = _sync_tools(session)
     sub_ctx = ToolContext(
         session=session, broadcast=ctx.broadcast, tool_id=sandbox.id,
-        tool_use_id=ctx.tool_use_id,
+        tool_use_id=ctx.tool_use_id, invocation_id=ctx.invocation_id,
     )
     result = await invoke_tool(sandbox, _shell_input(sandbox, inp), sub_ctx)
     return result.append_text(problem) if problem else result

@@ -8,6 +8,12 @@ import uiReducer, {
   setConcludeDraft,
   selectDraft,
   selectConcludeDraft,
+  setLedgerMode,
+  toggleLedgerMode,
+  selectLedgerMode,
+  showForkNotice,
+  dismissForkNotice,
+  selectForkNotice,
 } from "./uiSlice";
 import type { CodeSelection } from "@/types/api";
 import { setActiveSession, concludeSession } from "./sessionsSlice";
@@ -21,6 +27,9 @@ const initialState = {
   mountedTerminalSessions: [] as string[],
   defaultModelTier: null,
   truncationThreshold: null,
+  workingHours: null,
+  ledgerMode: "trace" as const,
+  forkNotice: null,
 };
 
 type UiState = ReturnType<typeof uiReducer>;
@@ -43,6 +52,35 @@ describe("uiSlice", () => {
     expect(state.leftTab).toBe("git");
     expect(state.leftPanelCollapsed).toBe(false);
     expect(state.drafts).toEqual({});
+    expect(state.ledgerMode).toBe("trace");
+  });
+
+  it("switches the ledger between summary and trace", () => {
+    let state = uiReducer(initialState, setLedgerMode("summary"));
+    expect(selectLedgerMode({ ui: state })).toBe("summary");
+    state = uiReducer(state, toggleLedgerMode());
+    expect(selectLedgerMode({ ui: state })).toBe("trace");
+  });
+
+  describe("fork notice", () => {
+    const notice = { sourceId: "src", forkedId: "fork" };
+
+    it("shows and dismisses", () => {
+      let state = uiReducer(initialState, showForkNotice(notice));
+      expect(selectForkNotice({ ui: state })).toEqual(notice);
+      state = uiReducer(state, dismissForkNotice());
+      expect(selectForkNotice({ ui: state })).toBeNull();
+    });
+
+    it("clears once the forked session is opened", () => {
+      const state = uiReducer(uiReducer(initialState, showForkNotice(notice)), setActiveSession("fork"));
+      expect(state.forkNotice).toBeNull();
+    });
+
+    it("survives switching to an unrelated session", () => {
+      const state = uiReducer(uiReducer(initialState, showForkNotice(notice)), setActiveSession("other"));
+      expect(state.forkNotice).toEqual(notice);
+    });
   });
 
   describe("panel collapse", () => {

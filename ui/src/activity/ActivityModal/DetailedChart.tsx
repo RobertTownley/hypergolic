@@ -26,11 +26,11 @@ function ThresholdBreakLabel({ viewBox, threshold }: { viewBox?: { x: number; y:
     <g>
       <path
         d={`M ${x - 6} ${y + 15} l 12 -6 M ${x - 6} ${y + 21} l 12 -6`}
-        stroke="#94a3b8"
+        stroke="var(--color-text-secondary)"
         strokeWidth={1.2}
         fill="none"
       />
-      <text x={x + 10} y={y + 13} fill="#ef4444" fontSize={10} fontWeight={600}>
+      <text x={x + 10} y={y + 13} fill="var(--color-error)" fontSize={10} fontWeight={600}>
         {`Truncation Threshold (${formatYAxis(threshold)}) ↑`}
       </text>
     </g>
@@ -44,11 +44,11 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
     <div className={styles.chartTooltip}>
       <div className={styles.chartTooltipTurn}>Turn {point.index}</div>
       <div className={styles.chartTooltipRow}>
-        <span className={styles.chartTooltipDot} style={{ background: "#6366f1" }} />
+        <span className={styles.chartTooltipDot} style={{ background: "var(--color-primary)" }} />
         <span>Context: {formatTokens(point.totalContext)}</span>
       </div>
       <div className={styles.chartTooltipRow}>
-        <span className={styles.chartTooltipDot} style={{ background: "#10b981" }} />
+        <span className={styles.chartTooltipDot} style={{ background: "var(--color-success)" }} />
         <span>Cache hit: {formatTokens(point.cacheRead)}</span>
       </div>
       <div className={styles.chartTooltipHint}>Click to scroll to message</div>
@@ -82,39 +82,39 @@ export function DetailedChart({ data, onClickPoint }: { data: ContextDataPoint[]
         >
           <defs>
             <linearGradient id="modalContextGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#6366f1" stopOpacity={0.3} />
-              <stop offset="100%" stopColor="#6366f1" stopOpacity={0.02} />
+              <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.3} />
+              <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0.02} />
             </linearGradient>
             <linearGradient id="modalCacheGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity={0.25} />
-              <stop offset="100%" stopColor="#10b981" stopOpacity={0.02} />
+              <stop offset="0%" stopColor="var(--color-success)" stopOpacity={0.25} />
+              <stop offset="100%" stopColor="var(--color-success)" stopOpacity={0.02} />
             </linearGradient>
           </defs>
           <XAxis
             dataKey="index"
-            tick={{ fontSize: 10, fill: "#64748b" }}
-            axisLine={{ stroke: "#1e1e30" }}
+            tick={{ fontSize: 11, fill: "var(--color-text-tertiary)" }}
+            axisLine={{ stroke: "var(--color-border-secondary)" }}
             tickLine={false}
           />
           <YAxis
             domain={yDomain}
             tickFormatter={formatYAxis}
-            tick={{ fontSize: 10, fill: "#64748b" }}
-            axisLine={{ stroke: "#1e1e30" }}
+            tick={{ fontSize: 11, fill: "var(--color-text-tertiary)" }}
+            axisLine={{ stroke: "var(--color-border-secondary)" }}
             tickLine={false}
             width={44}
           />
-          <Tooltip content={<ChartTooltip />} cursor={{ stroke: "#6366f1", strokeOpacity: 0.3 }} />
+          <Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--color-primary)", strokeOpacity: 0.3 }} />
           <Legend
             verticalAlign="bottom"
             height={28}
             iconType="plainline"
             iconSize={12}
-            wrapperStyle={{ fontSize: 11, color: "#94a3b8", paddingTop: 8 }}
+            wrapperStyle={{ fontSize: 12, color: "var(--color-text-secondary)", paddingTop: 8 }}
           />
           <ReferenceLine
             y={compressed ? yTop : truncationThreshold}
-            stroke="#ef4444"
+            stroke="var(--color-error)"
             strokeDasharray="6 4"
             strokeWidth={1}
             label={
@@ -123,8 +123,8 @@ export function DetailedChart({ data, onClickPoint }: { data: ContextDataPoint[]
                 : {
                     value: "Truncation Threshold",
                     position: "insideTopLeft",
-                    fill: "#ef4444",
-                    fontSize: 10,
+                    fill: "var(--color-error)",
+                    fontSize: 11,
                     fontWeight: 600,
                   }
             }
@@ -133,22 +133,22 @@ export function DetailedChart({ data, onClickPoint }: { data: ContextDataPoint[]
             type="monotone"
             dataKey="totalContext"
             name="Context"
-            stroke="#6366f1"
+            stroke="var(--color-primary)"
             strokeWidth={1.5}
             fill="url(#modalContextGradient)"
             dot={false}
-            activeDot={{ r: 4, fill: "#818cf8", stroke: "#6366f1", strokeWidth: 1.5, cursor: "pointer" }}
+            activeDot={{ r: 4, fill: "var(--color-primary-light)", stroke: "var(--color-primary)", strokeWidth: 1.5, cursor: "pointer" }}
             isAnimationActive={false}
           />
           <Area
             type="monotone"
             dataKey="cacheRead"
             name="Cache Hit"
-            stroke="#10b981"
+            stroke="var(--color-success)"
             strokeWidth={1.5}
             fill="url(#modalCacheGradient)"
             dot={false}
-            activeDot={{ r: 4, fill: "#34d399", stroke: "#10b981", strokeWidth: 1.5, cursor: "pointer" }}
+            activeDot={{ r: 4, fill: "var(--color-success-light)", stroke: "var(--color-success)", strokeWidth: 1.5, cursor: "pointer" }}
             isAnimationActive={false}
           />
         </AreaChart>

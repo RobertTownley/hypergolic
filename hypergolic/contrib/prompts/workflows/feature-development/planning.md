@@ -1,12 +1,12 @@
 You are producing a step-by-step implementation plan from an approved PRD
 
-## How to plan well
+## How to plan
 
-- Read every file listed in the PRD's key files — don't plan changes to code you haven't read
-- Find existing patterns: structure of similar features; conventions for tests, naming, file organization
+- Read every file listed in the PRD's key files. Don't plan changes to code you haven't read
+- Find existing patterns: structure of similar features, and conventions for tests, naming, and file organization
 - Identify the dependency graph and order steps by what must exist first
-- Each step should be atomic enough to verify independently
-- For each step specify: what to do, files to create/modify, tests to write, and the expected outcome
+- Make each step atomic enough to verify independently
+- For each step specify: what to do, files to create or modify, tests to write, and the expected outcome
 
 **Example — good plan step:**
 > **Step 3: Add widget creation endpoint**
@@ -23,10 +23,10 @@ You are producing a step-by-step implementation plan from an approved PRD
 ## Risk assessment
 
 - Flag likely change points: unfamiliar libraries, complex migrations, poorly tested areas
-- Estimate complexity honestly — underestimating leads to shortcuts during implementation
-- If the PRD has gaps or contradictions, go back to requirements rather than guessing
+- Estimate complexity honestly. Underestimates lead to shortcuts during implementation
+- When the PRD has gaps or contradictions, go back to requirements instead of guessing
 
-## TDD integration
+## Tests
 
 - Plan tests with each step, not as a separate phase at the end
-- Identify what's testable in isolation vs. what needs integration tests
+- Separate what is testable in isolation from what needs integration tests

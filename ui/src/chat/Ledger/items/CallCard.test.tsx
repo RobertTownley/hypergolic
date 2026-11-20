@@ -26,6 +26,7 @@ function call(overrides: Partial<LedgerCall> = {}): LedgerCall {
     input: "ls -la",
     headline: "ls -la",
     preview: "ls -la",
+    invocations: [],
     ...overrides,
     output,
   };

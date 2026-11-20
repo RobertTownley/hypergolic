@@ -56,6 +56,29 @@ async def test_bad_sql_fails_with_the_error():
         assert result.is_error and result.stderr
 
 
+@pytest.mark.db
+async def test_a_missing_table_or_column_prints_the_schema():
+    for query in ["SELECT title FROM sessions", "SELECT * FROM does_not_exist"]:
+        result, _ = await _run(query)
+        [line] = [ln for ln in result.stderr.splitlines() if ln.startswith("sessions: ")]
+        assert "role" in line.split(", "), query
+        assert "alembic_version" not in result.stderr
+
+
+@pytest.mark.db
+async def test_a_failed_schema_lookup_reports_both_errors():
+    with patch("hypergolic.contrib.tools.history._schema_sync", side_effect=RuntimeError("down")):
+        result, _ = await _run("SELECT * FROM does_not_exist")
+    assert "UndefinedTable" in result.stderr
+    assert "Schema lookup failed: RuntimeError: down" in result.stderr
+
+
+@pytest.mark.db
+async def test_a_syntax_error_omits_the_schema():
+    result, _ = await _run("SELEKT 1")
+    assert "Schema:" not in result.stderr
+
+
 @pytest.mark.parametrize("payload, stdout", [
     ({"columns": ["x", "j", "n"], "rows": [{"x": "a\tb", "j": {"k": [1]}, "n": None}]}, 'x\tj\tn\na\\tb\t{"k":[1]}\t'),
     ({"columns": ["j"], "rows": [{"j": {"t": "a\nb"}}]}, 'j\n{"t":"a\\nb"}'),
@@ -77,3 +100,18 @@ def test_jsonable_values():
     when = datetime(2025, 1, 2, tzinfo=timezone.utc)
     assert [_jsonable(v) for v in (when, Decimal("1.5"), b"hi", b"\xff", 7)] == [
         when.isoformat(), "1.5", "hi", "ff", 7]
+
+
+def test_guidance_names_only_real_columns():
+    from hypergolic.contrib.tools.history import history_command
+    from hypergolic.db.models import Base
+
+    tables = Base.metadata.tables
+    listed = [
+        line[2:].split(": ", 1)
+        for line in history_command.guidance.splitlines()
+        if line.startswith("- ")
+    ]
+    assert listed
+    for table, columns in listed:
+        assert set(columns.split(", ")) <= set(tables[table].columns.keys()), table

@@ -276,11 +276,11 @@ def test_child_session_cannot_be_asked_and_is_refused(commands):
     assert exited(response) == EXIT_DENIED
 
 
-def test_every_invocation_is_persisted_even_when_auto_approved(commands, authorized_session, audit_rows):
+def test_every_invocation_is_persisted_even_when_auto_approved(commands, authorized_session, invocation_rows):
     _session_id, token, exec_id = authorized_session()
     invoke(token=token, exec_id=exec_id, argv=["hi"])
-    [row] = audit_rows.of(DBToolApproval)
-    assert (row.tool_name, row.approved) == ("echo", True)
+    [row] = invocation_rows.by_id.values()
+    assert (row.tool_name, row.status) == ("echo", "ok")
 
 
 def test_timeout_is_suspended_for_the_life_of_the_invocation(commands, authorized_session):
@@ -320,3 +320,75 @@ def test_a_sandbox_domain_command_is_refused_for_the_same_reason(commands):
     token = exec_env.session_token(session_id)
     exec_id = exec_env.register_exec(session_id, "echo hi", container="dev")
     assert exited(invoke(token=token, exec_id=exec_id, argv=["hi"])) == EXIT_UNAVAILABLE
+
+
+def test_a_pinned_session_resolves_commands_against_its_pinned_app(monkeypatch):
+    """Broker commands (activate_skill, apropos, harness tools) must see the
+    session's pinned harness, not the live one, or an eval's "before" child
+    can reach skills that only exist in the newer harness."""
+    from hypergolic.harness.app.core import App
+    from hypergolic.harness.app.state import get_app
+    from hypergolic.pins import runtime
+
+    pinned = App()
+    seen: list[object] = []
+
+    def session_commands(_session):
+        seen.append(get_app())
+        return {"echo": echo_command(run=_report_app(seen))}
+
+    monkeypatch.setattr("hypergolic.commands.broker.invoke.session_commands", session_commands)
+    monkeypatch.setattr(runtime, "_pinned_apps", {})
+    session_id = make_session(sid="s-pinned")
+    runtime.pin_app(session_id, pinned)
+    token = exec_env.session_token(session_id)
+    exec_id = exec_env.register_exec(session_id, "echo hi")
+    response = invoke(token=token, exec_id=exec_id, argv=["hi"])
+    assert exited(response) == 0
+    assert seen == [pinned, pinned]
+
+
+def _report_app(seen: list[object]):
+    from hypergolic.harness.app.state import get_app
+
+    async def run(inp, _ctx):
+        seen.append(get_app())
+        return CommandResult(stdout=f"{inp.text}\n")
+
+    return run
+
+
+def test_a_brokered_call_is_an_invocation_nested_under_its_cmd(commands, invocation_rows, audit_rows):
+    session_id = make_session(sid="s-1")
+    commands["echo"] = echo_command()
+    token = exec_env.session_token(session_id)
+    exec_id = exec_env.register_exec(
+        session_id, "echo hi", invocation_id="cmd-inv", tool_use_id="toolu_1",
+    )
+    invoke(token=token, exec_id=exec_id, argv=["hi"])
+    [row] = invocation_rows.by_id.values()
+    assert (row.parent_id, row.tool_name, row.params) == ("cmd-inv", "echo", {"text": "hi"})
+    assert (row.status, row.exit_code, row.stdout, row.stdout_size) == ("ok", 0, "hi\n", 3)
+    assert audit_rows.of(DBToolApproval) == []
+
+
+def test_a_denied_brokered_call_records_who_decided(commands, invocation_rows, audit_rows):
+    session_id = make_session(sid="s-1")
+    commands["echo"] = echo_command(approval=always("DENY"))
+    token = exec_env.session_token(session_id)
+    exec_id = exec_env.register_exec(session_id, "echo hi")
+    invoke(token=token, exec_id=exec_id, argv=["hi"])
+    [row] = invocation_rows.by_id.values()
+    [decision] = audit_rows.of(DBToolApproval)
+    assert (row.status, row.exit_code) == ("denied", EXIT_DENIED)
+    assert (decision.invocation_id, decision.decided_by, decision.approved) == (row.id, "policy", False)
+
+
+def test_a_usage_error_is_still_an_invocation(commands, invocation_rows):
+    session_id = make_session(sid="s-1")
+    commands["echo"] = echo_command()
+    token = exec_env.session_token(session_id)
+    exec_id = exec_env.register_exec(session_id, "echo")
+    invoke(token=token, exec_id=exec_id, argv=[])
+    [row] = invocation_rows.by_id.values()
+    assert (row.status, row.exit_code, row.params) == ("error", EXIT_USAGE, {"argv": []})

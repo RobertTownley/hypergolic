@@ -28,7 +28,7 @@ export function SummaryCards({ data }: { data: AnalyticsSummary }) {
         <div className={styles.summaryValue}>{formatTokens(data.total_output_tokens)}</div>
       </Card>
       <Card>
-        <div className={styles.summaryLabel}>Cache Writes</div>
+        <div className={styles.summaryLabel}>Cache writes</div>
         <div className={styles.summaryValue}>{formatTokens(data.total_cache_write_tokens)}</div>
         <div className={styles.summarySub}>
           reads: {formatTokens(data.total_cache_read_tokens)}

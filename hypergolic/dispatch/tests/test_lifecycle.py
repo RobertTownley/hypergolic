@@ -111,7 +111,7 @@ async def test_auto_conclude_send_turn_child_stays_live():
             )
         assert result is True
         dr = future.result()
-        assert dr.outcome == "success"
+        assert dr.outcome == "ended_turn"
         assert "child-3" in dr.conclusion
         assert "the final message" in dr.conclusion
         assert dr.auto_concluded is True

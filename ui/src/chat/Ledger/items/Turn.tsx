@@ -1,6 +1,8 @@
 import { memo, useState } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { Chip, MessageMeta } from "@/shared/components";
+import { useAppSelector } from "@/store";
+import { selectLedgerMode } from "@/store/uiSlice";
 import { MarkdownContent } from "@/chat/MarkdownContent";
 import { formatTimestamp } from "@/utils/formatTimestamp";
 import type { LedgerCall } from "../ledgerModel";
@@ -9,13 +11,16 @@ import { Artifacts } from "./Artifacts";
 import { CallCard } from "./CallCard";
 import { CallRow } from "./CallRow";
 import { SubagentCard } from "./SubagentCard";
+import { TraceCard } from "./TraceCard";
 import { Think } from "./Think";
 import { cx } from "@/utils/cx";
 import styles from "./items.module.css";
 
 /** Subagent answers are prose meant to be read, so they never fold to a row. */
 export function Call({ call, rich = true }: { call: LedgerCall; rich?: boolean }) {
+  const trace = useAppSelector(selectLedgerMode) === "trace";
   if (call.form === "subagent") return <SubagentCard call={call} />;
+  if (trace) return <TraceCard call={call} />;
   return rich ? <CallCard call={call} /> : <CallRow call={call} />;
 }
 
@@ -56,7 +61,8 @@ export const Turn = memo(function Turn({
   // Every turn opens as rows, the latest too: a turn that changed form when the
   // next one landed would move the page above where the reader is.
   const [expanded, setExpanded] = useState(false);
-  const foldable = calls.some((c) => c.form !== "subagent");
+  const trace = useAppSelector(selectLedgerMode) === "trace";
+  const foldable = !trace && calls.some((c) => c.form !== "subagent");
 
   return (
     <div

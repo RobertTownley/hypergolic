@@ -50,7 +50,7 @@ export function ActiveSession() {
   if (!activeSessionId) {
     return (
       <EmptyState
-        icon={<ZapIcon style={{ fontSize: 48, color: "#2a2a3e" }} />}
+        icon={<ZapIcon style={{ fontSize: 48, color: "var(--color-border)" }} />}
         text="No active session"
       />
     );

@@ -25,6 +25,9 @@ class TurnManager:
         # Request payloads for in-flight approvals, re-sent to reconnecting
         # clients so their approval cards survive a page reload.
         self.approval_payloads: dict[str, dict[str, Any]] = {}
+        # request_id -> (session_id, tool_name, monotonic open time), for the
+        # displayed audit event a browser reports back.
+        self.approval_meta: dict[str, tuple[str | None, str, float]] = {}
 
     async def cancel_existing_turn(self, target_session_id: str) -> None:
         existing_task = self.session_tasks.get(target_session_id)

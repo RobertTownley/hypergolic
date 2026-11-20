@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useRelativeTick } from "@/hooks/useRelativeTick";
 import { HistoryIcon, PlusIcon } from "lucide-react";
 import { NewSessionModal } from "@/sessions/NewSessionModal";
+import { WorkingHoursModal } from "@/sessions/WorkingHoursModal";
 import { SessionCard } from "./SessionCard";
 import { ChildSessionGroup } from "./ChildSessionGroup";
 import { hasBusyChild, isTerminal } from "./utils";
@@ -21,6 +22,9 @@ export function SessionList() {
     pulseSessionId,
     activeProjectId,
     triggerNewSession,
+    workingHoursMessage,
+    overrideWorkingHours,
+    cancelWorkingHours,
     handleNewSession,
     handleSelectSession,
     handleDeleteSession,
@@ -78,7 +82,7 @@ export function SessionList() {
     <>
       <button
         className={styles.newSessionBtn}
-        onClick={triggerNewSession}
+        onClick={() => triggerNewSession()}
         disabled={!activeProjectId}
       >
         <PlusIcon />
@@ -114,6 +118,14 @@ export function SessionList() {
             </span>
           </button>
         </div>
+      )}
+
+      {workingHoursMessage !== null && (
+        <WorkingHoursModal
+          message={workingHoursMessage}
+          onCancel={cancelWorkingHours}
+          onOverride={overrideWorkingHours}
+        />
       )}
 
       {showModal && (

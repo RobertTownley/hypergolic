@@ -23,3 +23,12 @@ def test_strip_history_thinking_override_reaches_every_role():
     assert app.strip_history_thinking is False
     assert [r.strip_history_thinking for r in app.roles] == [False]
     assert [r.strip_history_thinking for r in base.roles] == [True]
+
+
+def test_role_prompt_override_replaces_only_that_role():
+    base = _app()
+    base.register_roles([Role(id="worker", name="Worker", prompt="w")])
+    app = overridden_app(base, {"role_prompts": {"reviewer": "new"}})
+    assert [r.prompt for r in app.roles] == ["new", "w"]
+    assert [r.prompt for r in base.roles] == ["r", "w"]
+    assert not hasattr(app, "role_prompts")

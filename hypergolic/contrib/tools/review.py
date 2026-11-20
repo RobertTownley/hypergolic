@@ -325,9 +325,10 @@ async def _handle_review(inp: ReviewInput, ctx: ToolContext) -> ToolResult:
         role="reviewer",
     )
 
-    if result.outcome == "success":
-        guaranteed_output.post(session.id, result.conclusion)
-        return ToolResult.text(result.conclusion)
+    if result.outcome in ("success", "ended_turn"):
+        text = (result.reply_text if result.auto_concluded else result.conclusion) or ""
+        guaranteed_output.post(session.id, text)
+        return ToolResult.text(text)
     return ToolResult.text(
         f"Review dispatch {result.outcome}: {result.conclusion}",
         is_error=True,

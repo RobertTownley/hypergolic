@@ -19,7 +19,7 @@ export function FileItemRow({
   selected?: boolean;
   leading?: React.ReactNode;
 }) {
-  const color = STATUS_COLORS[file.status] ?? "#94a3b8";
+  const color = STATUS_COLORS[file.status] ?? "var(--color-text-secondary)";
   return (
     <div
       className={`${styles.fileItem} ${selected ? styles.fileItemActive : ""}`}
@@ -61,7 +61,7 @@ export function UntrackedRow({
       onClick={onSelect}
       style={{ paddingLeft: 14 + depth * 12 }}
     >
-      <span className={styles.statusBadge} style={{ color: "#4ade80" }}>
+      <span className={styles.statusBadge} style={{ color: "var(--color-success)" }}>
         U
       </span>
       <span className={styles.fileName} title={path}>{path.split("/").pop()}</span>

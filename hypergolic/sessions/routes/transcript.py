@@ -7,6 +7,7 @@ from hypergolic.commands.registry import session_commands
 from hypergolic.db.utils import to_iso_utc
 from hypergolic.git.commands import unmerged_commit_count
 from hypergolic.git.container_git import SandboxRepoUnavailable
+from hypergolic.invocations import recorder
 from hypergolic.messages.content_blocks import serialize_content_blocks
 from hypergolic.sessions.operations import load_session
 from hypergolic.sessions.schemas import ConcludePreview, MessageResponse
@@ -48,12 +49,13 @@ def _build_tool_display_names(session_id: str) -> dict[str, str]:
 @router.get("/{session_id}/messages", response_model=list[MessageResponse])
 def get_session_messages(session_id: str):
     tool_display_names = _build_tool_display_names(session_id)
+    nested = recorder.nested_by_tool_use(session_id)
     return [
         MessageResponse(
             id=r.id,
             session_id=r.session_id,
             role=r.role,
-            content=serialize_content_blocks(r.content, tool_display_names),
+            content=recorder.attach(serialize_content_blocks(r.content, tool_display_names), nested),
             model=r.model,
             stop_reason=r.stop_reason,
             usage=r.usage,

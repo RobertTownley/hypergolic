@@ -2,21 +2,21 @@ You are reviewing the user's configuration across projects to identify patterns 
 
 ## What to read
 
-Read `~/.hypergolic/main.py` — all project definitions. For each project:
+Read `~/.hypergolic/main.py` for all project definitions. For each project:
 - Read its prompt file at `Project.prompt_path`
-- Note which tools are registered via `project.register_tool()` vs shared via `app.register_tool()`
+- Note which tools are registered via `project.register_tool()` vs. shared via `app.register_tool()`
 
 ## Cross-project patterns
 
 Look for patterns to promote to user-level:
-- **Shared tools:** Similar tools registered in multiple projects via `project.register_tool()`? A test runner, linter, or build tool appearing in 2+ projects should probably move to `app.register_tool()`
-- **Shared skills:** Domain expertise spanning projects (e.g., "Python best practices" active in 3 Python projects) should register at user level via `app.register_skill()`
-- **Shared prompt content:** Instructions repeated in multiple project prompts should move to a user custom prompt in `~/.hypergolic/prompts/`
-- **Shared preferences:** Code style, communication, or workflow preferences that look project-specific but are actually personal
+- **Shared tools:** Move a test runner, linter, or build tool registered via `project.register_tool()` in 2+ projects to `app.register_tool()`
+- **Shared skills:** Register domain expertise spanning projects (e.g., "Python best practices" active in 3 Python projects) at user level via `app.register_skill()`
+- **Shared prompt content:** Move instructions repeated in multiple project prompts to a user custom prompt in `~/.hypergolic/prompts/`
+- **Shared preferences:** Find code style, communication, or workflow preferences that look project-specific but are personal
 
 ## Scope
 
-Improvements requiring codebase changes rather than config changes are out-of-scope follow-ups, not config recommendations
+Improvements that need codebase changes rather than config changes are out-of-scope follow-ups. Don't list them as config recommendations
 
 ## What to produce
 

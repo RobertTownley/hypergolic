@@ -3,6 +3,8 @@ import { useSessions } from "@/hooks/useSession";
 import { useActiveProject } from "@/hooks/useProject";
 import { useAppSelector } from "@/store";
 import { selectJumpToSessionId } from "@/store/selectors";
+import { selectWorkingHours } from "@/store/uiSlice";
+import { isWithinWorkingHours } from "@/utils/workingHours";
 import { NEW_SESSION_EVENT, JUMP_TO_SESSION_EVENT, FOCUS_CHAT_EVENT } from "@/hooks/useKeyboardShortcuts";
 import type { ModelTier, Session } from "@/types/api";
 
@@ -26,16 +28,29 @@ export function useSessionList() {
 
   const [showModal, setShowModal] = useState(false);
   const [pulseSessionId, setPulseSessionId] = useState<string | null>(null);
+  const [workingHoursMessage, setWorkingHoursMessage] = useState<string | null>(null);
+
+  const workingHours = useAppSelector(selectWorkingHours);
 
   const triggerNewSession = useCallback(() => {
     if (!activeProjectId) return;
+    if (workingHours && !isWithinWorkingHours(workingHours, new Date())) {
+      setWorkingHoursMessage(workingHours.message);
+      return;
+    }
     setShowModal(true);
-  }, [activeProjectId]);
+  }, [activeProjectId, workingHours]);
+
+  const overrideWorkingHours = useCallback(() => {
+    setWorkingHoursMessage(null);
+    setShowModal(true);
+  }, []);
+
+  const cancelWorkingHours = useCallback(() => setWorkingHoursMessage(null), []);
 
   useEffect(() => {
-    const open = () => triggerNewSession();
-    window.addEventListener(NEW_SESSION_EVENT, open);
-    return () => window.removeEventListener(NEW_SESSION_EVENT, open);
+    window.addEventListener(NEW_SESSION_EVENT, triggerNewSession);
+    return () => window.removeEventListener(NEW_SESSION_EVENT, triggerNewSession);
   }, [triggerNewSession]);
 
   const jumpToSessionId = useAppSelector(selectJumpToSessionId);
@@ -95,6 +110,9 @@ export function useSessionList() {
     pulseSessionId,
     activeProjectId,
     triggerNewSession,
+    workingHoursMessage,
+    overrideWorkingHours,
+    cancelWorkingHours,
     handleNewSession,
     handleSelectSession,
     handleDeleteSession,

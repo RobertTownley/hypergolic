@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--color-border-secondary);
-  background: linear-gradient(to top, var(--color-bg-base), rgba(10, 10, 15, 0.95));
+  background: linear-gradient(to top, var(--color-bg-base), color-mix(in srgb, var(--color-bg-base) 95%, transparent));
   max-width: 900px;
   margin: 0 auto;
   width: 100%;
@@ -56,7 +56,7 @@
   background: transparent;
   border: none;
   color: var(--color-text-tertiary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   padding: 3px 10px;
   border-radius: calc(var(--radius-md) - 2px);
@@ -70,14 +70,14 @@
 
 .viewToggleButtonActive {
   background: var(--color-primary-hover);
-  color: #a5b4fc;
+  color: var(--color-primary-light);
 }
 
 .rawJsonPre {
   margin: 0;
   padding: 12px 14px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--color-text-secondary);
   background: rgba(0, 0, 0, 0.3);
@@ -112,15 +112,15 @@
 }
 
 .approveButton {
-  background: #059669;
-  border-color: #059669;
-  color: #fff;
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: var(--color-on-primary);
   box-shadow: none;
 }
 
 .approveButton:hover:not(:disabled) {
-  background: #10b981;
-  border-color: #10b981;
+  background: var(--color-success-hover);
+  border-color: var(--color-success-hover);
 }
 
 .secondaryButton {
@@ -130,7 +130,7 @@
 
 .secondaryButton:hover:not(:disabled) {
   color: var(--color-text);
-  border-color: #4a4a6a;
+  border-color: var(--color-border-hover);
 }
 
 .denyButton {
@@ -139,9 +139,9 @@
 }
 
 .denyButton:hover:not(:disabled) {
-  color: #fca5a5;
-  border-color: #fca5a5;
-  background: rgba(248, 113, 113, 0.08);
+  color: var(--color-error);
+  border-color: var(--color-error);
+  background: rgb(var(--rgb-error) / 0.08);
 }
 
 .pushRight {
@@ -155,9 +155,9 @@
 
 .pendingHint {
   display: inline-block;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  color: var(--color-primary-text, #a5b4fc);
+  color: var(--color-primary-text);
   margin-left: 5px;
   vertical-align: middle;
   animation: pendingPulse 0.8s ease-in-out infinite alternate;
@@ -170,7 +170,7 @@
 
 .shortcutHint {
   display: inline-block;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   background: rgba(255, 255, 255, 0.1);
   border-radius: 3px;
@@ -204,18 +204,18 @@
 
 .denyInput:focus {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
+  box-shadow: 0 0 0 2px rgb(var(--rgb-primary) / 0.1);
 }
 
 .denyInput::placeholder {
-  color: #4a4a6a;
+  color: var(--color-border-hover);
 }
 
 .preview {
   padding: 10px 12px;
   margin: 0 0 12px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--color-text-secondary);
   background: rgba(0, 0, 0, 0.3);

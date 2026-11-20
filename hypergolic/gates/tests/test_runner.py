@@ -118,7 +118,7 @@ async def test_agentic_review_approve_and_request_changes():
 async def test_agentic_review_auto_concluded_verdict_read_from_reply_text():
     req = _request()
     result = DispatchResult(
-        outcome="success",
+        outcome="ended_turn",
         conclusion=(
             "Child session (X) ended its turn without calling conclude. "
             "Final message content:\nVerdict: APPROVE\nnice work"
@@ -133,7 +133,7 @@ async def test_agentic_review_auto_concluded_verdict_read_from_reply_text():
     assert "nice work" in verdict.lines[1]
 
 
-async def test_agentic_review_prompt_carries_diff_and_verdict_contract():
+async def test_agentic_review_prompt_carries_diff_and_focus():
     req = _request()
     seen = {}
 
@@ -149,7 +149,6 @@ async def test_agentic_review_prompt_carries_diff_and_verdict_contract():
     ):
         verdict = await run_pipeline([AgenticReview(focus="watch error paths")], req)
     assert verdict.ok
-    assert "APPROVE or REQUEST_CHANGES" in seen["prompt"]
     assert "w.txt" in seen["prompt"]
     assert "watch error paths" in seen["prompt"]
 

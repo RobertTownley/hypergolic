@@ -26,6 +26,7 @@ function liveCall(block: StreamingBlock, index: number): LedgerCall {
     headline: headlineOf(shown),
     preview: previewOf(shown),
     output: EMPTY_OUTPUT,
+    invocations: [],
   };
 }
 

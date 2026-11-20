@@ -35,6 +35,8 @@ class ApprovalRequest:
     #: Set when the decision was ``DELEGATE``: the callback asks the parent first.
     delegated: bool = False
     conducted: bool = False
+    #: Set for an ``ask_user`` question, which the human answers rather than approves.
+    question: dict[str, Any] | None = None
 
 
 @dataclass
@@ -52,6 +54,9 @@ class ApprovalResponse:
     #: does not run, and the child gets this text as its result instead.
     mock_result: str | None = None
     mock_is_error: bool = False
+    #: The reply to an ``ask_user`` question: an option's text or free text.
+    answer: str | None = None
+    answered_by: str = "user"
 
 
 ApprovalCallback = Callable[[ApprovalRequest], Awaitable[ApprovalResponse]]

@@ -1,0 +1,318 @@
+"""Shared machinery for tools that start and drive child sessions.
+
+``dispatch`` and ``evaluate`` both start sessions through :func:`start_session`
+and run ``reply``, ``resume`` and ``conclude`` through :func:`run_child_op`.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from enum import Enum
+
+from pydantic import Field
+
+from hypergolic.contrib.tools.approvals.paths import decide_read
+from hypergolic.enums import ModelTier
+from hypergolic.harness.app.state import get_app
+from hypergolic.harness.primitives.results import InputSchema, ToolResult
+from hypergolic.harness.primitives.tool import ToolContext
+from hypergolic.pins.app_overrides import AppOverrides, overridden_app
+from hypergolic.pins.pinned_app import snapshot_app_for
+from hypergolic.schemas import Session
+from hypergolic.sessions.pins import resolve_pin_refs
+from hypergolic.tools import approval_delegate
+from hypergolic.tools.paths import resolve_path
+
+logger = logging.getLogger(__name__)
+
+
+def _render_file_reference(
+    raw_path: str,
+    child_session: Session,
+    receiver_can_read_files: bool,
+) -> str:
+    """Load *raw_path* for inclusion in the dispatched prompt.
+
+    Permission model:
+    - If the receiver has no shell, it has no way to read files, so mark as
+      missing.
+    - If the path's read approval for the receiving role is not ALLOW, mark as
+      missing (REQUIRE_APPROVAL and DENY both count as "not allowed
+      without user intervention").
+    - Otherwise read and inline the file contents.
+    """
+    if not receiver_can_read_files:
+        return (
+            f"=== {raw_path} ===\n"
+            f"[not provided: receiving role cannot read files]"
+        )
+
+    decision = decide_read([raw_path], child_session)
+    if decision.decision != "ALLOW":
+        return (
+            f"=== {raw_path} ===\n"
+            f"[not provided: receiving role is not permitted to read this path]"
+        )
+
+    path = resolve_path(raw_path, child_session)
+    if not path.exists():
+        return f"=== {raw_path} ===\n[not provided: file not found]"
+    if not path.is_file():
+        return f"=== {raw_path} ===\n[not provided: not a file]"
+    try:
+        content = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return f"=== {raw_path} ===\n[not provided: file is not valid UTF-8 text]"
+    except PermissionError:
+        return f"=== {raw_path} ===\n[not provided: permission denied]"
+    except Exception as e:
+        return f"=== {raw_path} ===\n[not provided: {e}]"
+    return f"=== {raw_path} ===\n{content}"
+
+
+def _build_child_session_view(parent_session: Session, role: str) -> Session:
+    """Build a Session mirroring what the child will see.
+
+    Used only for permission evaluation — no DB row is created here.
+    """
+    return parent_session.model_copy(
+        update={"id": f"{parent_session.id}:dispatch-probe", "role": role},
+    )
+
+
+def _attach_references(prompt: str, refs: list[str], child_view: Session, can_read: bool) -> list[dict]:
+    blocks: list[dict] = [{"type": "text", "text": prompt}]
+    if refs:
+        rendered = [_render_file_reference(r, child_view, can_read) for r in refs]
+        blocks.append({"type": "text", "text": "## Attached file references\n\n" + "\n\n".join(rendered)})
+    return blocks
+
+
+def _resolve_pins(pins: dict[str, str], project_id: str) -> dict[str, str]:
+    """Effective full-sha pins for *project_id*."""
+    if not pins:
+        return {}
+    project = get_app().find_project(project_id)
+    if project is None:
+        raise ValueError(f"Unknown project {project_id!r}")
+    return resolve_pin_refs(pins, project.id, project.path)
+
+
+class ResumeOutcome(str, Enum):
+    APPROVE = "approve"
+    DENY = "deny"
+    ESCALATE = "escalate"
+    MOCK = "mock"
+    ANSWER = "answer"
+
+
+async def _resume(inp: StartInput, parent_id: str) -> ToolResult:
+    from hypergolic.dispatch.runner import wait_on_child
+
+    if inp.outcome is None:
+        return ToolResult.text("resume needs --outcome approve|deny|escalate|mock|answer", is_error=True)
+    request_id = inp.resume
+    assert request_id is not None
+    child_id = approval_delegate.waiter_of(request_id)
+    if child_id is None:
+        return ToolResult.text(f"no approval request {request_id!r} is waiting", is_error=True)
+    error = approval_delegate.answer(
+        request_id, parent_id, inp.outcome.value, inp.message,
+        result=inp.result, result_is_error=inp.result_is_error,
+    )
+    if error is not None:
+        return ToolResult.text(error, is_error=True)
+    return _result(await wait_on_child(child_id))
+
+
+async def _reply(child_id: str, message: str | None, ctx: ToolContext) -> ToolResult:
+    from hypergolic.dispatch.runner import reply_to_child
+
+    if not message:
+        return ToolResult.text("reply needs the message text", is_error=True)
+    return _result(await reply_to_child(child_id, ctx.session.id, message))
+
+
+async def _conclude_child(child_id: str, keep_branch: bool, ctx: ToolContext) -> ToolResult:
+    from hypergolic.dispatch.child_end import end_child
+    from hypergolic.dispatch.state import _pending_dispatches
+    from hypergolic.sessions.operations import load_session
+
+    try:
+        child = await asyncio.to_thread(load_session, child_id)
+    except Exception:
+        return ToolResult.text(f"{child_id} does not exist", is_error=True)
+    if child.parent_id != ctx.session.id:
+        return ToolResult.text(f"{child_id} is not a child of yours", is_error=True)
+    if child_id in _pending_dispatches:
+        return ToolResult.text(
+            f"{child_id} is still running; answer its request or wait on it first", is_error=True,
+        )
+    await end_child(child_id, ctx.broadcast, keep_branch=keep_branch)
+    kept = " Its branch survives for diff_child/merge_child." if keep_branch else ""
+    return ToolResult.text(f"Concluded {child_id}.{kept}")
+
+
+async def run_child_op(inp: StartInput, ctx: ToolContext) -> ToolResult | None:
+    """Run the ``resume``, ``conclude`` or ``reply`` *inp* names, or None when it starts a session."""
+    if inp.resume is not None:
+        return await _resume(inp, ctx.session.id)
+    if inp.conclude is not None:
+        return await _conclude_child(inp.conclude, inp.keep_branch, ctx)
+    if inp.reply is not None:
+        return await _reply(inp.reply, inp.prompt, ctx)
+    return None
+
+
+async def _dispatch_limit_error(role_id: str, parent_id: str) -> str | None:
+    from hypergolic.sessions import session_rows
+
+    role = get_app().get_role(role_id)
+    limit = role.max_dispatches_per_session if role else None
+    if limit is None:
+        return None
+    used = len(await asyncio.to_thread(session_rows.find, parent_id=parent_id, role=role_id))
+    if used < limit:
+        return None
+    return (
+        f"Too many {role_id} sessions dispatched this session (limit {limit}). "
+        f"Continue without another {role_id}"
+    )
+
+
+def _result(result) -> ToolResult:
+    if result.outcome == "awaiting_approval":
+        return ToolResult.text(result.conclusion)
+    child_id = result.child_session_id
+    tool = approval_delegate.tool_for(result.conducted)
+    if result.outcome == "ended_turn" and result.conducted:
+        return ToolResult.text(
+            f"Child session {child_id} ended its turn. Its message:\n\n{result.reply_text or ''}\n\n"
+            f"Reply as the user with `{tool} --reply {child_id} <text>`, or stop here."
+        )
+    if result.outcome == "ended_turn":
+        return ToolResult.text(
+            f"Child session {child_id} ended its turn without concluding; it may be asking you "
+            f"something or may not have finished. Its message:\n\n{result.reply_text or ''}\n\n"
+            f"It is still live: answer with `{tool} --reply {child_id} <text>`, or end it with "
+            f"`{tool} --conclude {child_id} [--keep-branch]`."
+        )
+    if result.outcome == "failure" and result.conducted:
+        return ToolResult.text(
+            f"Child session failed: {result.conclusion}\n\n{child_id} is still live. Reply as the user "
+            f"(for example `{tool} --reply {child_id} continue`), or end it with `{tool} --conclude {child_id}`.",
+            is_error=True,
+        )
+    if result.outcome == "started":
+        return ToolResult.text(f"Started session {result.child_session_id} on branch {result.worktree_branch}")
+    if result.outcome == "success":
+        return ToolResult.text(result.conclusion)
+    if result.outcome == "failure":
+        return ToolResult.text(f"Child session failed: {result.conclusion}", is_error=True)
+    return ToolResult.text(f"Child session was interrupted: {result.conclusion}", is_error=True)
+
+
+class StartInput(InputSchema, AppOverrides):
+    """Input that ``dispatch`` and ``evaluate`` share; each narrows ``role`` to its own enum."""
+
+    prompt: str | None = Field(default=None, description="Required unless resuming; with reply, the message to send")
+    role: Enum | None = None
+    project: str | None = Field(
+        default=None, description="Target project id; defaults to yours"
+    )
+    base: str | None = Field(
+        default=None,
+        description=(
+            "Host branch to cut the session from and land into. Defaults: a child in your "
+            "project is cut from your committed tip; any other session from the project's main"
+        ),
+    )
+    pins: dict[str, str] = Field(
+        default_factory=dict,
+        description="Repo slot -> git ref: app, harness, shared. Roots that slot at the ref instead of its tip",
+    )
+    model_tier: ModelTier | None = Field(
+        default=None, description="Defaults to your tier"
+    )
+    file_references: list[str] = Field(default_factory=list)
+    resume: str | None = Field(
+        default=None,
+        description="Approval request id a child is waiting on; answer it with outcome, then wait on the child again",
+    )
+    outcome: ResumeOutcome | None = Field(
+        default=None,
+        description="With resume: approve, deny, escalate (to the user), mock (the call does not run; the child gets `result`), or answer a child's question with `message`",
+    )
+    message: str = Field(default="", description="With resume: your reason or note to the child")
+    reply: str | None = Field(
+        default=None, description="A child of yours that ended its turn without concluding: send `prompt` to it as the user",
+    )
+    result: str | None = Field(default=None, description="With outcome=mock: the tool result the child gets")
+    result_is_error: bool = Field(default=False, description="With outcome=mock: the result is a failure")
+    conclude: str | None = Field(
+        default=None, description="Conclude this child of yours that is not running (it need not call conclude)",
+    )
+    keep_branch: bool = Field(
+        default=False, description="With conclude: keep the child's branch for diff_child/merge_child",
+    )
+
+    @property
+    def role_id(self) -> str:
+        return self.role.value if self.role is not None else "generalist"
+
+
+async def start_session(
+    inp: StartInput,
+    ctx: ToolContext,
+    *,
+    child: bool,
+    conducted: bool,
+    dispatch_prompt: str | None,
+    overrides: dict[str, object],
+    receiver_can_read_files: bool,
+) -> ToolResult:
+    """Start the session *inp* describes."""
+    from hypergolic.dispatch.runner import dispatch
+
+    if not child and ctx.session.conducted_by:
+        return ToolResult.text(
+            "a simulated session can't start a standalone session; dispatch a child", is_error=True,
+        )
+
+    if inp.base and inp.pins.get("app"):
+        return ToolResult.text("base and an app pin both set the start commit; give one", is_error=True)
+    limit_error = await _dispatch_limit_error(inp.role_id, ctx.session.id)
+    if limit_error is not None:
+        return ToolResult.text(limit_error, is_error=True)
+    project_id = inp.project or ctx.session.project_id
+    try:
+        pins = _resolve_pins(inp.pins, project_id)
+    except ValueError as exc:
+        return ToolResult.text(str(exc), is_error=True)
+    if not inp.prompt:
+        return ToolResult.text("prompt is required", is_error=True)
+
+    pinned_app = await asyncio.to_thread(snapshot_app_for, pins, ctx.session.id)
+    if overrides:
+        pinned_app = overridden_app(pinned_app or get_app(), overrides)
+    child_view = _build_child_session_view(ctx.session, inp.role_id)
+    content_blocks = _attach_references(inp.prompt, inp.file_references, child_view, receiver_can_read_files)
+
+    result = await dispatch(
+        parent_session_id=ctx.session.id,
+        content_blocks=content_blocks,
+        dispatch_prompt=dispatch_prompt,
+        broadcast=ctx.broadcast,
+        role=inp.role_id,
+        model_tier=inp.model_tier,
+        child=child,
+        project_id=project_id,
+        base=inp.base,
+        wait=child,
+        repo_pins=pins,
+        pinned_app=pinned_app,
+        conducted=conducted,
+        app_overrides=overrides,
+        keep_live=True,
+    )
+    return _result(result)

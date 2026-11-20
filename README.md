@@ -14,16 +14,16 @@ The framework abstracts away the plumbing of model provider interactions, with o
 
 - [Getting Started](hypergolic/docs/getting-started.md)
 - [Harness Engineering](hypergolic/docs/harness-engineering.md)
+  - [Projects](hypergolic/docs/harness-engineering.md#projects)
+  - [Tools](hypergolic/docs/harness-engineering.md#tools)
+  - [Prompts](hypergolic/docs/harness-engineering.md#prompts)
+  - [Skills](hypergolic/docs/harness-engineering.md#skills)
+  - [Roles](hypergolic/docs/harness-engineering.md#roles)
+  - [Sandboxes](hypergolic/docs/harness-engineering.md#sandboxes)
+  - [Workflows](hypergolic/docs/harness-engineering.md#workflows)
 - [The Interface](hypergolic/docs/the-interface.md)
 - [Configuration](hypergolic/docs/configuration.md)
 - [Advanced Usage](hypergolic/docs/advanced-usage.md)
-  - [Projects](hypergolic/docs/advanced/projects.md)
-  - [Tools](hypergolic/docs/advanced/tools.md)
-  - [Prompts](hypergolic/docs/advanced/prompts.md)
-  - [Skills](hypergolic/docs/advanced/skills.md)
-  - [Roles](hypergolic/docs/advanced/roles.md)
-  - [Sandboxes](hypergolic/docs/advaned/building_blocks/tools.md)
-  - [Workflows](hypergolic/docs/advaned/building_blocks/tools.md)
 
 ## Quick Start
 
@@ -61,48 +61,54 @@ The following would live on your local machine at `~/.hypergolic/main.py` and co
 
 ```python
 # Dependency imports, such as the Hypergolic framework and any other dependencies you'd like to use
-from hypergolic import App, Project, Tool, ApprovalContext, ToolApprovalDecision, ProjectSandbox
+from pathlib import Path
+from typing import Literal
+
+from hypergolic import App, Project, Tool, InputSchema, ToolContext, ToolResult, ApprovalContext, ToolApprovalDecision
+from hypergolic.gates import AgenticReview, UserApproval
+from hypergolic.sandbox.model import ProjectSandbox, Volume, Egress
 from hypergolic.tools.subprocess_util import run_subprocess
-from pydantic import BaseModel
 
 # Files distinct to your own harness, broken into other files for modularity
-from .cassandra.screenshots import screenshot_tool
-from .cassandra.sandbox import postgres_container, api_container, ui_container
+from cassandra.screenshots import screenshot_tool
+from cassandra.sandbox import postgres_container, api_container, ui_container
 
-app = App(
-  prompt_path='~/.hypergolic/AGENTS.md' # Markdown file containing my personal user preferences
-)
+app = App()
+app.use_defaults()
+app.append_system_prompt(path='~/.hypergolic/AGENTS.md') # Markdown file containing my personal user preferences
 
 # Initialize a project to work on
 sample_project = Project(
   id='cassandra',
   name='Cassandra',
   description='Passion project video game I work on in my free time',
-  git_root=str(Path.home() / "Cassandra"), # Required field; every project must have a git repo
+  git_root=str(Path.home() / "Projects" / "Cassandra"), # Required field; every project must have a git repo
   merge_gates=[AgenticReview(), UserApproval()], # I want all changes to go through agentic review and then human approval
   prompt_path='~/Projects/Cassandra/AGENTS.md', # Project-specific guidance, appended to the system prompt
 )
 
 # Create a tool to allow the agent to run a game simulation script on my local machine
-class GameSimulationParams(BaseModel):
+class GameSimulationParams(InputSchema):
   player_count: Literal[2,3,4]
 
 
-async def run_game_simulation(params: GameSimulationParams) -> ToolResult:
-  result = await run_subprocess(['sh', 'run-custom-script-on-host', '--player-count', params.player_count])
+async def run_game_simulation(params: GameSimulationParams, ctx: ToolContext) -> ToolResult:
+  result = await run_subprocess(['sh', 'run-custom-script-on-host', '--player-count', str(params.player_count)])
   return ToolResult.text(result.stdout + result.stderr, is_error=result.returncode != 0)
 
-async def approve_game_simulation(ctx: ApprovalContext) -> ToolApprovalDecision:
+def approve_game_simulation(ctx: ApprovalContext) -> ToolApprovalDecision:
   if ctx.input.player_count == 4:
-    return ToolApproval(decision='DENY', reason='I arbitrarily dislike the number 4')
+    return ToolApprovalDecision(decision='DENY', reason='I arbitrarily dislike the number 4')
   elif ctx.input.player_count == 2:
-    return ToolApproval(decision='ALLOW', reason='2 is alright')
+    return ToolApprovalDecision(decision='ALLOW', reason='2 is alright')
   else:
-    return ToolApproval(decision='REQUIRE_APPROVAL', reason='3? Hmm, better check with the boss')
+    return ToolApprovalDecision(decision='REQUIRE_APPROVAL', reason='3? Hmm, better check with the boss')
 
 game_simulation_tool = Tool(
   id='game-simulation',
+  name='Game Simulation',
   description='Run a game simulation and report the results',
+  input_schema=GameSimulationParams,
   run=run_game_simulation,
   approval=approve_game_simulation,
 )

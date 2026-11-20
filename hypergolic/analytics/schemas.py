@@ -25,6 +25,8 @@ class TimeseriesPoint(BaseModel):
 class ToolCount(BaseModel):
     tool_name: str
     count: int
+    errors: int = 0
+    denied: int = 0
 
 
 class PerformanceCards(BaseModel):

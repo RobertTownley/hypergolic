@@ -67,7 +67,7 @@ describe("IconBar", () => {
     const titles = Array.from(container.querySelectorAll("[data-tooltip-title]")).map(
       (el) => el.getAttribute("data-tooltip-title"),
     );
-    expect(titles).toContain("Harness (\u2318\u0034)");
+    expect(titles).toContain("Building Blocks (\u2318\u0034)");
     expect(titles).toContain("Analytics (\u2318\u0037)");
     expect(titles).toContain("Projects (\u2318\u0033)");
   });

@@ -1,9 +1,10 @@
-"""Conducted children (`dispatch --eval`): an end of turn returns, `reply` continues."""
+"""Conducted children (`evaluate`): an end of turn returns, `reply` continues."""
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from sqlalchemy.exc import NoResultFound
 
 from hypergolic.dispatch import runner
 from hypergolic.dispatch import state as dispatch_state
@@ -28,12 +29,12 @@ def _clean():
     _child_to_parent.pop(CHILD, None)
 
 
-def _child(conducted_by: str | None = PARENT):
-    return SimpleNamespace(base_branch="pin/abc", conducted_by=conducted_by)
+def _child(conducted_by: str | None = PARENT, parent_id: str | None = PARENT):
+    return SimpleNamespace(id=CHILD, base_branch="pin/abc", conducted_by=conducted_by, parent_id=parent_id)
 
 
 def _end_turn(text: str) -> DispatchResult:
-    return DispatchResult(outcome="success", conclusion="ended", auto_concluded=True, reply_text=text)
+    return DispatchResult(outcome="ended_turn", conclusion="ended", auto_concluded=True, reply_text=text)
 
 
 async def _reply(turn_runner, status=SessionStatus.IDLE, parent=PARENT, child=None):
@@ -75,7 +76,24 @@ async def test_a_concluded_child_takes_no_reply():
     assert result.outcome == "failure" and "concluded" in result.conclusion
 
 
-@pytest.mark.parametrize("parent,conducted_by", [("someone-else", PARENT), (PARENT, None)])
-async def test_only_the_conducting_parent_can_reply(parent, conducted_by):
-    result = await _reply(lambda *_: None, parent=parent, child=_child(conducted_by))
-    assert result.outcome == "failure" and "not a conducted child" in result.conclusion
+@pytest.mark.parametrize("conducted_by,parent_id", [(PARENT, PARENT), (PARENT, None), (None, None)])
+async def test_only_the_parent_or_conductor_can_reply(conducted_by, parent_id):
+    result = await _reply(lambda *_: None, parent="someone-else", child=_child(conducted_by, parent_id))
+    assert result.outcome == "failure" and "not a child of yours" in result.conclusion
+
+
+async def test_reply_to_an_unknown_session_fails():
+    with (
+        patch.object(dispatch_state, "_turn_runner", lambda *_: None),
+        patch.object(runner, "load_session", side_effect=NoResultFound("No session")),
+    ):
+        result = await runner.reply_to_child(CHILD, PARENT, "hello")
+    assert result.outcome == "failure" and "does not exist" in result.conclusion
+
+
+async def test_a_plain_child_that_ended_its_turn_takes_a_reply():
+    def turn_runner(session_id, message):
+        asyncio.get_running_loop().call_soon(resolve_dispatch, session_id, _end_turn("thanks, done"))
+
+    result = await _reply(turn_runner, child=_child(conducted_by=None))
+    assert result.outcome == "ended_turn" and not result.conducted

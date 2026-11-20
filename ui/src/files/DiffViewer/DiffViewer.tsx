@@ -43,7 +43,7 @@ export function DiffViewer({ onAttachSelection }: DiffViewerProps) {
     return (
       <div className={styles.container}>
         <div className={styles.header}>
-          <FileDiffIcon style={{ color: "#6366f1" }} />
+          <FileDiffIcon style={{ color: "var(--color-primary)" }} />
           <button className={styles.filePathBtn} onClick={handleOpenFile} title="Open in file explorer">
             {selectedDiff?.path}
           </button>
@@ -57,7 +57,7 @@ export function DiffViewer({ onAttachSelection }: DiffViewerProps) {
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <FileDiffIcon style={{ color: "#6366f1" }} />
+        <FileDiffIcon style={{ color: "var(--color-primary)" }} />
         <button className={styles.filePathBtn} onClick={handleOpenFile} title="Open in file explorer">
           {selectedDiff.path}
         </button>

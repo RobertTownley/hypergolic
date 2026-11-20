@@ -4,6 +4,7 @@ import asyncio
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 
 from anthropic.types import MessageParam
@@ -12,7 +13,7 @@ from hypergolic.messages import message_rows
 from hypergolic.sessions import session_rows
 from hypergolic.enums import SessionStatus
 from hypergolic.dispatch import state as dispatch_state
-from hypergolic.dispatch.runner import CONCLUDE_INSTRUCTION, _build_child_session_payload
+from hypergolic.dispatch.runner import _build_child_session_payload
 from hypergolic.dispatch.state import (
     DispatchResult,
     _child_to_parent,
@@ -26,11 +27,14 @@ from hypergolic.sandbox.manager.lifecycle import schedule_session_sandbox_cleanu
 from hypergolic.schemas import Session
 from hypergolic.sessions.operations import create_session
 
+if TYPE_CHECKING:
+    from hypergolic.harness.app.core import App
+
 logger = logging.getLogger(__name__)
 
 _MIN_ASSISTANT_MESSAGES = 3
 
-_DISTILL_PROMPT = """\
+DEFAULT_DISTILL_PROMPT = """\
 Session {sid} in this project just concluded. Distill its durable learnings \
 into the knowledge base.
 
@@ -42,10 +46,11 @@ results — skip them:
    - SELECT sequence, left(content::text, 2000) FROM messages WHERE \
 session_id='{sid}' AND role='user' AND content::text NOT LIKE '%tool_use_id%' \
 ORDER BY sequence
-   - SELECT tool_name, approved, denial_reason, annotations FROM \
-tool_approvals WHERE session_id='{sid}' AND (approved=false OR annotations \
-IS NOT NULL) — annotations are inline user feedback on artifacts (including \
-approved ones); weigh them heavily
+   - SELECT i.tool_name, a.approved, a.denial_reason, a.annotations FROM \
+tool_approvals a JOIN tool_invocations i ON i.id = a.invocation_id WHERE \
+a.session_id='{sid}' AND (a.approved=false OR a.annotations IS NOT NULL) — \
+annotations are inline user feedback on artifacts (including approved ones); \
+weigh them heavily
    - Drill into other rows only where these point somewhere interesting.
 3. Record durable facts under /shared/knowledge/ — succinct, modular, \
 discoverable. Curate as you go: supersede stale facts, dedupe, keep touched \
@@ -61,6 +66,11 @@ when the session ends.
 
 Most sessions yield 0-3 durable facts and no proposals; if nothing qualifies, \
 change nothing and conclude. Do not commit or touch files under /app."""
+
+
+def distill_prompt(app: App, session_id: str) -> str:
+    template = app.knowledge_distillation_prompt or DEFAULT_DISTILL_PROMPT
+    return template.replace("{sid}", session_id)
 
 
 def _assistant_message_count(session_id: str) -> int:
@@ -136,7 +146,7 @@ async def _dispatch_distillation(session: Session, broadcast: BroadcastFn) -> bo
 
     role = "researcher" if app.get_role("researcher") else "generalist"
     rating = await asyncio.to_thread(_user_rating_block, session.id)
-    prompt = _DISTILL_PROMPT.format(sid=session.id) + rating
+    prompt = distill_prompt(app, session.id) + rating
     child = await asyncio.to_thread(
         lambda: create_session(
             project_id=session.project_id,
@@ -144,7 +154,7 @@ async def _dispatch_distillation(session: Session, broadcast: BroadcastFn) -> bo
             model_tier=session.model_tier,
             role=role,
             parent_id=session.id,
-            dispatch_prompt=prompt + CONCLUDE_INSTRUCTION,
+            dispatch_prompt=prompt,
         )
     )
 

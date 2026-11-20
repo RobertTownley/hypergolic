@@ -30,11 +30,13 @@ def _proc(returncode=0, stdout="", stderr=""):
 
 
 @contextlib.contextmanager
-def _host(git_results, gh_results):
+def _host(git_results, gh_results, behind_note=""):
     with (
         patch(f"{MOD}.async_run_git_command", AsyncMock(side_effect=git_results)) as git,
         patch(f"{MOD}.run_subprocess", AsyncMock(side_effect=gh_results)) as gh,
+        patch(f"{MOD}.base_behind_note", AsyncMock(return_value=behind_note)) as note,
     ):
+        git.note = note
         yield git, gh
 
 
@@ -61,12 +63,13 @@ async def test_list_defaults_to_me_and_formats_rows():
 
 
 async def test_publish_pushes_host_branch_and_opens_draft_pr():
-    git = [_proc(0)]
+    git = [_proc(0), _proc(0, stdout="origin/trunk\n")]
     gh = [_proc(stdout="[]"), _proc(stdout="https://gh/pr/9\n")]
     with _host(git, gh) as (git_mock, gh_mock):
         result = await invoke(pull_request_tool, _publish(reviewer=["ann"]), _ctx())
     assert not result.is_error, _text(result)
-    push = git_mock.await_args_list[-1].args
+    assert git_mock.note.await_args.args[1:] == ("ABC-1-x", "trunk")
+    push = git_mock.await_args_list[0].args
     assert push == ("push", "--force-with-lease", "origin", "refs/heads/ABC-1-x:refs/heads/ABC-1-x")
     create = gh_mock.await_args_list[-1].args[0]
     assert create[:5] == ["gh", "pr", "create", "--head", "ABC-1-x"]
@@ -77,11 +80,12 @@ async def test_publish_pushes_host_branch_and_opens_draft_pr():
 
 async def test_publish_updates_existing_pr_without_creating():
     git = [_proc(0)]
-    gh = [_proc(stdout=json.dumps([{"number": 3, "url": "u3"}]))]
-    with _host(git, gh) as (_, gh_mock):
+    gh = [_proc(stdout=json.dumps([{"number": 3, "url": "u3", "baseRefName": "dev"}]))]
+    with _host(git, gh, behind_note="Heads-up: 2 behind") as (git_mock, gh_mock):
         result = await invoke(pull_request_tool, _publish(title=None), _ctx())
     assert not result.is_error, _text(result)
-    assert "updated PR #3" in _text(result)
+    assert "updated PR #3" in _text(result) and _text(result).endswith("Heads-up: 2 behind")
+    assert git_mock.note.await_args.args[2] == "dev"
     assert gh_mock.await_count == 1
 
 

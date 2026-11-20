@@ -2,9 +2,9 @@
 .right {
   position: absolute;
   top: 6px;
-  font-size: 10px;
+  font-size: 11px;
   font-family: var(--font-mono);
-  color: #4a4a6a;
+  color: var(--color-border-hover);
   pointer-events: none;
   user-select: none;
   line-height: 1;

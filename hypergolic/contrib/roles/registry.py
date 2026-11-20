@@ -10,6 +10,7 @@ from hypergolic.contrib.skills.registry import (
     manage_mcp_skill,
     product_management_skill,
     REVIEWER_SKILLS,
+    writing_prompts_skill,
 )
 from hypergolic.contrib.workflows import ALL_CONTRIB_WORKFLOWS
 
@@ -29,7 +30,7 @@ generalist_role = Role(
         harness_performance_skill,
     ],
     workflows=ALL_CONTRIB_WORKFLOWS,
-    dispatch_targets=["generalist", "worker", "researcher"],
+    dispatch_targets=["generalist", "worker", "researcher", "editor"],
 )
 
 worker_role = Role(
@@ -57,9 +58,18 @@ researcher_role = Role(
     prompt_path=contrib_path("prompts/roles/researcher.md"),
 )
 
+editor_role = Role(
+    id="editor",
+    name="Editor",
+    prompt_path=contrib_path("prompts/roles/editor.md"),
+    skills=[writing_prompts_skill],
+    max_dispatches_per_session=5,
+)
+
 ALL_CONTRIB_ROLES = [
     generalist_role,
     worker_role,
     researcher_role,
     reviewer_role,
+    editor_role,
 ]

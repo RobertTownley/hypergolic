@@ -129,7 +129,7 @@ When a task is done, press `⌘/Ctrl + Enter` to conclude. Rate the session and 
 
 ## Further Reading
 
-- [Getting Started](getting-started.md) — Interface overview and keyboard shortcuts
+- [The Interface](the-interface.md) — Interface overview and keyboard shortcuts
 - [Harness Engineering](harness-engineering.md)
 - [Tools](tools.md) — What the assistant can do
 - [Advanced Usage](advanced-usage.md#tips-for-effective-prompt-engineering) — Writing prompts for roles, skills, and projects

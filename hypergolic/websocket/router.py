@@ -9,13 +9,18 @@ from hypergolic.auth import readonly_session, verify_token
 from hypergolic.dispatch.lifecycle import cancel_child_dispatches
 from hypergolic.dispatch.state import register_turn_runner
 from hypergolic.messages.types import BroadcastEvent
-from hypergolic.websocket.approval import build_approval_callback, resolve_approval_response
+from hypergolic.websocket.approval import (
+    build_approval_callback,
+    record_approval_displayed,
+    resolve_approval_response,
+)
 from hypergolic.websocket.conclude import handle_conclude_session
 from hypergolic.websocket.connect import handle_connect
 from hypergolic.websocket.helpers import serialize_event
 from hypergolic.websocket.hub import get_hub
 from hypergolic.websocket.resume import resume_interrupted_sessions
 from hypergolic.websocket.schemas import (
+    ApprovalDisplayedMessage,
     ApprovalResponseMessage,
     ConcludeSessionMessage,
     ConnectMessage,
@@ -53,6 +58,8 @@ register_turn_runner(start_turn)
 
 
 class _SessionScopedSender:
+    readonly = True
+
     def __init__(self, ws: WebSocket, session_id: str):
         self._ws = ws
         self._session_id = session_id
@@ -65,6 +72,10 @@ class _SessionScopedSender:
 async def _handle_message(msg: WsClientMessage, ws: WebSocket, tm: TurnManager) -> None:
     if isinstance(msg, ApprovalResponseMessage):
         resolve_approval_response(msg, tm)
+        return
+
+    if isinstance(msg, ApprovalDisplayedMessage):
+        await record_approval_displayed(msg, tm)
         return
 
     if isinstance(msg, ConcludeSessionMessage):
@@ -110,7 +121,10 @@ async def websocket_endpoint(ws: WebSocket):
     hub.attach(sender)
 
     try:
-        # Re-send in-flight approval cards so a reloaded client can respond.
+        # Re-send in-flight approval cards so a reloaded client can respond,
+        # after the open set so it drops cards closed while it was away.
+        if not spectator:
+            await ws.send_json({"type": "tool_approval_sync", "open": list(tm.approval_payloads)})
         for payload in list(tm.approval_payloads.values()):
             await sender.send_json(payload)
 

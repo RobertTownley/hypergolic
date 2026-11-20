@@ -24,7 +24,7 @@ export function SystemPromptModal({ parts, totalTokens, onClose }: SystemPromptM
   return (
     <Modal
       onClose={onClose}
-      title={`System Prompt (~${formatCount(totalTokens)} tok)`}
+      title={`System prompt (~${formatCount(totalTokens)} tok)`}
       icon={<FileTextIcon />}
       width={720}
       maxHeight="85vh"

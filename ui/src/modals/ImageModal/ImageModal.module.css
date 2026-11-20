@@ -38,7 +38,7 @@
   height: 32px;
   border-radius: 50%;
   border: none;
-  background: rgba(30, 30, 48, 0.9);
+  background: color-mix(in srgb, var(--color-bg-elevated) 90%, transparent);
   color: var(--color-text);
   font-size: var(--font-lg);
   cursor: pointer;
@@ -49,5 +49,5 @@
 }
 
 .closeButton:hover {
-  background: rgba(99, 102, 241, 0.4);
+  background: rgb(var(--rgb-primary) / 0.4);
 }

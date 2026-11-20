@@ -3,7 +3,8 @@
 ## Start Here
 
 - [Installation](installation.md) — Requirements, install, environment variables, database, updating
-- [Getting Started](getting-started.md) — First launch, the onboarding conversation, the interface, sessions
+- [Getting Started](getting-started.md) — First launch, the onboarding conversation, sessions
+- [The Interface](the-interface.md) — Session navigation, attachments, session lifecycle
 - [Conversing with Your Assistant](conversing.md) — Practical techniques for effective sessions
 
 ## Configuring Your Harness

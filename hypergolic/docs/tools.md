@@ -28,7 +28,9 @@ The system prompt carries only a pointer to `apropos` and `/tools` — no per-co
 | `git` | One git subcommand per call | Read-only/additive: No; destructive: Yes |
 | `review` | Dispatch a reviewer over the branch's diff | No |
 | `land` | Broker behind `git push origin HEAD:<branch>`: gates, then lands the pushed commits on that host branch (created at the fork point if new) — squashed by default, or fast-forwarded as-is with `land_mode="fast-forward"` / `git push -o mode=fast-forward`. A fast-forwarded merge commit (e.g. a sync merge of main into a PR branch) is gated on its own conflict resolutions, not on every commit it brings in; the merge-review UI offers the full range behind a toggle | No (gates may require approval) |
-| `git_fetch` | Fetch GitHub state (branches, PR heads) into the host repo | No |
+| `git_fetch` | Fetch GitHub state into the host repo; the sandbox sees it as `upstream/<b>` / `pr/<n>`, and the result reports base-branch drift | No |
+| `git_sync` | Fast-forward a host branch to `origin/<branch>`; refuses non-fast-forward moves and dirty checked-out worktrees | No |
+| `server_logs` / `server_doctor` | Tail the server's `server.log` / `errors.log`; report whether the running server and UI bundle predate the code on disk | No |
 | `pull_request` | `list` / `view` GitHub PRs; `publish <branch>` pushes a host branch as it is and opens or updates its draft PR; it fails before approval unless the sandbox HEAD matches that branch (it fast-forwards the sandbox when the host is only ahead) | `publish`: Yes; `list`/`view`: No |
 | `dispatch` | Run a child session under another role | No |
 | `history` | Read-only SQL over past sessions, messages, and related tables | No |

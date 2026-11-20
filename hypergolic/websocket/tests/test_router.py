@@ -231,7 +231,9 @@ async def test_reconnect_resends_pending_approval_cards(mock_verify, _fresh_glob
     ws.receive_json.side_effect = WebSocketDisconnect()
     await websocket_endpoint(ws)
 
-    assert any(call.args[0] == payload for call in ws.send_json.call_args_list)
+    sent = [call.args[0] for call in ws.send_json.call_args_list]
+    # The open set goes first, so the client drops cards closed while it was away.
+    assert sent.index({"type": "tool_approval_sync", "open": ["tu-9"]}) < sent.index(payload)
 
 
 @patch("hypergolic.websocket.router.readonly_session", return_value="s1")

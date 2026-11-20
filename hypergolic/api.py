@@ -21,6 +21,7 @@ from hypergolic.auth import readonly_session, redeem_bootstrap_token, verify_tok
 from hypergolic.docs.router import router as docs_router
 from hypergolic.files.router import router as files_router
 from hypergolic.files.harness_router import router as harness_files_router
+from hypergolic.harness.catalog.router import router as harness_catalog_router
 from hypergolic.git.router import router as git_router
 from hypergolic.harness.app.state import get_app
 from hypergolic.mcptools.client.manager import get_mcp_manager
@@ -195,6 +196,7 @@ app.include_router(sessions_router)
 app.include_router(attachments_router)
 app.include_router(files_router)
 app.include_router(harness_files_router)
+app.include_router(harness_catalog_router)
 app.include_router(git_router)
 app.include_router(mcp_router)
 app.include_router(websocket_router)

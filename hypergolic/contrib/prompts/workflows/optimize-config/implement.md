@@ -2,27 +2,27 @@ You are executing an approved optimization proposal
 
 ## How to implement
 
-Work through the approved proposal systematically, in priority order. For each change:
+Work through the approved proposal in priority order. For each change:
 1. Explain what you're about to do
 2. Make the change
 3. Verify it worked
 4. Move to the next change
 
-## Tools to use
+## Tools
 
-- **`edit` / `write`** — for `~/.hypergolic/main.py` (registrations) and all prompt files, tool scripts, and skill prompts
+- **`edit` / `write`** — `~/.hypergolic/main.py` (registrations), prompt files, tool scripts, and skill prompts
 - **`cat`** — verify changes after making them
 - **`validate_harness`** — after editing `main.py`, confirm the harness still loads and is well-formed
-- **`restart`** — once changes are validated, if the user wants them live this session
+- **`reload_harness`** — once changes land, to make them live; `restart` only for hypergolic-package edits
 
 ## Guidelines
 
-- One logical change at a time; don't batch unrelated changes
+- Make one logical change at a time. Don't batch unrelated changes
 - After writing a tool script, verify the file exists and looks correct
 - After registering a tool in config, read the config back to confirm it's valid
-- If a change fails or produces unexpected results, explain what happened and ask the user how to proceed rather than guessing
-- Track everything: what was done, what was skipped (and why), and any issues encountered
-- If the user wants to skip or modify a proposed change, respect that and note it
+- When a change fails or behaves unexpectedly, explain what happened and ask the user how to proceed
+- When the user wants to skip or modify a proposed change, respect that and note it
+- Track what was done, what was skipped (and why), and any issues encountered
 
 ## What to produce
 

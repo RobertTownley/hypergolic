@@ -23,16 +23,16 @@
 }
 
 .hoverable:hover {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
 }
 
 .selected {
-  background: rgba(99, 102, 241, 0.1);
+  background: rgb(var(--rgb-primary) / 0.1);
   color: var(--color-text);
 }
 
 .selected.hoverable:hover {
-  background: rgba(99, 102, 241, 0.12);
+  background: rgb(var(--rgb-primary) / 0.12);
 }
 
 .meta {

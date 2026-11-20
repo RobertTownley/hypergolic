@@ -1,8 +1,8 @@
 export const STATUS_COLORS: Record<string, string> = {
-  M: "#e2b714",
-  A: "#4ade80",
-  D: "#f87171",
-  R: "#60a5fa",
-  C: "#60a5fa",
-  U: "#4ade80",
+  M: "var(--color-warning)",
+  A: "var(--color-success)",
+  D: "var(--color-error)",
+  R: "var(--color-info)",
+  C: "var(--color-info)",
+  U: "var(--color-success)",
 };

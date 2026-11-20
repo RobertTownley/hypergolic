@@ -18,6 +18,10 @@ logger = logging.getLogger(__name__)
 _GENERALIST_MD = Path(__file__).resolve().parent.parent / "contrib" / "prompts" / "roles" / "generalist.md"
 DEFAULT_SYSTEM_PROMPT = _GENERALIST_MD.read_text()
 
+CONCLUDE_INSTRUCTION = (
+    "When done (or blocked), you must run `conclude <success|failure> <conclusion…>` in your shell."
+)
+
 
 def _egress_summary(egress) -> str:
     if egress.mode is EgressMode.ALLOW_ALL:
@@ -142,6 +146,23 @@ def _proposals_block(project_id: str) -> PromptBlock | None:
     )
 
 
+def _featured_skills_block(session: Session) -> PromptBlock | None:
+    from hypergolic.commands.registry import resolvable_skills
+    from hypergolic.skills.reachability import parent_of
+
+    lines = [
+        f"- {skill.id} \u2014 {skill.description}"
+        for skill, origin in resolvable_skills(session)
+        if skill.featured and parent_of(origin) is None
+    ]
+    if not lines:
+        return None
+    return PromptBlock(
+        source="Featured Skills",
+        text="# Featured Skills\n" + "\n".join(lines) + "\n",
+    )
+
+
 def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
     blocks: list[PromptBlock] = []
     app = get_app()
@@ -151,6 +172,10 @@ def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
     base_prompt = app.resolve_system_prompt(base_content or DEFAULT_SYSTEM_PROMPT)
     if base_prompt is not None:
         blocks.append(PromptBlock(source="Base prompt", text=base_prompt))
+
+    featured = _featured_skills_block(session)
+    if featured:
+        blocks.append(featured)
 
     for text in app.resolve_appended_prompts():
         if text.strip():
@@ -175,7 +200,7 @@ def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
                 text=project_prompt,
             ))
 
-        kb = _knowledge_index_block(project.id)
+        kb = _knowledge_index_block(project.id) if app.knowledge_index else None
         if kb:
             blocks.append(kb)
         proposals = _proposals_block(project.id)
@@ -188,6 +213,9 @@ def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
 
     if session.dispatch_prompt:
         blocks.append(PromptBlock(source="Dispatch context", text=session.dispatch_prompt))
+
+    if session.parent_id:
+        blocks.append(PromptBlock(source="Conclude instruction", text=CONCLUDE_INSTRUCTION))
 
     return blocks
 

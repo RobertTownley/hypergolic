@@ -14,8 +14,7 @@ from typing import Any, Awaitable, Callable
 from anthropic.types import Message, MessageParam
 
 from hypergolic.commands import approval_bus
-from hypergolic.pins.restore import restore_overridden_app
-from hypergolic.pins.runtime import pinned_app
+from hypergolic.pins.restore import session_app
 from hypergolic.harness.app.state import app_context
 from hypergolic.dispatch.lifecycle import fail_dispatch_if_child
 from hypergolic.enums import SessionStatus
@@ -34,7 +33,7 @@ from hypergolic.tools.handlers import ApprovalCallback
 
 logger = logging.getLogger(__name__)
 
-NotifyFn = Callable[[dict[str, Any]], Awaitable[None]]
+NotifyFn = Callable[[dict[str, Any]], Awaitable[object]]
 
 
 async def run_session_turn(
@@ -53,7 +52,7 @@ async def run_session_turn(
     everything downstream of ``get_app()`` — prompt build, tools, skills,
     approval policies — resolves against the pinned config.
     """
-    app = pinned_app(session_id) or await asyncio.to_thread(restore_overridden_app, session_id)
+    app = await session_app(session_id)
     with root_span(
         "turn", links=[session_link(session_id)], **{"session.id": session_id}
     ), log_context(**{"session.id": session_id}):

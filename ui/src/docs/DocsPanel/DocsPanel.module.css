@@ -8,7 +8,7 @@
   align-items: center;
   gap: 8px;
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .docItemActive .docItemRow {
@@ -16,7 +16,7 @@
 }
 
 .docIcon {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-text-tertiary);
   flex-shrink: 0;
 }

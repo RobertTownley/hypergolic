@@ -11,9 +11,14 @@ interface CodeViewProps {
   onLineMouseDown: (lineNumber: number, shiftKey: boolean) => void;
   onLineMouseEnter: (lineNumber: number) => void;
   selecting: boolean;
+  /** Soft-wrap long lines, with wrapped text hanging past the line number. */
+  wrap?: boolean;
 }
 
-export function CodeView({ content, language, selection, onLineMouseDown, onLineMouseEnter, selecting }: CodeViewProps) {
+// Line-number gutter width (minWidth + paddingRight below); wrapped lines hang by this much.
+const GUTTER = "4em";
+
+export function CodeView({ content, language, selection, onLineMouseDown, onLineMouseEnter, selecting, wrap = false }: CodeViewProps) {
   const lineProps = useCallback(
     (lineNumber: number) => {
       const isSelected =
@@ -23,9 +28,15 @@ export function CodeView({ content, language, selection, onLineMouseDown, onLine
 
       return {
         style: {
-          background: isSelected ? "rgba(99, 102, 241, 0.15)" : undefined,
+          background: isSelected ? "rgb(var(--rgb-primary) / 0.15)" : undefined,
           display: "block",
           cursor: selecting ? "grabbing" : "pointer",
+          ...(wrap && {
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
+            paddingLeft: GUTTER,
+            textIndent: `-${GUTTER}`,
+          }),
         } as React.CSSProperties,
         onMouseDown: (e: React.MouseEvent) => {
           e.preventDefault();
@@ -36,7 +47,7 @@ export function CodeView({ content, language, selection, onLineMouseDown, onLine
         },
       };
     },
-    [selection, onLineMouseDown, onLineMouseEnter, selecting],
+    [selection, onLineMouseDown, onLineMouseEnter, selecting, wrap],
   );
 
   return (
@@ -46,20 +57,22 @@ export function CodeView({ content, language, selection, onLineMouseDown, onLine
         language={language}
         showLineNumbers
         wrapLines
+        wrapLongLines={wrap}
         lineProps={lineProps}
         customStyle={{
           margin: 0,
           borderRadius: 0,
           fontSize: 13,
           lineHeight: 1.6,
-          background: "#0a0a0f",
+          background: "var(--color-bg-base)",
           minHeight: "100%",
         }}
         lineNumberStyle={{
           minWidth: "3em",
           paddingRight: "1em",
-          color: "#3a3a4e",
+          color: "var(--color-text-muted)",
           userSelect: "none",
+          textIndent: 0,
         }}
       >
         {content}

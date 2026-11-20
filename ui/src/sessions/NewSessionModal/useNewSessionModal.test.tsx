@@ -59,7 +59,7 @@ function renderModalHook(store: TestStore) {
 const flush = () => act(async () => {});
 
 const configArrived = (tier: "Low" | "Medium" | "High" | "Extra High") =>
-  loadSystemConfig.fulfilled({ default_model_tier: tier, truncate_token_threshold: 40000 }, "req-1");
+  loadSystemConfig.fulfilled({ default_model_tier: tier, truncate_token_threshold: 40000, working_hours: null }, "req-1");
 
 beforeEach(() => {
   fetchProjectBranches.mockReset();

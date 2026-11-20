@@ -7,12 +7,12 @@ import type { CSSProperties, ReactNode } from "react";
  */
 
 // Indexed 0–15: the normal eight, then the bright eight. Tuned for the dark theme.
-const PALETTE = [
-  "var(--color-text-dim)", "var(--color-error)", "var(--color-success)", "var(--color-warning)",
-  "var(--color-info)", "#c084fc", "#22d3ee", "var(--color-text)",
-  "var(--color-text-tertiary)", "#fca5a5", "#6ee7b7", "#fde68a",
-  "#93c5fd", "#d8b4fe", "#67e8f9", "#ffffff",
+const NORMAL = [
+  "var(--color-text-tertiary)", "var(--color-error)", "var(--color-success)", "var(--color-warning)",
+  "var(--color-info)", "var(--color-chart-rose)", "var(--color-primary)", "var(--color-text)",
 ];
+const bright = (c: string) => `color-mix(in oklch, ${c}, white 30%)`;
+const PALETTE = [...NORMAL, "var(--color-text-secondary)", ...NORMAL.slice(1).map(bright)];
 
 interface Style {
   fg?: string;

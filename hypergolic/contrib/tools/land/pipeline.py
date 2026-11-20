@@ -104,6 +104,7 @@ async def _gate_and_advance(
             session=session, project=project, slot=slot, base_sha=base_sha,
             candidate=candidate, candidate_ref=candidate_ref, message=message,
             broadcast=ctx.broadcast, description=description,
+            invocation_id=ctx.invocation_id,
         ))
         lines += verdict.lines
         if not verdict.ok:

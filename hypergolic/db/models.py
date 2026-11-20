@@ -217,12 +217,66 @@ class DBToolApproval(Base):
         nullable=False,
         index=True,
     )
-    tool_use_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
-    tool_name: Mapped[str] = mapped_column(String, nullable=False)
-    tool_input: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    invocation_id: Mapped[str | None] = mapped_column(
+        String,
+        ForeignKey("tool_invocations.id", name="fk_tool_approvals_invocations", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    request_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    decided_by: Mapped[str | None] = mapped_column(String, nullable=True)
     approved: Mapped[bool] = mapped_column(nullable=False)
     denial_reason: Mapped[str | None] = mapped_column(String, nullable=True)
     annotations: Mapped[list[dict[str, str]] | None] = mapped_column(JSON, nullable=True)
+
+
+class DBToolInvocation(Base):
+    __tablename__ = "tool_invocations"
+
+    session_id: Mapped[str] = mapped_column(
+        String,
+        ForeignKey("sessions.id", name="fk_tool_invocations_sessions", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    parent_id: Mapped[str | None] = mapped_column(
+        String,
+        ForeignKey("tool_invocations.id", name="fk_tool_invocations_parent", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    tool_use_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    tool_name: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    params: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String, nullable=False)
+    exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    stdout: Mapped[str | None] = mapped_column(String, nullable=True)
+    stderr: Mapped[str | None] = mapped_column(String, nullable=True)
+    stdout_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    stderr_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class DBApprovalEvent(Base):
+    """One step in an approval card's life: requested, displayed, replied, closed.
+
+    ``tool_approvals`` holds only the decision; this is the trail that shows
+    whether the card reached a browser and was on screen before it was answered.
+    """
+
+    __tablename__ = "approval_events"
+
+    session_id: Mapped[str] = mapped_column(
+        String,
+        ForeignKey("sessions.id", name="fk_approval_events_sessions", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    request_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    tool_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    detail: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
 
 @event.listens_for(DBMessage, "before_insert")

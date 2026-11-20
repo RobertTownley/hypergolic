@@ -17,10 +17,10 @@ import type { TreeNode } from "@/shared/components/Tree";
 import styles from "./FileExplorer.module.css";
 
 const STATUS_COLORS: Record<string, string> = {
-  M: "#e2b714", MM: "#e2b714", AM: "#e2b714",
-  A: "#4ade80", "??": "#4ade80",
-  D: "#f87171", R: "#60a5fa", C: "#60a5fa",
-  ignored: "#3a3a4e",
+  M: "var(--color-warning)", MM: "var(--color-warning)", AM: "var(--color-warning)",
+  A: "var(--color-success)", "??": "var(--color-success)",
+  D: "var(--color-error)", R: "var(--color-info)", C: "var(--color-info)",
+  ignored: "var(--color-text-muted)",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -34,7 +34,7 @@ function fileNodeToTreeData(nodes: FileNode[]): TreeNode[] {
     const statusLabel = node.git_status ? STATUS_LABELS[node.git_status] : undefined;
     const titleElement = (
       <span className={styles.nodeTitle} style={{ opacity: isIgnored ? 0.4 : 1 }}>
-        <span style={{ color: color ?? "#e2e8f0" }}>{node.name}</span>
+        <span style={{ color: color ?? "var(--color-text)" }}>{node.name}</span>
         {statusLabel && <span className={styles.statusBadge} style={{ color }}>{statusLabel}</span>}
       </span>
     );
@@ -42,8 +42,8 @@ function fileNodeToTreeData(nodes: FileNode[]): TreeNode[] {
       key: node.path,
       title: titleElement,
       icon: node.is_dir
-        ? <FolderIcon style={{ color: isIgnored ? "#3a3a4e" : "#6366f1" }} />
-        : <FileIcon style={{ color: isIgnored ? "#3a3a4e" : "#64748b" }} />,
+        ? <FolderIcon style={{ color: isIgnored ? "var(--color-text-muted)" : "var(--color-text-tertiary)" }} />
+        : <FileIcon style={{ color: isIgnored ? "var(--color-text-muted)" : "var(--color-text-tertiary)" }} />,
       isLeaf: !node.is_dir,
     };
     if (node.is_dir && node.children) base.children = fileNodeToTreeData(node.children);

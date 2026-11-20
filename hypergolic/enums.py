@@ -16,6 +16,7 @@ class SessionStatus(str, Enum):
     TOOL_USE = "tool_use"
     TRUNCATING = "truncating"
     AWAITING_APPROVAL = "awaiting_approval"
+    AWAITING_INPUT = "awaiting_input"
     ERROR = "error"
     CONCLUDING = "concluding"
     CONCLUDED = "concluded"

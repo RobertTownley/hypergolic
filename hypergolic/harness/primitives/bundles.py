@@ -33,6 +33,8 @@ class Skill(ToolRegistryMixin, BaseModel):
     description: str
     #: Task vocabulary for `apropos`, carried onto the skill's advisory command.
     tags: list[str] = Field(default_factory=list)
+    #: Named in every session's system prompt; only honored on top-level skills.
+    featured: bool = False
     prompt_path: str | None = None
     prompt: str | None = None
     prompt_fn: Callable[..., str] | None = None
@@ -88,10 +90,11 @@ class Role(ToolRegistryMixin, BaseModel):
     tools: list[Any] = Field(default_factory=list)
     workflows: list[Workflow] = Field(default_factory=list)
     dispatch_targets: list[str] = Field(default_factory=list)
+    max_dispatches_per_session: int | None = None
     # Per-role override of App(strip_history_thinking=...). ``None`` inherits
-    # the app setting; ``False`` replays this role's thinking blocks back to
-    # the model, which stops it re-deriving the same reasoning every turn at the
-    # cost of billing that thinking as input on proxied stacks.
+    # the app setting; ``True`` drops this role's thinking blocks from replayed
+    # history, which avoids billing that thinking as input on proxied stacks at
+    # the cost of the model re-deriving the same reasoning every turn.
     strip_history_thinking: bool | None = None
 
     model_config = {"arbitrary_types_allowed": True}

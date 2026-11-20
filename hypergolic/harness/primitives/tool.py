@@ -29,6 +29,7 @@ class ToolContext:
     #: tools like `git` act on the repo the agent is standing in.
     invocation_cwd: str | None = None
     tool_use_id: str | None = None
+    invocation_id: str | None = None
 
     def sandbox_id(self, qualifier: str | None = None) -> str:
         """Return the sandbox key for this tool invocation.

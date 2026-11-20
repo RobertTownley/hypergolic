@@ -31,13 +31,18 @@ class ConnectionHub:
         except ValueError:
             pass
 
-    async def send(self, payload: dict[str, Any]) -> None:
+    async def send(self, payload: dict[str, Any]) -> int:
+        """Fan out; returns how many connections took the payload."""
+        sent = 0
         for ws in list(self._connections):
             try:
                 await ws.send_json(payload)
+                # A read-only spectator can't answer, so it doesn't count as reach.
+                sent += not getattr(ws, "readonly", False)
             except Exception:
                 logger.debug("Dropping dead WebSocket from hub", exc_info=True)
                 self.detach(ws)
+        return sent
 
 
 _hub = ConnectionHub()

@@ -90,6 +90,8 @@ class ExecRecord:
     container: str | None
     sandbox_id: str | None
     started_at: float
+    invocation_id: str | None = None
+    tool_use_id: str | None = None
     #: The trace context current at registration (the ``sandbox.exec`` span).
     #: Broker invocations parent their spans on it; the shim carries nothing.
     trace_context: otel_context.Context | None = None
@@ -155,6 +157,8 @@ def register_exec(
     command: str,
     container: str | None = None,
     sandbox_id: str | None = None,
+    invocation_id: str | None = None,
+    tool_use_id: str | None = None,
 ) -> str:
     """Mint a correlation id for one exec and record what it was for."""
     exec_id = secrets.token_urlsafe(16)
@@ -165,6 +169,8 @@ def register_exec(
             container=container,
             sandbox_id=sandbox_id,
             started_at=time(),
+            invocation_id=invocation_id,
+            tool_use_id=tool_use_id,
             trace_context=otel_context.get_current(),
         )
     return exec_id

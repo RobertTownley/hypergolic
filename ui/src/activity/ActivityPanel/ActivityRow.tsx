@@ -49,24 +49,24 @@ export function ContextChart({ data, onClickPoint }: { data: ContextDataPoint[];
         >
           <defs>
             <linearGradient id="contextGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#6366f1" stopOpacity={0.3} />
-              <stop offset="100%" stopColor="#6366f1" stopOpacity={0.02} />
+              <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.3} />
+              <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0.02} />
             </linearGradient>
           </defs>
           <XAxis dataKey="index" hide />
           <YAxis hide domain={[0, "auto"]} />
           <Tooltip
             content={<CustomTooltip />}
-            cursor={{ stroke: "#6366f1", strokeOpacity: 0.3 }}
+            cursor={{ stroke: "var(--color-primary)", strokeOpacity: 0.3 }}
           />
           <Area
             type="monotone"
             dataKey="totalContext"
-            stroke="#6366f1"
+            stroke="var(--color-primary)"
             strokeWidth={1.5}
             fill="url(#contextGradient)"
             dot={false}
-            activeDot={{ r: 4, fill: "#818cf8", stroke: "#6366f1", strokeWidth: 1, cursor: "pointer" }}
+            activeDot={{ r: 4, fill: "var(--color-primary-light)", stroke: "var(--color-primary)", strokeWidth: 1, cursor: "pointer" }}
             isAnimationActive={false}
           />
         </AreaChart>

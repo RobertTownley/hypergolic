@@ -15,7 +15,7 @@
 }
 
 .title {
-  font-size: var(--font-md);
+  font-size: var(--font-base);
   font-weight: 600;
   color: var(--color-text);
 }
@@ -27,7 +27,7 @@
 }
 
 .starFilled {
-  color: #f59e0b;
+  color: var(--color-warning);
 }
 
 .starEmpty {
@@ -59,7 +59,7 @@
 }
 
 .feedbackText {
-  font-size: var(--font-md);
+  font-size: var(--font-base);
   color: var(--color-text);
   line-height: 1.5;
   white-space: pre-wrap;

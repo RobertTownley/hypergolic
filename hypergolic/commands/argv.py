@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import shlex
 from enum import Enum
-from typing import Any, Iterable, get_args
+from typing import Any, Callable, Iterable, get_args
 
 from pydantic import BaseModel
 
@@ -112,12 +112,19 @@ def joined_tail(field: str, *, required: bool = True) -> ParserBuilder:
     return build
 
 
-def dispatch_argv(model: type[BaseModel] | None) -> ParseFn:
-    """`dispatch [<role>] <prompt...> [--tier T] [--attach PATH ...] [--standalone]
-    [--project P] [--base B] [--no-wait] [--pins JSON] [--eval] [--<app setting>=VALUE]`,
-    `dispatch --reply <child> <text...>`, `dispatch --conclude <child> [--keep-branch]`, or
-    `dispatch --resume <request> --outcome approve|deny|escalate|mock [--message TEXT]
-    [--result TEXT [--error]]`.
+_START_VALUES = {"tier", "project", "base", "pins", *OVERRIDE_FIELDS}
+_OP_VALUES = {"reply", "conclude", "resume", "outcome", "message", "result"}
+_OP_BOOLS = {"keep_branch", "error"}
+
+
+def _child_session_argv(
+    model: type[BaseModel] | None,
+    *,
+    bools: Iterable[str] = (),
+    values: Iterable[str] = (),
+    extra: Callable[[dict[str, Any], dict[str, Any]], None] = lambda flags, payload: None,
+) -> ParseFn:
+    """The parser `dispatch` and `evaluate` share; *extra* maps their own start flags onto the payload.
 
     Operations on an existing child are flags, never a leading word, so positional
     text is always a prompt or reply: `dispatch reply to this` dispatches that prompt.
@@ -127,13 +134,7 @@ def dispatch_argv(model: type[BaseModel] | None) -> ParseFn:
 
     def parse(args: list[str]) -> BaseModel | None:
         flags, rest = flags_of(
-            args,
-            bools={"standalone", "no_wait", "eval", "keep_branch", "error"},
-            values={
-                "tier", "project", "base", "pins", "reply", "conclude", "resume", "outcome", "message", "result",
-                *OVERRIDE_FIELDS,
-            },
-            multi={"attach"},
+            args, bools=_OP_BOOLS | set(bools), values=_START_VALUES | _OP_VALUES | set(values), multi={"attach"},
         )
         ops = [op for op in ("reply", "conclude", "resume") if op in flags]
         if len(ops) > 1:
@@ -148,36 +149,14 @@ def dispatch_argv(model: type[BaseModel] | None) -> ParseFn:
             if not rest:
                 raise UsageError("--reply expects `<child> <text...>`.")
             return validate(schema, {"reply": flags["reply"], "prompt": " ".join(rest)})
-        payload: dict[str, Any] = {}
-        if rest and rest[0] in roles:
-            payload["role"], *rest = rest
-        if rest:
-            payload["prompt"] = " ".join(rest)
-        else:
-            raise UsageError("expects a prompt (optionally preceded by a role).")
-        if "tier" in flags:
-            payload["model_tier"] = flags["tier"]
-        if "attach" in flags:
-            payload["file_references"] = flags["attach"]
-        if "standalone" in flags:
-            payload["child"] = False
-        if "no_wait" in flags:
-            payload["wait"] = False
-        if "eval" in flags:
-            payload["conduct"] = True
-        if "project" in flags:
-            payload["project"] = flags["project"]
-        if "base" in flags:
-            payload["base"] = flags["base"]
-        if "pins" in flags:
-            payload["pins"] = _json_flag("pins", flags["pins"])
-        payload.update({k: flags[k] for k in OVERRIDE_FIELDS if k in flags})
+        payload = _start_payload(flags, rest, roles)
+        extra(flags, payload)
         return validate(schema, payload)
 
     def _parse_resume(flags: dict[str, Any], rest: list[str]) -> BaseModel | None:
         if rest or "outcome" not in flags:
             raise UsageError(
-                "--resume expects `<request> --outcome approve|deny|escalate|mock "
+                "--resume expects `<request> --outcome approve|deny|escalate|mock|answer "
                 "[--message TEXT] [--result TEXT [--error]]`."
             )
         payload: dict[str, Any] = {"resume": flags["resume"], "outcome": flags["outcome"]}
@@ -190,6 +169,52 @@ def dispatch_argv(model: type[BaseModel] | None) -> ParseFn:
         return validate(schema, payload)
 
     return parse
+
+
+def _start_payload(flags: dict[str, Any], rest: list[str], roles: set[str]) -> dict[str, Any]:
+    payload: dict[str, Any] = {}
+    if rest and rest[0] in roles:
+        payload["role"], *rest = rest
+    if not rest:
+        raise UsageError("expects a prompt (optionally preceded by a role).")
+    payload["prompt"] = " ".join(rest)
+    if "tier" in flags:
+        payload["model_tier"] = flags["tier"]
+    if "attach" in flags:
+        payload["file_references"] = flags["attach"]
+    for name in ("project", "base"):
+        if name in flags:
+            payload[name] = flags[name]
+    if "pins" in flags:
+        payload["pins"] = _json_flag("pins", flags["pins"])
+    payload.update({k: flags[k] for k in OVERRIDE_FIELDS if k in flags})
+    return payload
+
+
+def dispatch_argv(model: type[BaseModel] | None) -> ParseFn:
+    """`dispatch [<role>] <prompt...> [--tier T] [--attach PATH ...] [--standalone]
+    [--project P] [--base B] [--pins JSON] [--<app setting>=VALUE]`,
+    `dispatch --reply <child> <text...>`, `dispatch --conclude <child> [--keep-branch]`, or
+    `dispatch --resume <request> --outcome approve|deny|escalate|mock|answer [--message TEXT]
+    [--result TEXT [--error]]`."""
+
+    def standalone(flags: dict[str, Any], payload: dict[str, Any]) -> None:
+        if "standalone" in flags:
+            payload["child"] = False
+
+    return _child_session_argv(model, bools={"standalone"}, extra=standalone)
+
+
+def evaluate_argv(model: type[BaseModel] | None) -> ParseFn:
+    """`evaluate [<role>] <prompt...> [--tier T] [--attach PATH ...] [--project P] [--base B]
+    [--pins JSON] [--role-prompt FILE] [--<app setting>=VALUE]`, plus the `--reply`,
+    `--conclude` and `--resume` forms of :func:`dispatch_argv`."""
+
+    def role_prompt(flags: dict[str, Any], payload: dict[str, Any]) -> None:
+        if "role_prompt" in flags:
+            payload["role_prompt"] = flags["role_prompt"]
+
+    return _child_session_argv(model, values={"role_prompt"}, extra=role_prompt)
 
 
 def _enum_values(annotation: Any) -> set[str]:

@@ -11,7 +11,7 @@ import importlib
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from hypergolic.config.models import SsoConfig, TierModel
+    from hypergolic.config.models import WEEKDAYS, SsoConfig, TierModel, WorkingHours
     from hypergolic.enums import ModelTier
     from hypergolic.harness.app.core import App, MCPApprovalPolicy
     from hypergolic.harness.primitives.approval import (
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from hypergolic.harness.primitives.tool import Tool, ToolContext
     from hypergolic.harness.primitives.validation import ValidationOutcome, ValidationResult
     from hypergolic.harness.project import Project
+    from hypergolic.sandbox.tool.project_exec import run_in_project_sandbox
     from hypergolic.tools.approval_view import (
         ApprovalView,
         BadgeBlock,
@@ -63,9 +64,12 @@ _EXPORTS = {
     "MarkdownBlock": "hypergolic.tools.approval_view",
     "TextBlock": "hypergolic.tools.approval_view",
     "Project": "hypergolic.harness.project",
+    "run_in_project_sandbox": "hypergolic.sandbox.tool.project_exec",
     "ModelTier": "hypergolic.enums",
     "TierModel": "hypergolic.config.models",
     "SsoConfig": "hypergolic.config.models",
+    "WorkingHours": "hypergolic.config.models",
+    "WEEKDAYS": "hypergolic.config.models",
 }
 
 __all__ = [
@@ -93,8 +97,11 @@ __all__ = [
     "ToolResult",
     "ValidationOutcome",
     "ValidationResult",
+    "WEEKDAYS",
     "Workflow",
     "WorkflowState",
+    "WorkingHours",
+    "run_in_project_sandbox",
 ]
 
 

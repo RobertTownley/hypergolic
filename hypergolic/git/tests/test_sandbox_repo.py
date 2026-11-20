@@ -7,6 +7,7 @@ from hypergolic.git.sandbox_repo import (
     container_name,
     heal_script,
     hypergolic_ref,
+    UPSTREAM_REFSPECS,
     repo_opens,
     session_gitdir,
 )
@@ -53,7 +54,19 @@ def test_clone_script_installs_pre_commit_hook():
 
 
 def test_top_level_clone_keeps_default_tracking():
-    assert "remote.origin.fetch" not in _script()
+    assert "config --add remote.origin.fetch" not in _script()
+
+
+def test_clone_and_heal_expose_github_refs_as_upstream():
+    upstream, pr = UPSTREAM_REFSPECS
+    wants = [
+        f"config --replace-all remote.origin.fetch '{upstream}' :refs/remotes/upstream/",
+        f"config --replace-all remote.origin.fetch '{pr}' :refs/remotes/pr/",
+    ]
+    for s in (_script(), heal_script(workdir="/app", src="/h/.git", push_url="/q/app.git")):
+        for want in wants:
+            assert want in s
+            assert s.index(want) < s.rindex("fetch --quiet origin")
 
 
 def test_child_clone_tracks_its_parent_checkpoint_as_origin_branch():
@@ -90,6 +103,8 @@ def test_heal_script_revives_relic_clone(tmp_path):
 
     host.rename(tmp_path / "host-new")
     src = tmp_path / "host-new" / ".git"
+    # The host's last fetch of GitHub's main, which heal exposes as upstream/main.
+    _git("update-ref", "refs/remotes/origin/main", "HEAD", cwd=src.parent)
     _git("remote", "set-url", "origin", "/host-repos/app.git", cwd=wd, env=env)
     (gitdir / "objects" / "info" / "alternates").write_text("/host-repos/app.git/objects\n")
     assert subprocess.run(
@@ -109,6 +124,10 @@ def test_heal_script_revives_relic_clone(tmp_path):
     )
     assert (gitdir / "objects" / "info" / "alternates").read_text().strip() == f"{src}/objects"
     _git("fetch", "origin", cwd=wd, env=env)
+    assert _git("rev-parse", "upstream/main", cwd=wd, env=env) == _git("rev-parse", "HEAD", cwd=src.parent)
+    r = subprocess.run(["sh", "-c", script], env=env, capture_output=True, text=True)  # re-heal
+    assert r.returncode == 0, r.stderr
+    assert len(_git("config", "--get-all", "remote.origin.fetch", cwd=wd, env=env).splitlines()) == 3
     assert _git("config", "--global", "user.email", cwd=tmp_path, env=env) == "u@example.com"
 
 

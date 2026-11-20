@@ -26,6 +26,8 @@ export interface TimeseriesPoint {
 export interface ToolCount {
   tool_name: string;
   count: number;
+  errors: number;
+  denied: number;
 }
 
 function buildParams(projectId?: string, days?: number, granularity?: string): string {

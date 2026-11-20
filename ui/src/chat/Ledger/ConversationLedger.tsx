@@ -9,6 +9,7 @@ import { Fold } from "./items/Fold";
 import { Summary } from "./items/Summary";
 import { Transition } from "./items/Transition";
 import { Activation } from "./items/Activation";
+import { LedgerModeToggle } from "./LedgerModeToggle";
 import styles from "./Ledger.module.css";
 
 interface ConversationLedgerProps {
@@ -40,6 +41,7 @@ export function ConversationLedger({
   const items = useAppSelector((s) => selectLedgerItems(s, sessionId));
   return (
     <div className={styles.viewport} ref={viewportRef}>
+      <LedgerModeToggle />
       <div className={styles.lane} ref={contentRef}>
         <Transcript items={items} />
         {children}

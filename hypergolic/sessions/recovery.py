@@ -49,6 +49,7 @@ IN_FLIGHT_STATUSES = frozenset(
         SessionStatus.TOOL_USE,
         SessionStatus.TRUNCATING,
         SessionStatus.AWAITING_APPROVAL,
+        SessionStatus.AWAITING_INPUT,
     }
 )
 

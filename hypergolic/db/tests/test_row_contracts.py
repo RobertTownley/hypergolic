@@ -5,8 +5,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import NoResultFound
 
 from hypergolic.artifacts import artifact_rows
+from hypergolic.db import audit_rows
 from hypergolic.db.engine import get_db
-from hypergolic.db.models import DBArtifact, DBMessage, DBSessionWorkflow
+from hypergolic.db.models import DBArtifact, DBMessage, DBSessionWorkflow, DBToolApproval, DBToolInvocation
+from hypergolic.invocations import invocation_rows
 from hypergolic.messages import message_rows
 from hypergolic.sessions import session_rows
 from hypergolic.skills import activation_rows
@@ -126,3 +128,36 @@ async def test_workflow_end_keeps_the_row_soft_deleted():
     with get_db() as db:
         [row] = db.scalars(select(DBSessionWorkflow).where(DBSessionWorkflow.session_id == "s")).all()
         assert row.deleted_at is not None
+
+
+def test_invocation_rows_nest_under_their_cmd(backend):
+    make_session(sid="s", project_id="proj")
+    make_session(sid="other", project_id="proj")
+    at = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    cmd = DBToolInvocation(
+        id="cmd-1", session_id="s", tool_use_id="toolu_1", tool_name="cmd",
+        params={"command": "gh pr list"}, status="running", started_at=at,
+    )
+    invocation_rows.insert(cmd)
+    for i, name in enumerate(["gh", "mcp"]):
+        invocation_rows.insert(DBToolInvocation(
+            id=f"n{i}", session_id="s", parent_id="cmd-1", tool_name=name,
+            params={}, status="running", started_at=at.replace(second=i + 1),
+        ))
+    invocation_rows.insert(DBToolInvocation(
+        id="orphan", session_id="s", tool_name="gh", params={}, status="ok", started_at=at,
+    ))
+    invocation_rows.update_row("n0", status="ok", exit_code=0, stdout="hi\n", stdout_size=3)
+    audit_rows.insert(DBToolApproval(
+        id="a1", session_id="s", invocation_id="n1", request_id="r1",
+        decided_by="policy", approved=False, denial_reason="no writes",
+    ))
+
+    nested = invocation_rows.nested("s")
+    assert [(t, r.id, d, why) for t, r, d, why in nested] == [
+        ("toolu_1", "n0", None, None), ("toolu_1", "n1", "policy", "no writes"),
+    ]
+    assert (nested[0][1].status, nested[0][1].exit_code, nested[0][1].stdout) == ("ok", 0, "hi\n")
+    assert invocation_rows.nested("other") == []
+    assert [r.id for _, r, _, _ in invocation_rows.nested("s", ["toolu_1"])] == ["n0", "n1"]
+    assert invocation_rows.nested("s", ["toolu_other"]) == []

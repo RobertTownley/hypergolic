@@ -149,13 +149,7 @@ async def test_maybe_generate_fires_at_threshold(broadcast):
 
 def test_get_dispatch_prompt():
     make_session(sid="parent")
-    raw = (
-        "Research the architecture of the project"
-        "\n\nCRITICAL: You MUST call `conclude` as your final action"
-        " \u2014 the parent session is deadlocked until you do. "
-        "Never end your turn without calling conclude."
-    )
-    make_session(sid="child", parent_id="parent", dispatch_prompt=raw)
+    make_session(sid="child", parent_id="parent", dispatch_prompt="  Research the architecture of the project\n")
     make_session(sid="child2", parent_id="parent", dispatch_prompt="Do the thing")
 
     assert _get_dispatch_prompt("parent") is None

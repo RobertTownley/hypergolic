@@ -23,9 +23,9 @@ from hypergolic.mcptools.discovery import MCP_SERVER_ORIGIN, server_commands
 
 class AproposInput(InputSchema):
     query: str = Field(
-        description="What you are trying to do, in your own words. Prose, not a name."
+        description="What you are trying to do, in your own words. Prose, not a name"
     )
-    limit: int = Field(default=5, description="Most matches to print.")
+    limit: int = Field(default=5, description="Most matches to print")
 
 
 class AproposOutput(InputSchema):
@@ -73,8 +73,11 @@ def _retry(query: str) -> str:
 
 def _next_steps(matches: list[Match]) -> list[str]:
     steps = []
-    if any(m.command.origin not in (SHARED_ORIGIN, MCP_SERVER_ORIGIN) for m in matches):
+    local = [m for m in matches if m.command.origin not in (SHARED_ORIGIN, MCP_SERVER_ORIGIN)]
+    if any(m.command.invocable for m in local):
         steps.append("`<name> --help` for usage.")
+    if any(not m.command.invocable for m in local):
+        steps.append("`activate_skill <name>` for docs-only hits.")
     if any(m.command.origin == SHARED_ORIGIN and not m.command.usage.startswith("cat ") for m in matches):
         steps.append("/shared scripts are unreviewed: read before running.")
     return steps
@@ -119,7 +122,7 @@ apropos_tool = Tool(
     name="Apropos",
     description=(
         "Search every command by what you are trying to do — tags, guidance and "
-        "examples. Run it before concluding a capability is missing."
+        "examples. Run it before concluding a capability is missing"
     ),
     tags=["discover", "search", "capability", "which-command", "help", "man", "whatis",
           "shared", "scripts"],

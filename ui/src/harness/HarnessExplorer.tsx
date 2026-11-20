@@ -13,10 +13,10 @@ import styles from "@/files/FileExplorer/FileExplorer.module.css";
 function fileNodeToTreeData(nodes: FileNode[]): TreeNode[] {
   return nodes.map((node) => ({
     key: node.path,
-    title: <span className={styles.nodeTitle}><span style={{ color: "#e2e8f0" }}>{node.name}</span></span>,
+    title: <span className={styles.nodeTitle}><span style={{ color: "var(--color-text)" }}>{node.name}</span></span>,
     icon: node.is_dir
-      ? <FolderIcon style={{ color: "#6366f1" }} />
-      : <FileIcon style={{ color: "#64748b" }} />,
+      ? <FolderIcon style={{ color: "var(--color-primary)" }} />
+      : <FileIcon style={{ color: "var(--color-text-tertiary)" }} />,
     isLeaf: !node.is_dir,
     children: node.is_dir && node.children ? fileNodeToTreeData(node.children) : undefined,
   }));

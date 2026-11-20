@@ -28,6 +28,8 @@ from hypergolic.schemas import Session
 
 logger = logging.getLogger(__name__)
 
+_checkpoint_locks: dict[tuple[str, str], asyncio.Lock] = {}
+
 async def _resolve_base_ref(session: Session, project: Project) -> str:
     host_repo = Path(project.path)
     base = session.base_branch
@@ -49,6 +51,16 @@ async def _resolve_base_ref(session: Session, project: Project) -> str:
 
 
 async def _checkpoint_parent_branch(
+    parent_id: str, branch: str, host_repo: Path, project: Project,
+) -> str | None:
+    lock = _checkpoint_locks.setdefault((parent_id, branch), asyncio.Lock())
+    async with lock:
+        return await _checkpoint_parent_branch_locked(
+            parent_id, branch, host_repo, project,
+        )
+
+
+async def _checkpoint_parent_branch_locked(
     parent_id: str, branch: str, host_repo: Path, project: Project,
 ) -> str | None:
     parent = _load_session(parent_id)

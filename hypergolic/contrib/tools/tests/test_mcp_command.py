@@ -100,6 +100,10 @@ def test_the_escape_hatch_keeps_the_types_the_caller_wrote():
     assert _align_to_schema(parsed.arguments, {}, parsed.literal) == {"note": "5"}
 
 
+def test_call_is_exec():
+    assert parse_mcp(["call", "s", "t", "--n=1"]) == parse_mcp(["exec", "s", "t", "--n=1"])
+
+
 def test_subcommands_report_their_own_usage_errors():
     with pytest.raises(UsageError, match="subcommand"):
         parse_mcp([])
@@ -111,6 +115,14 @@ def test_subcommands_report_their_own_usage_errors():
         parse_mcp(["schema", "analytics"])
     with pytest.raises(UsageError, match="then arguments"):
         parse_mcp(["exec", "analytics"])
+    with pytest.raises(UsageError, match=r"\[--field=value"):
+        parse_mcp(["exec", "--help"])
+
+
+def test_help_on_a_tool_reads_its_schema_instead_of_calling_it():
+    parsed = parse_mcp(["exec", "a", "t", "--channel=c", "--help"])
+    assert (parsed.action, parsed.server, parsed.tool, parsed.arguments) == ("schema", "a", "t", {})
+
 
 
 def _approve(action: Any, **fields: Any) -> ToolApprovalDecision:
@@ -181,7 +193,7 @@ async def test_activating_regenerates_tools_so_the_shell_sees_it_immediately(ctx
 
 
 async def test_a_failed_connection_is_a_nonzero_exit_not_an_exception(ctx):
-    manager = _manager()
+    manager = _manager(available={"nope": (MCPServerConfig(), "user")})
     manager.connect = AsyncMock(side_effect=RuntimeError("no such server"))
     result = await _run(McpInput(action="activate", server="nope"), ctx, manager)
     assert result.exit_code != 0
@@ -195,9 +207,28 @@ async def test_schema_prints_what_the_agent_must_satisfy(ctx):
     assert json.loads(result.stdout) == schema
 
 
+async def test_schema_prints_compact_json_without_the_dialect_marker(ctx):
+    schema = {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object"}
+    manager = _manager(connected={"a": _server(_tool("t", schema))})
+    result = await _run(McpInput(action="schema", server="a", tool="t"), ctx, manager)
+    assert result.stdout == '{"type":"object"}\n'
+
+
 async def test_an_unconnected_server_says_how_to_fix_it(ctx):
-    result = await _run(McpInput(action="schema", server="a", tool="t"), ctx, _manager())
+    manager = _manager(available={"a": (MCPServerConfig(), "user")})
+    result = await _run(McpInput(action="schema", server="a", tool="t"), ctx, manager)
     assert "mcp activate a" in result.stderr
+
+
+@pytest.mark.parametrize("action", ["schema", "exec", "activate"])
+async def test_an_unknown_server_lists_the_configured_ones_with_descriptions(ctx, action):
+    manager = _manager(available={"gateway": (MCPServerConfig(description="Slack threads"), "user")})
+    manager.connect = AsyncMock(side_effect=RuntimeError("not found in configuration"))
+    result = await _run(McpInput(action=action, server="slack", tool="t"), ctx, manager)
+    assert result.exit_code != 0
+    assert "No server 'slack'" in result.stderr
+    assert "gateway: Slack threads" in result.stderr
+    assert "mcp activate slack" not in result.stderr
 
 
 async def test_an_unknown_tool_lists_the_ones_that_exist(ctx):
@@ -248,6 +279,20 @@ async def test_a_tool_error_becomes_a_nonzero_exit(ctx):
     result = await _run(McpInput(action="exec", server="a", tool="t"), ctx, manager)
     assert result.exit_code != 0
     assert "bad request" in result.stderr
+
+
+async def test_a_failed_call_shows_how_to_call_it_and_what_was_off_schema(ctx):
+    schema = {"type": "object", "required": ["channel_id"],
+        "properties": {"channel_id": {"type": "string"}, "limit": {"type": "integer"}}}
+    manager = _manager(
+        connected={"a": _server(_tool("read", schema))},
+        result={"content": [{"type": "text", "text": "Missing value for channel_id"}], "is_error": True},
+    )
+    inp = McpInput(action="exec", server="a", tool="read", arguments={"data": "{}"}, literal=["data"])
+    result = await _run(inp, ctx, manager)
+    assert "Call as: mcp exec a read --channel_id=…\n" in result.stderr
+    assert "Not in the schema: data\n" in result.stderr
+    assert '"required":["channel_id"]' in result.stderr
 
 
 @pytest.mark.parametrize(

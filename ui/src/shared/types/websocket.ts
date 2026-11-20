@@ -1,4 +1,4 @@
-import type { ContentBlock, UsageInfo } from "./message";
+import type { ContentBlock, ToolInvocation, UsageInfo } from "./message";
 import type { Session, SessionStatus } from "./session";
 import type { GitStatusResponse } from "./git";
 
@@ -83,6 +83,12 @@ interface WsToolOutputChunk {
   session_id: string;
 }
 
+interface WsToolInvocation {
+  type: "tool_invocation";
+  content: ToolInvocation[];
+  session_id: string;
+}
+
 export interface WsDone {
   type: "done";
   session_id: string;
@@ -145,6 +151,19 @@ interface WsToolApprovalRequest {
   tool_input: Record<string, unknown>;
   session_id: string;
   approval_view?: ResolvedApprovalView;
+  question?: { text: string; options: string[] };
+}
+
+interface WsToolApprovalClosed {
+  type: "tool_approval_closed";
+  tool_use_id: string;
+  session_id: string;
+  outcome: "approved" | "denied" | "answered" | "cancelled";
+}
+
+interface WsToolApprovalSync {
+  type: "tool_approval_sync";
+  open: string[];
 }
 
 export interface WsSessionStatusChange {
@@ -215,6 +234,7 @@ export type WsEvent =
   | WsAssistantMessage
   | WsToolResult
   | WsToolOutputChunk
+  | WsToolInvocation
   | WsDone
   | WsError
   | WsInterrupted
@@ -222,6 +242,8 @@ export type WsEvent =
   | WsContentBlockDelta
   | WsContentBlockStop
   | WsToolApprovalRequest
+  | WsToolApprovalClosed
+  | WsToolApprovalSync
   | WsSessionStatusChange
   | WsTruncated
   | WsWorkflowStateChange

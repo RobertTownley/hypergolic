@@ -77,6 +77,7 @@ async def _run_docker(
     proc_env = {**os.environ, **env} if env else None
     proc = await asyncio.create_subprocess_exec(
         "docker", *args,
+        stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         env=proc_env,

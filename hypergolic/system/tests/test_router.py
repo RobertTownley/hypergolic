@@ -1,6 +1,10 @@
 """Tests for the /api/system router."""
 
+from calendar import Day
+from datetime import time
 from unittest.mock import patch
+
+from hypergolic.config.models import WEEKDAYS, WorkingHours
 from hypergolic.enums import ModelTier
 from hypergolic.harness.app import state as app_state
 
@@ -62,9 +66,33 @@ def test_get_system_config_reflects_app_setting(api_client, monkeypatch):
     class _FakeApp:
         default_model_tier = ModelTier.MEDIUM
         truncate_token_threshold = 42_000
+        working_hours = None
 
     monkeypatch.setattr(app_state, "_current_app", _FakeApp())
     resp = api_client.get("/api/system/config")
     assert resp.status_code == 200
     assert resp.json()["default_model_tier"] == "Medium"
     assert resp.json()["truncate_token_threshold"] == 42_000
+
+
+def test_get_system_config_omits_unset_working_hours(api_client):
+    assert api_client.get("/api/system/config").json()["working_hours"] is None
+
+
+def test_get_system_config_serializes_working_hours(api_client, monkeypatch):
+    class _FakeApp:
+        def __init__(self) -> None:
+            self.default_model_tier = ModelTier.MEDIUM
+            self.truncate_token_threshold = 42_000
+            self.working_hours = (
+                WorkingHours(start=time(12), end=time(17), days=WEEKDAYS),
+                WorkingHours(start=time(22), end=time(1), days=frozenset({Day.SATURDAY})),
+            )
+            self.working_hours_message = "Not now"
+
+    monkeypatch.setattr(app_state, "_current_app", _FakeApp())
+    config = api_client.get("/api/system/config").json()["working_hours"]
+    assert config["message"] == "Not now"
+    first, second = config["windows"]
+    assert (first["start"], first["end"], sorted(first["days"])) == ("12:00:00", "17:00:00", [0, 1, 2, 3, 4])
+    assert (second["start"], second["end"], second["days"]) == ("22:00:00", "01:00:00", [5])

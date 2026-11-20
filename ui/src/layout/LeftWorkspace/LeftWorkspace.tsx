@@ -11,8 +11,7 @@ import { AnalyticsPanel } from "@/analytics";
 import { DocsViewer } from "@/docs/DocsViewer";
 import { ChatView } from "@/chat/ChatView";
 import { RightSidebar } from "@/layout/RightSidebar";
-import { HarnessExplorer } from "@/harness/HarnessExplorer";
-import { HarnessFileViewer } from "@/harness/HarnessFileViewer";
+import { BuildingBlocks } from "@/harness/BuildingBlocks";
 import styles from "./LeftWorkspace.module.css";
 
 function GitMainContent() {
@@ -60,14 +59,13 @@ function MainContent({ leftTab, hasSession }: { leftTab: string; hasSession: boo
 
 function HarnessContent({ stacked }: { stacked: boolean }) {
   return (
-    <>
-      <div className={stacked ? styles.sidebarStacked : styles.sidebar}>
-        <HarnessExplorer />
-      </div>
-      <div className={styles.mainContent}>
-        <HarnessFileViewer />
-      </div>
-    </>
+    <BuildingBlocks
+      layout={{
+        container: stacked ? styles.stacked : "",
+        sidebar: stacked ? styles.sidebarStacked : styles.sidebar,
+        mainContent: styles.mainContent,
+      }}
+    />
   );
 }
 
@@ -105,7 +103,7 @@ export function LeftWorkspace() {
 
   if (leftTab === "harness") {
     return (
-      <div ref={ref} className={stacked ? `${styles.container} ${styles.stacked}` : styles.container}>
+      <div ref={ref} className={styles.container}>
         <HarnessContent stacked={stacked} />
       </div>
     );

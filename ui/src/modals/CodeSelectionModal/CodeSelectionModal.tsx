@@ -32,12 +32,12 @@ export function CodeSelectionModal({ selection, onClose }: CodeSelectionModalPro
             borderRadius: 0,
             fontSize: 13,
             lineHeight: 1.6,
-            background: "#0a0a0f",
+            background: "var(--color-bg-base)",
           }}
           lineNumberStyle={{
             minWidth: "3em",
             paddingRight: "1em",
-            color: "#3a3a4e",
+            color: "var(--color-text-muted)",
             userSelect: "none",
           }}
         >

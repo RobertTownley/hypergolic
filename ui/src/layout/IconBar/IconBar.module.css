@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   width: 36px;
-  background: #080810;
+  background: var(--color-bg-sider);
   border-right: 1px solid var(--color-border-secondary);
   flex-shrink: 0;
   padding-top: 0;
@@ -47,25 +47,26 @@
 
 .tabBtn:hover {
   color: var(--color-text-secondary);
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
 }
 
 .tabBtnActive {
-  color: var(--color-text) !important;
-  background: rgba(99, 102, 241, 0.1);
+  color: var(--color-accent-light) !important;
+  background: var(--color-accent-subtle);
+}
+
+.tabBtnActive::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--color-accent);
 }
 
 .spacer {
   flex: 1;
 }
 
-.tabBtnActive::before {
-  content: '';
-  position: absolute;
-  left: -2px;
-  top: 6px;
-  bottom: 6px;
-  width: 2px;
-  background: var(--color-primary);
-  border-radius: 1px;
-}

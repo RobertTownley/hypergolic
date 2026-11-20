@@ -4,6 +4,7 @@ import { CommitDetailModal } from "@/git/CommitDetailModal";
 import { FileFinder } from "@/files/FileFinder";
 import { RightSidebar } from "@/layout/RightSidebar";
 import { ActiveSession } from "@/ActiveSession";
+import { ForkNotice } from "@/sessions/ForkNotice";
 import { useAppFrame } from "./useAppFrame";
 import styles from "./AppFrame.module.css";
 
@@ -33,6 +34,7 @@ export function AppFrame() {
         )}
         <CommitDetailModal />
         <FileFinder />
+        <ForkNotice />
       </div>
     </div>
   );

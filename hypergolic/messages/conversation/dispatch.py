@@ -4,6 +4,7 @@ from typing import Callable
 from anthropic.types import Message, StopReason
 
 from hypergolic.enums import SessionStatus
+from hypergolic.invocations import recorder
 from hypergolic.messages.content_blocks import serialize_content_blocks
 from hypergolic.messages.conversation.interrupts import persist_interrupt_tool_results
 from hypergolic.messages.conversation.stop_reasons import handle_continue
@@ -46,12 +47,14 @@ async def handle_tool_use_stop(
     await persist_messages(
         session_id=session.id, messages=[tool_use_result.message]
     )
-    raw_content = tool_use_result.message.get("content", [])
+    content = serialize_content_blocks(tool_use_result.message.get("content", []))
+    tool_use_ids = [b["tool_use_id"] for b in content if b.get("type") == "tool_result"]
+    nested = await asyncio.to_thread(recorder.nested_by_tool_use, session.id, tool_use_ids)
     await broadcast(
         BroadcastEvent(
             type="tool_result",
             role="user",
-            content=serialize_content_blocks(raw_content),
+            content=recorder.attach(content, nested),
             session_id=session.id,
         )
     )

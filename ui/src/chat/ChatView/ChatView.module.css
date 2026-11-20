@@ -35,14 +35,14 @@
 }
 
 .truncatingIndicator {
-  background: rgba(249, 115, 22, 0.06);
-  border: 1px solid rgba(249, 115, 22, 0.15);
+  background: rgb(var(--rgb-accent) / 0.06);
+  border: 1px solid rgb(var(--rgb-accent) / 0.15);
   border-radius: var(--radius-lg);
 }
 
 .retryingIndicator {
-  background: rgba(250, 204, 21, 0.06);
-  border: 1px solid rgba(250, 204, 21, 0.15);
+  background: rgb(var(--rgb-warning) / 0.06);
+  border: 1px solid rgb(var(--rgb-warning) / 0.15);
   border-radius: var(--radius-lg);
 }
 

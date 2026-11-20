@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from anthropic.types import MessageParam, TextBlockParam
+from sqlalchemy.exc import NoResultFound
 
 from hypergolic.sessions import session_rows
 from hypergolic.projects.operations import project_name
@@ -33,12 +34,6 @@ if TYPE_CHECKING:
     from hypergolic.harness.app.core import App
 
 logger = logging.getLogger(__name__)
-
-CONCLUDE_INSTRUCTION = (
-    "\n\nCRITICAL: You MUST call `conclude` as your final action "
-    "\u2014 the parent session is deadlocked until you do. "
-    "Never end your turn without calling conclude."
-)
 
 
 def _build_child_session_payload(child_session_id: str) -> dict:
@@ -182,6 +177,8 @@ def _create_target(
     else:
         base_branch, worktree_project_path = _host_base(Path(project.path), base), None
 
+    conducted_by = parent.id if conducted else parent.conducted_by if child else None
+
     def _create() -> Session:
         return create_session(
             project_id=target_project_id,
@@ -193,7 +190,7 @@ def _create_target(
             worktree_project_path=worktree_project_path,
             origin=None if child else "dispatch",
             repo_pins=repo_pins,
-            conducted_by=parent.id if conducted else None,
+            conducted_by=conducted_by,
             app_overrides=app_overrides,
         )
 
@@ -219,17 +216,16 @@ async def dispatch(
     pinned_app: "App | None" = None,
     conducted: bool = False,
     app_overrides: dict[str, object] | None = None,
+    keep_live: bool = False,
 ) -> DispatchResult:
+    """Start a session. A waiting child that ends its turn without conclude
+    returns outcome "ended_turn"; with ``keep_live`` it stays
+    live for ``reply_to_child``, otherwise it is concluded and torn down."""
     if not _state._turn_runner:
         raise RuntimeError("No turn runner registered. Dispatch is not available in this context.")
 
     parent_session = await asyncio.to_thread(load_session, parent_session_id)
     pins = repo_pins or {}
-    full_prompt = (
-        dispatch_prompt + CONCLUDE_INSTRUCTION
-        if dispatch_prompt is not None and wait
-        else dispatch_prompt
-    )
 
     same_project = (project_id or parent_session.project_id) == parent_session.project_id
     parent_pin = (
@@ -238,7 +234,7 @@ async def dispatch(
     )
     target = await asyncio.to_thread(
         _create_target,
-        parent_session, role, model_tier, full_prompt, child, project_id, pins, pinned_app,
+        parent_session, role, model_tier, dispatch_prompt, child, project_id, pins, pinned_app,
         parent_pin, base, conducted, app_overrides,
     )
     if pinned_app is not None:
@@ -268,18 +264,26 @@ async def dispatch(
     future: asyncio.Future[DispatchResult] = loop.create_future()
     _pending_dispatches[target.id] = future
     _child_to_parent[target.id] = parent_session_id
-    if not conducted:
+    if not keep_live:
         _finalize_on_auto_conclude.add(target.id)
     if child:
-        assert target.base_branch
-        approval_delegate.open_inbox(target.id, target.base_branch)
+        _open_inbox(target, parent_session_id)
 
     await _announce(target.id, broadcast, parent_session_id)
     _state._turn_runner(target.id, user_message)
     return await wait_on_child(target.id)
 
 
+def _open_inbox(child: Session, parent_id: str) -> None:
+    assert child.base_branch
+    if child.conducted_by and child.conducted_by != parent_id:
+        approval_delegate.open_relay(child.id, child.base_branch, child.conducted_by, parent_id)
+    else:
+        approval_delegate.open_inbox(child.id, child.base_branch)
+
+
 async def wait_on_child(child_id: str) -> DispatchResult:
+    waiter = _child_to_parent.get(child_id)
     future = _pending_dispatches.get(child_id)
     if future is None:
         return DispatchResult(
@@ -316,18 +320,21 @@ async def wait_on_child(child_id: str) -> DispatchResult:
     _release(child_id)
     result = future.result()
     result.child_session_id = child_id
-    result.conducted = await asyncio.to_thread(load_conducted_by, child_id) is not None
+    result.conducted = await asyncio.to_thread(load_conducted_by, child_id) == waiter
     return result
 
 
 async def reply_to_child(child_id: str, parent_session_id: str, message: str) -> DispatchResult:
     if not _state._turn_runner:
         raise RuntimeError("No turn runner registered. Dispatch is not available in this context.")
-    child = await asyncio.to_thread(load_session, child_id)
-    if child.conducted_by != parent_session_id:
+    try:
+        child = await asyncio.to_thread(load_session, child_id)
+    except NoResultFound:
+        return DispatchResult(outcome="failure", conclusion=f"{child_id} does not exist", child_session_id=child_id)
+    if parent_session_id != child.parent_id:
         return DispatchResult(
             outcome="failure",
-            conclusion=f"{child_id} is not a conducted child of yours (start one with `dispatch --eval`)",
+            conclusion=f"{child_id} is not a child of yours",
             child_session_id=child_id,
         )
     if await asyncio.to_thread(get_session_status, child_id) == SessionStatus.CONCLUDED:
@@ -345,8 +352,7 @@ async def reply_to_child(child_id: str, parent_session_id: str, message: str) ->
     future: asyncio.Future[DispatchResult] = asyncio.get_running_loop().create_future()
     _pending_dispatches[child_id] = future
     _child_to_parent[child_id] = parent_session_id
-    assert child.base_branch
-    approval_delegate.open_inbox(child_id, child.base_branch)
+    _open_inbox(child, parent_session_id)
     _state._turn_runner(child_id, {"role": "user", "content": [TextBlockParam(type="text", text=message)]})
     return await wait_on_child(child_id)
 

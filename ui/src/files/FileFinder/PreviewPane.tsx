@@ -78,7 +78,7 @@ export function PreviewPane({
                 display: "block",
                 background:
                   lineNumber === highlightLine
-                    ? "rgba(99, 102, 241, 0.15)"
+                    ? "rgb(var(--rgb-primary) / 0.15)"
                     : undefined,
               },
               "data-line": lineNumber,
@@ -86,15 +86,15 @@ export function PreviewPane({
             customStyle={{
               margin: 0,
               borderRadius: 0,
-              fontSize: 12,
+              fontSize: 13,
               lineHeight: 1.5,
-              background: "#0a0a0f",
+              background: "var(--color-bg-base)",
               minHeight: "100%",
             }}
             lineNumberStyle={{
               minWidth: "3em",
               paddingRight: "1em",
-              color: "#3a3a4e",
+              color: "var(--color-text-muted)",
               userSelect: "none",
             }}
           >

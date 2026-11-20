@@ -101,6 +101,31 @@ def _server_rows(project_path: str | None, enabled: set[str]) -> list[dict]:
     return rows
 
 
+def _unknown_server(server_name: str, project_path: str | None) -> CommandResult | None:
+    from hypergolic.mcptools.client.manager import get_mcp_manager
+
+    available = get_mcp_manager().get_available_servers(project_path)
+    if server_name in available:
+        return None
+    lines = [f"  {name}: {config.description}".rstrip(": ") for name, (config, _) in available.items()]
+    return CommandResult.fail(
+        f"No server '{server_name}'. Configured:\n" + ("\n".join(lines) or "  none") + "\n"
+    )
+
+
+def _call_hint(server_name: str, tool: Any, arguments: dict[str, Any]) -> str:
+    schema = tool.input_schema or {}
+    properties = schema.get("properties") or {}
+    shown = schema.get("required") or list(properties)[:2]
+    flags = " ".join(f"--{name}=…" for name in shown)
+    lines = [f"\nCall as: mcp exec {server_name} {tool.name} {flags}".rstrip()]
+    unknown = [key for key in arguments if properties and key not in properties]
+    if unknown:
+        lines.append(f"Not in the schema: {', '.join(unknown)}")
+    lines.append("Schema: " + json.dumps(schema, separators=(",", ":")))
+    return "\n".join(lines) + "\n"
+
+
 async def run_mcp(inp: McpInput, ctx: ToolContext) -> CommandResult:
     from hypergolic.mcptools.client.manager import get_mcp_manager
     from hypergolic.mcptools.errors import describe_exception
@@ -122,7 +147,7 @@ async def run_mcp(inp: McpInput, ctx: ToolContext) -> CommandResult:
             server = await manager.connect(server_name, ctx.session.project_path)
         except Exception as exc:
             logger.error("mcp activate '%s' failed", server_name, exc_info=True)
-            return CommandResult.fail(
+            return _unknown_server(server_name, ctx.session.project_path) or CommandResult.fail(
                 f"could not connect to '{server_name}': {describe_exception(exc)}\n"
             )
         set_enabled_servers(session_id, enabled | {server_name})
@@ -145,7 +170,7 @@ async def run_mcp(inp: McpInput, ctx: ToolContext) -> CommandResult:
 
     server = manager.get_connected_server(server_name)
     if server is None:
-        return CommandResult.fail(
+        return _unknown_server(server_name, ctx.session.project_path) or CommandResult.fail(
             f"'{server_name}' is not connected. Run `mcp activate {server_name}` first.\n"
         )
     tool = find_tool(server, inp.tool)
@@ -161,8 +186,10 @@ async def run_mcp(inp: McpInput, ctx: ToolContext) -> CommandResult:
         )
 
     if inp.action == "schema":
-        schema = tool.input_schema or {}
-        return CommandResult(stdout=json.dumps(schema, indent=2) + "\n", data={"input_schema": schema})
+        schema = {k: v for k, v in (tool.input_schema or {}).items() if k != "$schema"}
+        return CommandResult(
+            stdout=json.dumps(schema, separators=(",", ":")) + "\n", data={"input_schema": schema}
+        )
 
     arguments = _align_to_schema(inp.arguments, tool.input_schema or {}, inp.literal)
     arguments = keep_toolsets(server, tool.name, arguments)
@@ -170,11 +197,16 @@ async def run_mcp(inp: McpInput, ctx: ToolContext) -> CommandResult:
         result = await manager.call_tool(server_name, tool.name, arguments)
     except Exception as exc:
         logger.error("mcp exec '%s %s' failed", server_name, tool.name, exc_info=True)
-        return CommandResult.fail(f"{server_name} {tool.name}: {describe_exception(exc)}\n")
+        return CommandResult.fail(
+            f"{server_name} {tool.name}: {describe_exception(exc)}\n"
+            + _call_hint(server_name, tool, arguments)
+        )
     content = result.get("content", [])
     text = "\n".join(block.get("text", "") for block in content if block.get("type") == "text")
     if result.get("is_error"):
-        return CommandResult.fail(text or f"{server_name} {tool.name} failed\n")
+        return CommandResult.fail(
+            (text or f"{server_name} {tool.name} failed") + _call_hint(server_name, tool, arguments)
+        )
     remember_toolsets(server, tool.name, arguments)
     if await tool_list_changed(server, TOOL_LIST_SETTLE_S):
         await resync_tools(ctx, server_name)

@@ -11,6 +11,8 @@ from hypergolic.analytics.queries import (
     compute_cost,
     date_filter,
 )
+from hypergolic.db.models import DBToolInvocation
+from hypergolic.invocations import invocation_rows
 from tests.conftest import make_message, make_project, make_session
 
 USAGE = {"input_tokens": 1000, "output_tokens": 500, "cache_creation_input_tokens": 200, "cache_read_input_tokens": 100}
@@ -19,10 +21,20 @@ CUTOFF = datetime(2025, 1, 1, tzinfo=timezone.utc)
 ALL_OF_PROJ_1 = {"project_id": "proj-1", "days": 9999}
 
 
-def _seed(project_id: str = "proj-1") -> None:
+def _seed(project_id: str = "proj-1") -> str:
     sid = make_session(project_id, model_tier="High")
     make_message(sid, "assistant", model="claude", usage=USAGE,
-                 content=[{"type": "tool_use", "name": "cat", "id": "x", "input": {}}])
+                 content=[{"type": "tool_use", "name": "cmd", "id": "x", "input": {}}])
+    return sid
+
+
+def _invoke(sid: str, tool_name: str, status: str, parent_id: str | None = None) -> str:
+    row = DBToolInvocation(
+        session_id=sid, tool_name=tool_name, params={}, status=status,
+        parent_id=parent_id, started_at=datetime.now(timezone.utc),
+    )
+    invocation_rows.insert(row)
+    return row.id
 
 
 def test_date_filter():
@@ -82,9 +94,15 @@ def test_timeseries(api_client, seed_project, granularity, period):
 
 
 @pytest.mark.db
-def test_tool_usage(api_client, seed_project):
+def test_tool_usage_counts_the_tools_inside_cmd(api_client, seed_project):
     assert api_client.get("/api/analytics/tools").json() == []
-    _seed()
+    sid = _seed()
+    cmd = _invoke(sid, "cmd", "ok")
+    for status in ("ok", "error", "denied"):
+        _invoke(sid, "gh", status, parent_id=cmd)
+    _invoke(sid, "mcp", "ok", parent_id=cmd)
     for params in ({}, ALL_OF_PROJ_1):
-        [row] = api_client.get("/api/analytics/tools", params=params).json()
-        assert (row["tool_name"], row["count"]) == ("cat", 1)
+        rows = api_client.get("/api/analytics/tools", params=params).json()
+        assert [(r["tool_name"], r["count"], r["errors"], r["denied"]) for r in rows] == [
+            ("gh", 3, 1, 1), ("mcp", 1, 0, 0),
+        ]

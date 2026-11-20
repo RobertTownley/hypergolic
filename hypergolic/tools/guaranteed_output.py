@@ -19,10 +19,7 @@ import threading
 
 from hypergolic.harness.primitives.results import ToolResult
 
-_HEADER = (
-    "\n[delivered by the harness: output a tool guaranteed you would see, "
-    "even if a shell pipeline truncated it]\n"
-)
+_HEADER = "\n[persisted artifact delivered by system harness]\n"
 
 _lock = threading.Lock()
 _pending: dict[str, list[str]] = {}

@@ -14,6 +14,7 @@ from hypergolic.commands.parsers import UsageError
 from hypergolic.contrib.tools.apropos import apropos_tool
 from hypergolic.contrib.tools.command import command_tool
 from hypergolic.contrib.tools.dispatch import build_dispatch_tool
+from hypergolic.contrib.tools.evaluate import build_evaluate_tool
 from hypergolic.contrib.tools.git_sync import git_fetch_tool
 from hypergolic.contrib.tools.history import history_command
 from hypergolic.contrib.tools.land import LandTool
@@ -32,6 +33,12 @@ def parse(tool: Tool, argv: list[str]):
 
 def _dispatch_tool() -> Tool:
     tool = build_dispatch_tool(["worker"])
+    assert tool is not None
+    return tool
+
+
+def _evaluate_tool() -> Tool:
+    tool = build_evaluate_tool(["generalist", "reviewer"])
     assert tool is not None
     return tool
 
@@ -168,11 +175,10 @@ def test_dispatch_role_then_prompt_with_flags():
 def test_dispatch_standalone_without_role():
     out = parse(
         _dispatch_tool(),
-        ["--standalone", "--project", "acme", "--no-wait", "fix", "hooks"],
+        ["--standalone", "--project", "acme", "fix", "hooks"],
     )
     assert out.role is None
     assert out.child is False
-    assert out.wait is False
     assert out.project == "acme"
     assert out.prompt == "fix hooks"
 
@@ -193,9 +199,25 @@ def test_dispatch_resume_mock_with_result_and_error():
     assert out.result_is_error is True
 
 
-def test_dispatch_eval_conducts():
-    out = parse(_dispatch_tool(), ["worker", "fix", "it", "--eval"])
-    assert out.conduct is True and out.prompt == "fix it"
+def test_dispatch_rejects_eval():
+    with pytest.raises(UsageError):
+        parse(_dispatch_tool(), ["worker", "fix", "it", "--eval"])
+
+
+def test_evaluate_role_and_prompt():
+    out = parse(_evaluate_tool(), ["reviewer", "fix", "it", "--pins", '{"app":"abc"}'])
+    assert out.role.value == "reviewer" and out.prompt == "fix it" and out.pins == {"app": "abc"}
+
+
+def test_evaluate_child_operations():
+    assert parse(_evaluate_tool(), ["--reply", "C1", "go", "on"]).prompt == "go on"
+    assert parse(_evaluate_tool(), ["--resume", "R1", "--outcome", "mock", "--result", "ok"]).result == "ok"
+    assert parse(_evaluate_tool(), ["--conclude", "C1"]).conclude == "C1"
+
+
+def test_dispatch_rejects_role_prompt():
+    with pytest.raises(UsageError):
+        parse(_dispatch_tool(), ["fix", "--role-prompt", "p.md"])
 
 
 def test_dispatch_reply():
@@ -249,3 +271,8 @@ def test_dispatch_without_override_flags_sets_none():
 def test_dispatch_override_flag_rejects_a_bad_value():
     with pytest.raises(UsageError):
         parse(_dispatch_tool(), ["fix", "--truncate-token-threshold=lots"])
+
+
+def test_evaluate_role_prompt_flag():
+    out = parse(_evaluate_tool(), ["fix", "it", "--role-prompt", "eval/reviewer.md"])
+    assert out.role_prompt == "eval/reviewer.md" and out.prompt == "fix it"

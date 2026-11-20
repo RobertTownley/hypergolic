@@ -38,6 +38,7 @@ from hypergolic.commands.docs import index_line
 from hypergolic.workflows.resolver import get_session_workflow
 from hypergolic.contrib.tools.command import dangerous_command_tool
 from hypergolic.contrib.tools.dispatch import build_dispatch_tool
+from hypergolic.contrib.tools.evaluate import build_evaluate_tool
 from hypergolic.tools.activate_workflow import build_activate_workflow_command
 from hypergolic.contrib.tools.diff_child import build_diff_child_tool
 from hypergolic.contrib.tools.land import LandTool
@@ -45,6 +46,7 @@ from hypergolic.contrib.tools.merge_child import build_merge_child_tool
 from hypergolic.dispatch.conclude import ConcludeTool
 from hypergolic.mcptools.sessions import get_enabled_servers
 from hypergolic.workflows.tools import build_transition_tools
+from hypergolic.skills.reachability import SKILL_ORIGIN
 
 logger = logging.getLogger(__name__)
 
@@ -116,23 +118,28 @@ def advisory_command(skill: Skill, origin: str, guidance: str | None = None) -> 
 def resolvable_skills(session: Session) -> list[tuple[Skill, str]]:
     """Every skill the session could reach, active or not, flattened.
 
-    Scoped deliberately: app-level skills, then this session's project, role, and
-    active workflow. A skill another role declares is not reachable here, which
-    is what keeps a child role from inheriting the generalist's integration
-    commands.
+    A subskill nested under several parents yields one pair per parent; any
+    other repeat of a skill id is dropped. Scoped deliberately: app-level
+    skills, then this session's project, role, and active workflow. A skill
+    another role declares is not reachable here, which is what keeps a child
+    role from inheriting the generalist's integration commands.
     """
 
     app = get_app()
     out: list[tuple[Skill, str]] = []
     seen: set[str] = set()
+    pairs: set[tuple[str, str]] = set()
 
     def add(skill: Skill, origin: str) -> None:
-        if skill.id in seen:
+        first = skill.id not in seen
+        if not first and (not origin.startswith(SKILL_ORIGIN) or (skill.id, origin) in pairs):
             return
         seen.add(skill.id)
+        pairs.add((skill.id, origin))
         out.append((skill, origin))
-        for child in skill.skills:
-            add(child, f"skill:{skill.id}")
+        if first:
+            for child in skill.skills:
+                add(child, f"{SKILL_ORIGIN}{skill.id}")
 
     for skill in app.skills:
         add(skill, "app")
@@ -205,23 +212,34 @@ def dispatch_depth(session: Session) -> int:
     return depth
 
 
-def _dispatch_command(app: App, session: Session) -> Tool | None:
-    """The ``dispatch`` command, if *session* can dispatch.
-
-    Targets come from the role's ``dispatch_targets``. A session at
-    ``app.max_dispatch_depth`` (the top-level session is depth 1) gets no
-    dispatch, so a chain of generalists cannot recurse without end.
-    """
-
+def _can_dispatch(app: App, session: Session) -> bool:
+    """Whether *session* may start children: its role has ``dispatch_targets``
+    and it is below ``app.max_dispatch_depth`` (the top-level session is depth 1),
+    so a chain of generalists cannot recurse without end."""
     role = app.get_role(session.role)
     if role is None or not role.dispatch_targets:
+        return False
+    return dispatch_depth(session) < app.max_dispatch_depth
+
+
+def _dispatch_command(app: App, session: Session) -> Tool | None:
+    """The ``dispatch`` command, targeting the role's ``dispatch_targets``."""
+    role = app.get_role(session.role)
+    if role is None or not _can_dispatch(app, session):
         return None
-    if dispatch_depth(session) >= app.max_dispatch_depth:
-        return None
-    target_role_ids = [r.id for r in app.roles if r.id in set(role.dispatch_targets)]
+    targets = set(role.dispatch_targets)
     # Children run in the parent's project, so they reach the same shell — which
     # is the only capability an attached file reference needs.
-    return build_dispatch_tool(target_role_ids, sandbox_shell(session) is not None)
+    return build_dispatch_tool(
+        [r.id for r in app.roles if r.id in targets], sandbox_shell(session) is not None,
+    )
+
+
+def _evaluate_command(app: App, session: Session) -> Tool | None:
+    """The ``evaluate`` command, taking any registered role, for a session that can dispatch."""
+    if not _can_dispatch(app, session):
+        return None
+    return build_evaluate_tool([r.id for r in app.roles], sandbox_shell(session) is not None)
 
 
 def _activate_workflow_command(
@@ -257,7 +275,7 @@ def _add_if_new(commands: dict[str, Tool], command: Tool, origin: str) -> None:
 def _add_skill_commands(commands: dict[str, Tool], session: Session) -> None:
     for skill, origin in resolvable_skills(session):
         for command in skill.tools:
-            _add(commands, command, f"skill:{skill.id}")
+            _add(commands, command, f"{SKILL_ORIGIN}{skill.id}")
         # A skill's prompt has to land somewhere readable. Usually that is a
         # docs-only directory under the skill's own id; when the skill names its
         # tool after itself (`git` the skill, `git` the command) the prompt is
@@ -312,6 +330,7 @@ def _add_builtin_commands(
 
     _add(commands, _activate_workflow_command(app, project, session), "app")
     _add(commands, _dispatch_command(app, session), "role")
+    _add(commands, _evaluate_command(app, session), "role")
     if role and role.dispatch_targets:
         _add(commands, build_merge_child_tool(session), "app")
         _add(commands, build_diff_child_tool(session), "app")

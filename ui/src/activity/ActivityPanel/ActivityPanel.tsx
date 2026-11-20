@@ -32,7 +32,7 @@ export function ActivityPanel() {
           </div>
           <div className={styles.stat}>
             <span className={styles.statValue}>{stats.toolCalls}</span>
-            <span className={styles.statLabel}>Tool Calls</span>
+            <span className={styles.statLabel}>Tool calls</span>
           </div>
         </div>
 

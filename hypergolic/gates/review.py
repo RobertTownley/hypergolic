@@ -34,7 +34,7 @@ async def run_agentic_review(gate: AgenticReview, req: LandRequest) -> GateVerdi
         role="reviewer",
         model_tier=gate.model_tier,
     )
-    if result.outcome != "success":
+    if result.outcome not in ("success", "ended_turn"):
         return GateVerdict(ok=False, lines=[
             f"✗ {gate.label}: reviewer {result.outcome}", result.conclusion,
         ])
@@ -68,10 +68,7 @@ async def _review_prompt(gate: AgenticReview, req: LandRequest) -> str:
     )
     sections = [
         "Review this merge candidate before it lands on "
-        f"`{req.slot.base_branch}` ({req.slot.workdir}). You are a landing gate: end "
-        "the FIRST line of your conclusion with exactly APPROVE or "
-        "REQUEST_CHANGES, then explain. Approve-with-nits is APPROVE plus "
-        "notes.",
+        f"`{req.slot.base_branch}` ({req.slot.workdir})",
     ]
     if gate.focus.strip():
         sections.append(f"## Focus\n\n{gate.focus.strip()}")

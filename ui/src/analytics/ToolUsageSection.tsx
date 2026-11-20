@@ -21,6 +21,10 @@ export function ToolUsageSection({ data }: { data: ToolCount[] }) {
             />
           </div>
           <span className={styles.toolCount}>{tool.count}</span>
+          <span className={styles.toolFailures} title="errors · denied">
+            {tool.errors > 0 && <span className={styles.toolErrors}>{`${tool.errors} err`}</span>}
+            {tool.denied > 0 && <span className={styles.toolDenied}>{`${tool.denied} denied`}</span>}
+          </span>
         </div>
       ))}
     </Card>

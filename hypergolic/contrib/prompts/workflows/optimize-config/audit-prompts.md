@@ -12,21 +12,22 @@ Read `~/.hypergolic/main.py` to find prompt paths for each project and skill
 
 ## What to check
 
-**Redundancy:** Same information repeated across layers? Content should live at exactly one level
+**Redundancy:** Is the same information repeated across layers? Content should live at exactly one level
 
-**Misplacement:** Project-specific information in the user system prompt? Personal preferences in the project prompt (which gets committed)? Common mistakes:
+**Misplacement:**
 - Personal code style preferences, or generic instructions that apply to all projects, in the project prompt (should be user custom prompts in `~/.hypergolic/prompts/`)
+- Project-specific information in the user system prompt
 - Project architecture in a user custom prompt when the team should see it (should be project prompt)
 
-**Gaps:** What's missing entirely?
-- Does the project prompt explain architecture, tech stack, key conventions?
-- How to run tests, build, lint?
-- Domain concepts the agent needs to understand?
-- Undocumented team conventions (PR format, commit style, naming)?
+**Gaps:**
+- Does the project prompt explain architecture, tech stack, and key conventions?
+- Does it say how to run tests, build, and lint?
+- Does it cover domain concepts the agent needs?
+- Are team conventions documented (PR format, commit style, naming)?
 
-**Verbosity:** Every prompt token is consumed in every message. Remove instructions that don't pull their weight — things the agent would do anyway, or so rare they should be a skill instead
+**Verbosity:** Every prompt token is consumed in every message. Remove instructions the agent would follow anyway. Move rare ones into a skill
 
-**Quality:** Are instructions clear and actionable? Do they explain *why*, not just *what*? Contradictions between layers?
+**Quality:** Are instructions clear and actionable? Do they explain *why*, not just *what*? Do layers contradict each other?
 
 ## What to produce
 

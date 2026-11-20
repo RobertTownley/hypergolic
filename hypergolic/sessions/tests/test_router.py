@@ -1,11 +1,12 @@
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from hypergolic.skills import activation_rows
 from hypergolic.db.engine import get_db
-from hypergolic.db.models import DBSessionWorkflow
+from hypergolic.db.models import DBSessionWorkflow, DBToolInvocation
 from tests._factories import build_session
 from tests.conftest import make_message, make_project, make_session
 from hypergolic.harness.primitives.bundles import OutputSchema, Workflow, WorkflowState
@@ -217,6 +218,31 @@ def test_get_messages(api_client, sid):
     msgs = resp.json()
     assert [m["role"] for m in msgs] == ["user", "assistant"]
     assert msgs[0]["content"][0] == {"type": "text", "text": "first"}
+
+
+def test_get_messages_nests_brokered_invocations_in_their_cmd_result(api_client, sid, invocation_rows):
+    at = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    invocation_rows.insert(DBToolInvocation(
+        id="cmd", session_id=sid, tool_use_id="toolu_1", tool_name="cmd",
+        params={"command": "gh pr list"}, status="ok", started_at=at,
+    ))
+    invocation_rows.insert(DBToolInvocation(
+        id="gh", session_id=sid, parent_id="cmd", tool_name="gh", params={"argv": ["pr", "list"]},
+        status="ok", exit_code=0, started_at=at, finished_at=at, stdout="#1\n", stdout_size=3,
+    ))
+    make_message(sid, role="user", content=[
+        {"type": "tool_result", "tool_use_id": "toolu_1", "content": [{"type": "text", "text": "#1"}]},
+        {"type": "tool_result", "tool_use_id": "toolu_2", "content": []},
+    ])
+
+    with patch("hypergolic.sessions.routes.transcript._build_tool_display_names", return_value={}):
+        [msg] = api_client.get(f"/api/sessions/{sid}/messages").json()
+
+    first, second = msg["content"]
+    [inv] = first["invocations"]
+    assert (inv["id"], inv["tool_name"], inv["status"], inv["stdout"]) == ("gh", "gh", "ok", "#1\n")
+    assert inv["parent_tool_use_id"] == "toolu_1"
+    assert "invocations" not in second
 
 
 def test_get_messages_with_tool_display_names(api_client, sid):

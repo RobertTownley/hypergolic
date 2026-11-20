@@ -7,7 +7,7 @@
 
 .error {
   color: var(--color-error);
-  font-size: 12px;
+  font-size: 13px;
   padding: 16px;
   text-align: center;
 }
@@ -26,7 +26,7 @@
   width: 100%;
   padding: 10px 14px;
   border: none;
-  background: rgba(99, 102, 241, 0.04);
+  background: rgb(var(--rgb-primary) / 0.04);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -42,25 +42,25 @@
 }
 
 .workflowName {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--color-text);
 }
 
 .stateCount {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
 }
 
 .expandIcon {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
 }
 
 .workflowDescription {
   padding: 4px 14px 10px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-tertiary);
   border-top: 1px solid var(--color-border-secondary);
 }
@@ -71,7 +71,7 @@
 }
 
 .workflowDescriptionExpanded {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-tertiary);
   margin-bottom: 12px;
 }
@@ -103,13 +103,13 @@
   width: 100%;
   padding: 8px 12px;
   border: none;
-  background: rgba(30, 30, 48, 0.5);
+  background: var(--color-hover);
   cursor: pointer;
   transition: background 0.15s;
 }
 
 .stateHeader:hover {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
 }
 
 .stateHeaderLeft {
@@ -119,13 +119,13 @@
 }
 
 .stateName {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--color-text);
 }
 
 .stateId {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
 }
@@ -143,15 +143,14 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .metaLabel {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
   flex-shrink: 0;
+  font-weight: 600;
 }
 
 .promptLink {
@@ -159,14 +158,14 @@
   background: none;
   color: var(--color-primary-light);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
   padding: 0;
   text-decoration: none;
 }
 
 .promptLink:hover {
-  color: #a5b4fc;
+  color: var(--color-primary-light);
   text-decoration: underline;
 }
 
@@ -191,11 +190,10 @@
 }
 
 .outcomesLabel {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
   margin-bottom: 2px;
+  font-weight: 600;
 }
 
 .outcomeRow {
@@ -210,26 +208,26 @@
   gap: 6px;
   padding: 4px 8px;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .outcomeHeader:hover {
-  background: rgba(99, 102, 241, 0.03);
+  background: var(--color-hover);
 }
 
 .outcomeArrow {
   color: var(--color-text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .outcomeTarget {
   color: var(--color-text);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .expandHint {
-  font-size: 9px;
+  font-size: 11px;
   color: var(--color-text-muted);
   margin-left: auto;
 }
@@ -238,7 +236,7 @@
   margin: 0;
   padding: 8px 10px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
   color: var(--color-text-secondary);
   background: rgba(0, 0, 0, 0.2);

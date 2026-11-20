@@ -7,7 +7,7 @@
 
 .filePath {
   font-family: var(--font-mono);
-  font-size: var(--font-md);
+  font-size: var(--font-base);
   font-weight: 400;
   color: var(--color-text-secondary);
   overflow: hidden;
@@ -21,7 +21,7 @@
   color: var(--color-primary-light);
   flex-shrink: 0;
   padding: var(--space-1) var(--space-3);
-  background: rgba(99, 102, 241, 0.1);
+  background: rgb(var(--rgb-primary) / 0.1);
   border-radius: var(--radius-sm);
 }
 

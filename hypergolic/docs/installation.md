@@ -8,14 +8,13 @@
 ## Install Dependencies
 
 ```bash
-
-export HYPERGOLIC_API_KEY="your-api-key"
-export HYPERGOLIC_BASE_URL="https://api.anthropic.com"
-
 # uv (Python package manager)
 curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
 ## Install Hypergolic
 
+```bash
 uv tool install hypergolic
 ```
 
@@ -24,6 +23,8 @@ uv tool install hypergolic
 Hypergolic needs an API key and base URL. Add these to your shell profile (`~/.zshrc`, `~/.bashrc`, etc.) so they persist across sessions:
 
 ```bash
+export HYPERGOLIC_API_KEY="your-api-key"
+export HYPERGOLIC_BASE_URL="https://api.anthropic.com"
 ```
 
 You can get an API key at [console.anthropic.com](https://console.anthropic.com/).
@@ -117,8 +118,17 @@ cd hypergolic
 uv sync
 ```
 
-Run in dev mode (rebuilds UI from source on each launch):
+Turn on dev mode and point your harness at the checkout. `init` rewrites `~/.hypergolic/pyproject.toml` to install the checkout as an editable dependency:
 
 ```bash
-HYPERGOLIC_DEV_MODE=true uv run hypergolic-dev
+export HYPERGOLIC_DEV_MODE=true
+uv run hypergolic init
 ```
+
+If this is your first `init`, restart your shell so the `h` alias exists, and export `HYPERGOLIC_DEV_MODE` again. Then launch. Dev mode rebuilds the UI from source on each launch:
+
+```bash
+h
+```
+
+To keep dev mode on across shells, add the `export` line to your shell profile.

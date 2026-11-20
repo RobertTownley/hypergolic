@@ -45,7 +45,7 @@ const samplePoint = {
   cache_read_tokens: 40,
 };
 
-const sampleTool = { tool_name: "Bash", count: 7 };
+const sampleTool = { tool_name: "Bash", count: 7, errors: 0, denied: 0 };
 
 const makeStore = () => makeSliceStore({ analytics: analyticsReducer });
 

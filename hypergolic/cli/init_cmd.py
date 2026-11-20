@@ -97,6 +97,7 @@ def init_impl(
 # Entries that must be present in the harness .gitignore.
 # setup_gitignore() appends any that are missing.
 _REQUIRED_GITIGNORE_ENTRIES = [
+    "*.log.*",
     "mcp_tokens/",
     "worktrees/",
 ]

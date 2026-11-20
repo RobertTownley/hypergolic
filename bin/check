@@ -23,9 +23,8 @@ trap 'rm -rf "$logs"' EXIT
 backend >"$logs/be" 2>&1 & be=$!
 ui >"$logs/ui" 2>&1 & fe=$!
 rc=0
-wait $be || rc=1; cat "$logs/be"
-wait $fe || rc=1; cat "$logs/ui"
-
+if wait $be; then echo "backend: ok"; else rc=1; cat "$logs/be"; fi
+if wait $fe; then echo "ui: ok"; else rc=1; cat "$logs/ui"; fi
 
 echo "=== Lockfile audit ==="
 if grep -o -E 'https?://[^/"]+' uv.lock | grep -q -v -x -E 'https://(pypi\.org|files\.pythonhosted\.org)'; then

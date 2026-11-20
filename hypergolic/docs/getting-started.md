@@ -56,4 +56,4 @@ From there, my preferred personal workflow is to have the agent author itself a 
 
 Once you've made an acceptable pass at your project configuration, you should be able to ask the agent questions about your projects. However, it's unlikely that the initial configuration session left your harness in a satisfactory place. To get greater outcomes, you'll want to think comprehensively about the building blocks of your agentic workflows.
 
-So next, we'll dive into the fundamentals of harness engineering [harness engineering](hypergolic/docs/harness-engineering.md)
+So next, we'll dive into the fundamentals of [harness engineering](harness-engineering.md).

@@ -5,7 +5,6 @@ import {
   setSessionError,
   clearStreamingContent,
   loadMessages,
-  clearAllPendingApprovals,
 } from "@/store/messagesSlice";
 import { loadSessions, loadSessionContext, upsertSession, concludeSession, setActiveSession, updateSessionStatus } from "@/store/sessionsSlice";
 import { upsertGitStatus } from "@/store/workspaceSlice";
@@ -14,7 +13,7 @@ import { loadGitStatus, loadGitLog, loadChanges } from "@/store/workspaceThunks"
 import type { WsDone, WsInterrupted, WsError, WsDispatchStarted, WsSessionConcluded, WsSessionStatusChange, WsSandboxStatusChange, Session, SessionStatus } from "@/types/api";
 
 const TURN_ACTIVE_STATUSES: ReadonlySet<SessionStatus> = new Set<SessionStatus>([
-  "thinking", "streaming", "retrying", "tool_use", "truncating", "awaiting_approval",
+  "thinking", "streaming", "retrying", "tool_use", "truncating", "awaiting_approval", "awaiting_input",
 ]);
 
 /**
@@ -52,7 +51,8 @@ export function handleSandboxStatusChange(dispatch: AppDispatch, event: WsSandbo
 export function handleDone(dispatch: AppDispatch, event: WsDone): void {
   dispatch(clearStreamingContent(event.session_id));
   dispatch(setSessionStreaming({ sessionId: event.session_id, streaming: false }));
-  dispatch(clearAllPendingApprovals(event.session_id));
+  // No approval clearing here: a card raised by a backgrounded command outlives
+  // the turn. The server's tool_approval_closed is what removes a card.
   if (event.git_status) {
     // Session-addressed write: the slot for event.session_id is updated
     // regardless of whether it's the active session, so a background
@@ -72,7 +72,6 @@ export function handleInterrupted(dispatch: AppDispatch, event: WsInterrupted): 
   dispatch(clearStreamingContent(event.session_id));
   dispatch(setSessionStreaming({ sessionId: event.session_id, streaming: false }));
   dispatch(loadMessages(event.session_id));
-  dispatch(clearAllPendingApprovals(event.session_id));
 }
 
 export function handleError(dispatch: AppDispatch, event: WsError): void {
@@ -81,7 +80,6 @@ export function handleError(dispatch: AppDispatch, event: WsError): void {
   dispatch(setSessionError({ sessionId: event.session_id, error: event.detail }));
   dispatch(setSessionStreaming({ sessionId: event.session_id, streaming: false }));
   dispatch(loadMessages(event.session_id));
-  dispatch(clearAllPendingApprovals(event.session_id));
 }
 
 export function handleDispatchStarted(dispatch: AppDispatch, event: WsDispatchStarted): void {

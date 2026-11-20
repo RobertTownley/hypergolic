@@ -105,7 +105,7 @@
 }
 
 .thinkIcon {
-  font-size: var(--font-md);
+  font-size: var(--font-base);
 }
 
 .thinkBody {
@@ -126,7 +126,7 @@
 
 .dots {
   color: var(--color-warning);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 2px;
   animation: pulse 1.2s ease-in-out infinite;
 }
@@ -172,7 +172,7 @@
   background: transparent;
   color: var(--color-text);
   font-family: var(--font-mono);
-  font-size: var(--font-md);
+  font-size: var(--font-base);
   text-align: left;
   cursor: pointer;
   transition: background 0.12s;
@@ -226,7 +226,7 @@
   background: transparent;
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
-  font-size: var(--font-md);
+  font-size: var(--font-base);
   text-align: left;
   cursor: pointer;
 }
@@ -243,7 +243,7 @@
 .rowMeta {
   flex-shrink: 0;
   font-size: var(--font-xs);
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
 }
 
 .headline {
@@ -262,8 +262,8 @@
   z-index: 1;
   border: 0;
   background: transparent;
-  color: var(--color-text-dim);
-  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-size: 11px;
   padding: 2px;
   cursor: pointer;
   transition: transform 0.15s, color 0.15s;
@@ -314,7 +314,7 @@
   border-top: 1px solid var(--color-border-secondary);
   font-family: var(--font-mono);
   font-size: var(--font-xs);
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
 }
 
 .footSpacer {
@@ -342,7 +342,7 @@
   padding: var(--space-2) var(--space-4);
   font-family: var(--font-mono);
   font-size: var(--font-sm);
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
   border-top: 1px solid var(--color-border-secondary);
 }
 
@@ -441,14 +441,15 @@
 .activationPill {
   cursor: pointer;
   font-family: inherit;
-  color: var(--color-success);
-  background: color-mix(in srgb, var(--color-success) 10%, transparent);
-  border-color: color-mix(in srgb, var(--color-success) 25%, transparent);
+  color: var(--color-text-secondary);
+  background: var(--color-selected);
+  border-color: var(--color-border);
 }
 
 .activationPill:hover,
 .activationPill.inspected {
-  border-color: var(--color-success);
+  color: var(--color-text);
+  border-color: var(--color-primary);
 }
 
 /* ------------------------------------------------------------ user rows */
@@ -494,8 +495,8 @@
 .user {
   align-self: flex-end;
   max-width: min(76ch, 100%);
-  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 22%, transparent);
+  background: var(--color-bottle);
+  border: 1px solid var(--color-bottle-border);
 }
 
 .interrupt {
@@ -510,15 +511,15 @@
 }
 
 .system {
-  background: color-mix(in srgb, #14b8a6 6%, transparent);
-  border: 1px solid color-mix(in srgb, #14b8a6 18%, transparent);
-  border-left: 3px solid color-mix(in srgb, #14b8a6 55%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
+  border-left: 3px solid color-mix(in srgb, var(--color-primary) 55%, transparent);
   font-style: italic;
   color: var(--color-text-secondary);
 }
 
 .system .sayIcon {
-  color: #14b8a6;
+  color: var(--color-primary);
 }
 
 /* A result with no turn to belong to — only a repaired transcript shows this. */
@@ -552,7 +553,7 @@
 }
 
 .foldCaret {
-  font-size: 10px;
+  font-size: 11px;
   transition: transform 0.15s;
 }
 
@@ -564,7 +565,7 @@
   margin-left: auto;
   flex-shrink: 0;
   font-size: var(--font-xs);
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
 }
 
 /* -------------------------------------------------------------- summary */
@@ -574,7 +575,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
-  border: 1px dashed var(--color-primary-muted);
+  border: 1px dashed var(--color-hover);
   border-radius: var(--radius-md);
   background: var(--color-primary-subtle);
   color: var(--color-text-secondary);
@@ -611,8 +612,7 @@
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
   font-size: var(--font-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight: 600;
 }
 
 .summaryRecall {
@@ -637,7 +637,7 @@
 
 .summaryRecall:disabled {
   cursor: default;
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
 }
 
 .artifacts {
@@ -680,7 +680,7 @@
 .stderrMore {
   grid-column: 2;
   font-size: var(--font-xs);
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
 }
 
 /* Under a folded row: indented to the headline, trimmed to a sliver. */

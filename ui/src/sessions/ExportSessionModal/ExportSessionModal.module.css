@@ -21,7 +21,7 @@
 }
 
 .optionBtn:hover:not(:disabled) {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
   border-color: var(--color-primary);
 }
 
@@ -49,12 +49,12 @@
 }
 
 .optionDesc {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-tertiary);
 }
 
 .error {
   margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--color-danger, #f87171);
+  font-size: 13px;
+  color: var(--color-danger);
 }

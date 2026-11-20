@@ -73,7 +73,7 @@ traces_tool = Tool(
     tags=["performance", "slow", "latency", "tracing", "opentelemetry", "tempo", "loki",
         "prometheus", "logs", "metrics", "profiling"],
     name="Traces",
-    description="Query Hypergolic's own telemetry — traces (Tempo/TraceQL), logs (Loki/LogQL), metrics (Prometheus/PromQL) — to find where a session spends its time.",
+    description="Query Hypergolic's own telemetry — traces (Tempo/TraceQL), logs (Loki/LogQL), metrics (Prometheus/PromQL) — to find where a session spends its time",
     usage=(
         "traces [<traceql...>] | --trace <id> | --session <id> | --logs <logql> "
         "| --metric <promql> | --status  [--since 1h] [--limit 20]"

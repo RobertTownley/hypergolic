@@ -3,6 +3,7 @@ from unittest.mock import patch
 import pytest
 
 from hypergolic.prompts.builder import (
+    CONCLUDE_INSTRUCTION,
     DEFAULT_SYSTEM_PROMPT,
     PromptBlock,
     _session_context_block,
@@ -17,7 +18,7 @@ from hypergolic.prompts.store import load_prompt_blocks, save_prompt_blocks
 from hypergolic.schemas import Session
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
-from hypergolic.harness.primitives.bundles import Role, Workflow, WorkflowState
+from hypergolic.harness.primitives.bundles import Role, Skill, Workflow, WorkflowState
 from hypergolic.harness.project import Project
 from tests._factories import build_session
 from tests.conftest import make_session
@@ -32,6 +33,7 @@ def _session(
     project_id: str = "p-1",
     role: str = "generalist",
     dispatch_prompt: str | None = None,
+    parent_id: str | None = None,
 ) -> Session:
     return build_session(
         sid=sid,
@@ -39,6 +41,7 @@ def _session(
         project_path="/tmp/base",
         role=role,
         dispatch_prompt=dispatch_prompt,
+        parent_id=parent_id,
         worktree_path="/tmp/wt/main-s-1",
         worktree_branch="main-s-1",
         base_branch="main",
@@ -100,6 +103,25 @@ async def test_base_prompt_overrides(tmp_path):
     assert "Base prompt" not in _sources(await _blocks())
 
 
+async def test_featured_top_level_skills_follow_the_base_prompt():
+    sub = Skill(id="deep", name="Deep", description="Depth", featured=True)
+    app = _app()
+    app.register_skills([
+        Skill(id="land", name="Land", description="Land work", featured=True, skills=[sub]),
+        Skill(id="quiet", name="Quiet", description="Not featured"),
+    ])
+    blocks = await _blocks()
+    sources = _sources(blocks)
+    assert sources.index("Featured Skills") == sources.index("Base prompt") + 1
+    text = next(b.text for b in blocks if b.source == "Featured Skills")
+    assert text == "# Featured Skills\n- land \u2014 Land work\n"
+
+
+async def test_no_featured_skills_means_no_block():
+    _app()
+    assert "Featured Skills" not in _sources(await _blocks())
+
+
 async def test_append_system_prompt(tmp_path):
     prompt_file = tmp_path / "guidance.md"
     prompt_file.write_text("From a file.")
@@ -158,6 +180,16 @@ async def test_build_prompt_blocks_dispatch_prompt():
     assert "You are a worker" in next(b for b in blocks if b.source == "Dispatch context").text
 
     assert "Dispatch context" not in _sources(await _blocks())
+
+
+async def test_build_prompt_blocks_conclude_instruction_only_for_children():
+    _app()
+    blocks = await _blocks(_session(dispatch_prompt="You are a worker", parent_id="parent"))
+    sources = _sources(blocks)
+    assert sources.index("Conclude instruction") == sources.index("Dispatch context") + 1
+    assert next(b for b in blocks if b.source == "Conclude instruction").text == CONCLUDE_INSTRUCTION
+
+    assert "Conclude instruction" not in _sources(await _blocks())
 
 
 def _workflow_blocks(wf, state_id: str = "st-1") -> list[PromptBlock]:
@@ -354,3 +386,14 @@ async def test_build_prompt_blocks_serves_stored_blocks_and_never_freezes():
 
 def _text(blocks: list[PromptBlock], source: str) -> str:
     return next(b.text for b in blocks if b.source == source)
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_knowledge_index_block_follows_app_setting(tmp_path, enabled):
+    (tmp_path / "knowledge").mkdir()
+    (tmp_path / "knowledge" / "README.md").write_text("- facts.md: a fact")
+    app = _app()
+    app.knowledge_index = enabled
+    with patch("hypergolic.prompts.builder.shared_dir", return_value=tmp_path):
+        sources = _sources(await _blocks())
+    assert ("Knowledge base index" in sources) is enabled

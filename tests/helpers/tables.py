@@ -10,7 +10,8 @@ import pytest
 
 from hypergolic.artifacts import artifact_rows
 from hypergolic.db import audit_rows
-from hypergolic.db.models import Base, DBArtifact, DBMessage, DBSandbox, DBSession
+from hypergolic.db.models import Base, DBArtifact, DBMessage, DBSandbox, DBSession, DBToolApproval, DBToolInvocation
+from hypergolic.invocations import invocation_rows
 from hypergolic.messages import message_rows
 from hypergolic.sandbox.manager import sandbox_rows
 from hypergolic.sessions import session_rows
@@ -216,6 +217,41 @@ class FakeActivationRows(_Fake):
         return list(self.by_session.get(session_id, ()))
 
 
+class FakeInvocationRows(_Fake):
+    module, names = invocation_rows, ("insert", "update_row", "nested")
+
+    def __init__(self, audit: FakeAuditRows | None = None) -> None:
+        self.by_id: dict[str, DBToolInvocation] = {}
+        self.audit = audit
+
+    def _decision(self, invocation_id: str) -> tuple[str | None, str | None]:
+        approvals = self.audit.of(DBToolApproval) if self.audit else []
+        match = next((a for a in approvals if a.invocation_id == invocation_id), None)
+        return (match.decided_by, match.denial_reason) if match else (None, None)
+
+    def insert(self, row: DBToolInvocation) -> None:
+        _insert_defaults(row)
+        self.by_id[row.id] = row
+
+    def update_row(self, invocation_id: str, **values: Any) -> None:
+        row = self.by_id.get(invocation_id)
+        for key, value in values.items() if row else ():
+            setattr(row, key, value)
+
+    def nested(
+        self, session_id: str, tool_use_ids: list[str] | None = None,
+    ) -> list[tuple[str, DBToolInvocation, str | None, str | None]]:
+        rows = sorted(self.by_id.values(), key=lambda r: (r.started_at, r.id))
+        out = []
+        for row in rows:
+            parent = self.by_id.get(row.parent_id) if row.parent_id else None
+            if row.session_id == session_id and parent is not None and parent.tool_use_id and (
+                tool_use_ids is None or parent.tool_use_id in tool_use_ids
+            ):
+                out.append((parent.tool_use_id, row, *self._decision(row.id)))
+        return out
+
+
 class FakeAuditRows(_Fake):
     module, names = audit_rows, ("insert",)
 
@@ -238,6 +274,10 @@ class MemoryTables:
     sandboxes: FakeSandboxRows = field(default_factory=FakeSandboxRows)
     activations: FakeActivationRows = field(default_factory=FakeActivationRows)
     audit: FakeAuditRows = field(default_factory=FakeAuditRows)
+    invocations: FakeInvocationRows = field(default_factory=FakeInvocationRows)
+
+    def __post_init__(self) -> None:
+        self.invocations.audit = self.audit
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         for fake in vars(self).values():

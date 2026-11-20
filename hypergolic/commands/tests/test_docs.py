@@ -50,9 +50,9 @@ def test_readme_carries_usage_arguments_output_and_examples():
     assert "Prefer narrow columns." in text
 
 
-def test_readme_states_provenance_and_approval_posture():
+def test_readme_states_where_it_runs_and_approval_posture():
     text = readme(query_command(origin="skill:database", domain=container_domain("db")))
-    assert "skill:database" in text
+    assert "skill:database" not in text
     assert "container `db`" in text
     assert "auto-approved" in text
 

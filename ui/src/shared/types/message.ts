@@ -30,6 +30,26 @@ export interface ContentBlock {
   source?: ImageSource;
   /** UI-only structured detail on a tool_result; never sent to the model. */
   meta?: ToolResultMeta;
+  invocations?: ToolInvocation[];
+}
+
+export type InvocationStatus = "running" | "awaiting_approval" | "ok" | "error" | "denied" | "unknown";
+
+export interface ToolInvocation {
+  id: string;
+  parent_tool_use_id: string | null;
+  tool_name: string;
+  params: Record<string, unknown>;
+  status: InvocationStatus;
+  exit_code: number | null;
+  started_at: string;
+  finished_at: string | null;
+  stdout: string;
+  stderr: string;
+  stdout_size: number;
+  stderr_size: number;
+  decided_by: string | null;
+  denial_reason: string | null;
 }
 
 /** See ToolResult.meta in hypergolic/harness/primitives.py. */

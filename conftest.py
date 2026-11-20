@@ -74,7 +74,8 @@ from hypergolic.git import worktree_lifecycle  # noqa: E402
 from tests.conftest import make_project  # noqa: E402
 from tests.helpers.git import init_repo  # noqa: E402
 from tests.helpers.tables import (  # noqa: E402
-    FakeArtifactRows, FakeAuditRows, FakeMessageRows, FakeSessionRows, FakeWorkflowRows, MemoryTables,
+    FakeArtifactRows, FakeAuditRows, FakeInvocationRows, FakeMessageRows, FakeSessionRows,
+    FakeWorkflowRows, MemoryTables,
 )
 import traceback  # noqa: E402
 
@@ -231,6 +232,11 @@ def artifact_rows(_memory_tables: MemoryTables) -> FakeArtifactRows:
 @pytest.fixture
 def audit_rows(_memory_tables: MemoryTables) -> FakeAuditRows:
     return _memory_tables.audit
+
+
+@pytest.fixture
+def invocation_rows(_memory_tables: MemoryTables) -> FakeInvocationRows:
+    return _memory_tables.invocations
 
 
 @pytest.fixture(autouse=True)

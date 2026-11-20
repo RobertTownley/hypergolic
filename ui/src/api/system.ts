@@ -3,9 +3,21 @@ import { getJson, jsonBody } from "@/api/http";
 
 const BASE = "/api";
 
+export interface WorkingHoursWindow {
+  start: string;
+  end: string;
+  days: number[];
+}
+
+export interface WorkingHoursConfig {
+  windows: WorkingHoursWindow[];
+  message: string;
+}
+
 export interface SystemConfig {
   default_model_tier: ModelTier;
   truncate_token_threshold: number;
+  working_hours: WorkingHoursConfig | null;
 }
 
 export async function fetchSystemConfig(): Promise<SystemConfig> {

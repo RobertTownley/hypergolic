@@ -1,6 +1,6 @@
 import { useHotkey, type RegisterableHotkey } from "@tanstack/react-hotkeys";
 import { useAppDispatch, useAppSelector, type AppDispatch } from "@/store";
-import { setLeftTab, setLeftPanelCollapsed, type LeftTab } from "@/store/uiSlice";
+import { setLeftTab, setLeftPanelCollapsed, toggleLedgerMode, type LeftTab } from "@/store/uiSlice";
 import { selectActiveSessionId } from "@/store/selectors";
 import { FILE_FINDER_OPEN_EVENT } from "@/files/FileFinder";
 import { track } from "@/api/events";
@@ -21,8 +21,9 @@ export const SCROLL_CONVO_BOTTOM_EVENT = "hypergolic:scroll-convo-bottom";
 
 type TabHotkey = { hotkey: RegisterableHotkey; kind: "tab"; tab: LeftTab };
 type EventHotkey = { hotkey: RegisterableHotkey; kind: "event"; event: string };
+type LedgerModeHotkey = { hotkey: RegisterableHotkey; kind: "ledgerMode" };
 
-const HOTKEY_BINDINGS: ReadonlyArray<TabHotkey | EventHotkey> = [
+const HOTKEY_BINDINGS: ReadonlyArray<TabHotkey | EventHotkey | LedgerModeHotkey> = [
   { hotkey: "Mod+0", kind: "event", event: TOGGLE_LEFT_PANEL_EVENT },
   { hotkey: "Mod+1", kind: "tab", tab: "git" },
   { hotkey: "Mod+2", kind: "tab", tab: "files" },
@@ -41,10 +42,11 @@ const HOTKEY_BINDINGS: ReadonlyArray<TabHotkey | EventHotkey> = [
   { hotkey: "Mod+Shift+K", kind: "event", event: SCROLL_CONVO_DOWN_EVENT },
   { hotkey: "Mod+Shift+H", kind: "event", event: SCROLL_CONVO_TOP_EVENT },
   { hotkey: "Mod+Shift+L", kind: "event", event: SCROLL_CONVO_BOTTOM_EVENT },
+  { hotkey: "Mod+Shift+T", kind: "ledgerMode" },
 ];
 
 export function runHotkeyBinding(
-  binding: TabHotkey | EventHotkey,
+  binding: TabHotkey | EventHotkey | LedgerModeHotkey,
   dispatch: AppDispatch,
   activeSessionId: string | null = null,
 ) {
@@ -57,6 +59,9 @@ export function runHotkeyBinding(
       return;
     case "event":
       window.dispatchEvent(new Event(binding.event));
+      return;
+    case "ledgerMode":
+      dispatch(toggleLedgerMode());
       return;
   }
 }

@@ -7,16 +7,18 @@ import messagesReducer, {
   addAssistantMessage,
   addToolResult,
   appendToolOutput,
+  upsertInvocation,
   startContentBlock,
   appendContentDelta,
   clearStreamingContent,
   setPendingApproval,
   clearPendingApproval,
   clearAllPendingApprovals,
+  syncPendingApprovals,
   type PendingApproval,
 } from "./messagesSlice";
 import { removeSession } from "./sessionsSlice";
-import type { Message } from "@/types/api";
+import type { Message, ToolInvocation } from "@/types/api";
 
 const initialState = {
   bySessionId: {},
@@ -28,6 +30,7 @@ const initialState = {
   errorBySessionId: {},
   pendingApprovalBySession: {},
   liveToolOutputByToolUseId: {},
+  liveInvocationsByToolUseId: {},
 };
 
 type MessagesState = ReturnType<typeof messagesReducer>;
@@ -237,6 +240,18 @@ describe("messagesSlice", () => {
       expect(state.pendingApprovalBySession["s1"]).toBeUndefined();
     });
 
+    it("ignores a re-sent card already in the queue", () => {
+      const state = messagesReducer(stateWithTwoApprovals(), setPendingApproval(approval1));
+      expect(state.pendingApprovalBySession["s1"]).toHaveLength(2);
+    });
+
+    it("sync keeps only cards the server still has open", () => {
+      const state = messagesReducer(stateWithTwoApprovals(), syncPendingApprovals(["t2"]));
+      expect(state.pendingApprovalBySession["s1"].map((a) => a.toolUseId)).toEqual(["t2"]);
+      const none = messagesReducer(state, syncPendingApprovals([]));
+      expect(none.pendingApprovalBySession["s1"]).toBeUndefined();
+    });
+
     it("should clear all pending approvals for a session", () => {
       const state = messagesReducer(stateWithTwoApprovals(), clearAllPendingApprovals("s1"));
       expect(state.pendingApprovalBySession["s1"]).toBeUndefined();
@@ -296,5 +311,34 @@ describe("live tool output", () => {
       content: [{ type: "tool_result", tool_use_id: "t1", content: [] }],
     }));
     expect(state.liveToolOutputByToolUseId["t1"]).toBeUndefined();
+  });
+});
+
+describe("live invocations", () => {
+  const inv = (overrides: Partial<ToolInvocation> = {}): ToolInvocation => ({
+    id: "i1", parent_tool_use_id: "t1", tool_name: "gh", params: {}, status: "running",
+    exit_code: null, started_at: "2025-01-01T00:00:00Z", finished_at: null,
+    stdout: "", stderr: "", stdout_size: 0, stderr_size: 0, decided_by: null, denial_reason: null,
+    ...overrides,
+  });
+
+  it("updates an invocation in place as it progresses", () => {
+    let state = messagesReducer(initialState, upsertInvocation(inv()));
+    state = messagesReducer(state, upsertInvocation(inv({ id: "i2", tool_name: "mcp" })));
+    state = messagesReducer(state, upsertInvocation(inv({ status: "ok", exit_code: 0 })));
+    expect(state.liveInvocationsByToolUseId["t1"].map((i) => [i.id, i.status])).toEqual([
+      ["i1", "ok"], ["i2", "running"],
+    ]);
+  });
+
+  it("moves the live invocations onto the cmd's result when it lands", () => {
+    let state = messagesReducer(initialState, upsertInvocation(inv({ status: "ok" })));
+    state = messagesReducer(state, addToolResult({
+      sessionId: "s1",
+      content: [{ type: "tool_result", tool_use_id: "t1", content: [] }],
+    }));
+    expect(state.liveInvocationsByToolUseId["t1"]).toBeUndefined();
+    const [block] = state.bySessionId["s1"][0].content;
+    expect(block.invocations?.map((i) => i.id)).toEqual(["i1"]);
   });
 });

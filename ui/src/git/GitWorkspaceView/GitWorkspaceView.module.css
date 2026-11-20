@@ -12,7 +12,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -22,7 +22,7 @@
 }
 
 .tab:hover {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
   color: var(--color-text);
 }
 
@@ -30,6 +30,7 @@
   background: var(--color-bg-elevated);
   border-color: var(--color-border);
   color: var(--color-text);
+  box-shadow: inset 0 -2px 0 var(--color-accent);
 }
 
 .changesBody {
@@ -57,7 +58,7 @@
   border-bottom: 1px solid var(--color-border-secondary);
   background: var(--color-bg-elevated);
   color: var(--color-text);
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
   position: sticky;
   top: 0;
@@ -65,8 +66,8 @@
 }
 
 .chevron {
-  font-size: 9px;
-  color: var(--color-text-dim);
+  font-size: 11px;
+  color: var(--color-text-tertiary);
   flex-shrink: 0;
 }
 
@@ -78,7 +79,7 @@
 }
 
 .statusTag {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
   background: var(--color-bg-container);
   border: 1px solid var(--color-border-secondary);
@@ -91,7 +92,7 @@
 .fileStats {
   margin-left: auto;
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-family: var(--font-mono);
 }
 
@@ -101,7 +102,7 @@
 /* ---- diff rows ---- */
 .diffBody {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.65;
 }
 
@@ -116,8 +117,8 @@
   align-self: stretch;
   text-align: right;
   padding-right: 8px;
-  color: var(--color-text-dim);
-  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+  font-size: 11.5px;
   background: var(--color-bg-container);
   border-right: 1px solid var(--color-border-secondary);
   user-select: none;
@@ -128,7 +129,7 @@
   flex-shrink: 0;
   text-align: center;
   user-select: none;
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
 }
 
 .lineContent {
@@ -139,15 +140,15 @@
   overflow-wrap: anywhere;
 }
 
-.addRow { background: rgba(52, 211, 153, 0.09); }
+.addRow { background: rgb(var(--rgb-success) / 0.09); }
 .addRow .lineSign { color: var(--color-success); }
-.delRow { background: rgba(248, 113, 113, 0.09); }
+.delRow { background: rgb(var(--rgb-error) / 0.09); }
 .delRow .lineSign { color: var(--color-error); }
 
 .hunkRow {
   background: var(--color-bg-elevated);
   color: var(--color-info);
-  font-size: 11px;
+  font-size: 12px;
   padding: 3px 14px;
   white-space: pre;
 }
@@ -155,7 +156,7 @@
 .noPreview {
   padding: 16px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .showMoreBtn {
@@ -166,10 +167,10 @@
   border-top: 1px solid var(--color-border-secondary);
   background: var(--color-bg-elevated);
   color: var(--color-info);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 
 .showMoreBtn:hover {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
 }

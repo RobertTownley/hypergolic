@@ -44,11 +44,11 @@ const ROWS: {
   { label: "Input", tokenKey: "inputTokens", costKey: "inputCost" },
   { label: "Output", tokenKey: "outputTokens", costKey: "outputCost" },
   {
-    label: "Cache Write",
+    label: "Cache write",
     tokenKey: "cacheCreation",
     costKey: "cacheWriteCost",
   },
-  { label: "Cache Read", tokenKey: "cacheRead", costKey: "cacheReadCost" },
+  { label: "Cache read", tokenKey: "cacheRead", costKey: "cacheReadCost" },
 ];
 
 export function TokenCostModal({ totals, childCosts, onClose }: TokenCostModalProps) {

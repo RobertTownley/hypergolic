@@ -32,7 +32,7 @@ export function ActivityModal({ stats, contextSeries, onClose }: ActivityModalPr
         </div>
         <div className={styles.statItem}>
           <span className={styles.statValue}>{stats.toolCalls}</span>
-          <span className={styles.statLabel}>Tool Calls</span>
+          <span className={styles.statLabel}>Tool calls</span>
         </div>
         <div className={styles.statItem}>
           <span className={styles.statValue}>{stats.toolResults}</span>

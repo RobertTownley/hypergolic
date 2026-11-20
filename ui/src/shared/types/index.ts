@@ -6,3 +6,4 @@ export * from "./files";
 export * from "./project";
 export * from "./tools";
 export * from "./config";
+export * from "./catalog";

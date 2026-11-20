@@ -1,0 +1,243 @@
+import { Fragment, memo, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useAppSelector } from "@/store";
+import { Base64Image, Chip } from "@/shared/components";
+import type { ToolInvocation } from "@/types/api";
+import { useInspectorSync, useLedgerContext } from "../LedgerContext";
+import { formatBytes, splitStderr } from "../callPreview";
+import { renderAnsi } from "../ansi";
+import type { LedgerCall } from "../ledgerModel";
+import {
+  approvalOf, durationOf, formatDuration, isLive, paramChips, paramEntries, sizeOf, tally, titleOf,
+} from "../invocationView";
+import { StatusChip } from "./StatusChip";
+import { cx } from "@/utils/cx";
+import styles from "./Trace.module.css";
+import itemStyles from "./items.module.css";
+
+const EMPTY: ToolInvocation[] = [];
+
+function copy(text: string) {
+  void navigator.clipboard?.writeText(text);
+}
+
+function Box({ pinned, className, children }: { pinned: boolean; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLPreElement>(null);
+  useLayoutEffect(() => {
+    if (pinned && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+  });
+  return <pre ref={ref} className={cx(styles.box, className)}>{children}</pre>;
+}
+
+function SectionHead({ label, meta, text, onInspect, extra }: {
+  label: string;
+  meta?: string;
+  text?: string;
+  onInspect?: () => void;
+  extra?: ReactNode;
+}) {
+  return (
+    <div className={styles.secHead}>
+      <span className={styles.label}>{label}</span>
+      {meta && <span>{meta}</span>}
+      {extra}
+      <span className={styles.secRight}>
+        {text !== undefined && (
+          <button type="button" className={styles.link} onClick={() => copy(text)}>copy</button>
+        )}
+        {onInspect && (
+          <button type="button" className={styles.link} onClick={onInspect}>inspector ↗</button>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function pretty(value: unknown): string {
+  return typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+function InvocationDetail({ inv }: { inv: ToolInvocation }) {
+  const [raw, setRaw] = useState(false);
+  const entries = paramEntries(inv);
+  const output = [inv.stdout, inv.stderr && `[stderr]\n${inv.stderr}`].filter(Boolean).join("\n");
+  const total = inv.stdout_size + inv.stderr_size;
+  const truncated = total > inv.stdout.length + inv.stderr.length;
+  return (
+    <div className={styles.detail}>
+      <div className={styles.secHead}>
+        <span className={styles.label}>params</span>
+        <span className={styles.tabs}>
+          <button type="button" className={cx(styles.tab, !raw && styles.on)} onClick={() => setRaw(false)}>decoded</button>
+          <button type="button" className={cx(styles.tab, raw && styles.on)} onClick={() => setRaw(true)}>raw</button>
+        </span>
+        <span className={styles.secRight}>
+          <button type="button" className={styles.link} onClick={() => copy(JSON.stringify(inv.params, null, 2))}>copy</button>
+        </span>
+      </div>
+      {raw ? (
+        <pre className={cx(styles.box, styles.tall)}>{JSON.stringify(inv.params, null, 2)}</pre>
+      ) : (
+        <div className={styles.pgrid}>
+          {entries.map(([k, v]) => {
+            const text = pretty(v);
+            return (
+              <Fragment key={k}>
+                <span className={styles.pkey}>{k}</span>
+                {text.includes("\n") ? (
+                  <span className={styles.pval}><pre className={cx(styles.box, styles.tall, styles.wrap)}>{text}</pre></span>
+                ) : (
+                  <span className={styles.pval}>{text}</span>
+                )}
+              </Fragment>
+            );
+          })}
+        </div>
+      )}
+      {(output || inv.status !== "running") && (
+        <>
+          <SectionHead
+            label="result"
+            meta={truncated ? `first ${formatBytes(output.length)} of ${formatBytes(total)}` : sizeOf(output)}
+            text={output}
+            extra={inv.exit_code != null && inv.exit_code !== 0 ? <span>exit {inv.exit_code}</span> : undefined}
+          />
+          <Box pinned={isLive(inv.status)} className={styles.tall}>{renderAnsi(output) || "(empty)"}</Box>
+        </>
+      )}
+    </div>
+  );
+}
+
+function InvocationRow({ inv }: { inv: ToolInvocation }) {
+  const [open, setOpen] = useState(false);
+  const { name, detail } = titleOf(inv);
+  const approval = approvalOf(inv);
+  const ms = durationOf(inv);
+  const size = inv.stdout_size + inv.stderr_size;
+  return (
+    <>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        className={cx(styles.row, open && styles.open)}
+        onClick={() => setOpen(!open)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen(!open);
+          }
+        }}
+      >
+        <span><span className={cx(styles.dot, styles[inv.status])} /></span>
+        <span className={styles.name}>
+          {name}
+          {detail && <span className={styles.nameDetail}>{detail}</span>}
+        </span>
+        <span className={styles.params}>
+          {paramChips(inv).map((c) => (
+            <span key={c.key} className={cx(styles.kv, c.blob && styles.blob)}>
+              <span className={styles.kvKey}>{c.key}</span>
+              {c.value}
+            </span>
+          ))}
+        </span>
+        <span className={cx(styles.approval, inv.status === "denied" && styles.denied, inv.status === "awaiting_approval" && styles.awaiting)}>
+          {approval}
+        </span>
+        <span className={styles.num}>{ms != null ? `${formatDuration(ms)}${isLive(inv.status) ? "…" : ""}` : ""}</span>
+        <span className={styles.num}>{size > 0 ? formatBytes(size) : ""}</span>
+      </div>
+      {inv.status === "denied" && inv.denial_reason && <span className={styles.reason}>{inv.denial_reason}</span>}
+      {open && <InvocationDetail inv={inv} />}
+    </>
+  );
+}
+
+function Invocations({ invocations }: { invocations: ToolInvocation[] }) {
+  const { total, failed, denied } = tally(invocations);
+  const meta = [`${total}`, failed && `${failed} failed`, denied && `${denied} denied`].filter(Boolean).join(" · ");
+  return (
+    <div className={styles.sec} data-testid="invocations">
+      <SectionHead label="tool invocations" meta={meta} />
+      <div className={styles.inv}>
+        {invocations.map((inv) => <InvocationRow key={inv.id} inv={inv} />)}
+      </div>
+    </div>
+  );
+}
+
+export const TraceCard = memo(function TraceCard({ call }: { call: LedgerCall }) {
+  const { inspect, toggleInspect, inspected } = useLedgerContext();
+  useInspectorSync(call);
+  const pending = call.status === "pending";
+  const liveOutput = useAppSelector((s) => (pending ? s.messages.liveToolOutputByToolUseId[call.id] : undefined));
+  const liveInvocations = useAppSelector((s) => (pending ? s.messages.liveInvocationsByToolUseId[call.id] : undefined));
+  const invocations = call.invocations.length ? call.invocations : liveInvocations ?? EMPTY;
+  const awaiting = invocations.some((i) => i.status === "awaiting_approval");
+  const open = inspected?.id === call.id;
+
+  const { output } = call;
+  const stdout = pending ? liveOutput ?? "" : output.stderr ? splitStderr(output.text).stdout : output.text;
+  const label = call.form === "command" ? "command" : "input";
+
+  return (
+    <div
+      className={cx(styles.card, call.status === "error" && styles.error, pending && styles.pending, open && styles.inspected)}
+      data-testid="trace-card"
+    >
+      <button type="button" className={styles.head} aria-pressed={open} onClick={() => toggleInspect(call)}>
+        <span className={styles.sigil}>{call.form === "command" ? "$" : "▸"}</span>
+        <span className={styles.tool}>{call.label}</span>
+        {awaiting ? <Chip tone="warning">awaiting approval</Chip> : <StatusChip call={call} />}
+        <span className={styles.headRight}>
+          {invocations.length > 0 && <span>{`${invocations.length} invocation${invocations.length === 1 ? "" : "s"}`}</span>}
+        </span>
+      </button>
+
+      <div className={styles.sec}>
+        <SectionHead label={label} meta={sizeOf(call.input)} text={call.input} onInspect={() => inspect(call)} />
+        <Box pinned={pending && !!call.writing} className={styles.wrap}>
+          {call.input}
+          {pending && call.writing && <span className={styles.cursor} />}
+        </Box>
+      </div>
+
+      {invocations.length > 0 && <Invocations invocations={invocations} />}
+
+      {pending && !call.writing && !stdout && (
+        <div className={styles.waiting}>
+          waiting for output<span className={styles.cursor} />
+        </div>
+      )}
+      {stdout && (
+        <div className={styles.sec}>
+          <SectionHead
+            label="output"
+            meta={sizeOf(stdout)}
+            text={stdout}
+            onInspect={() => inspect(call)}
+            extra={pending ? <Chip tone="info">streaming</Chip> : undefined}
+          />
+          <Box pinned={pending}>
+            {renderAnsi(stdout)}
+            {pending && <span className={styles.cursor} />}
+          </Box>
+        </div>
+      )}
+      {!pending && output.stderr && (
+        <div className={styles.stderr}>
+          <span className={styles.stderrTag}>stderr</span>
+          <pre className={styles.box}>{renderAnsi(output.stderr)}</pre>
+        </div>
+      )}
+      {!pending && output.images.length > 0 && (
+        <div className={itemStyles.shots}>
+          {output.images.map((image, i) => (
+            <Base64Image key={i} block={image} alt="Tool result" className={itemStyles.shot} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});

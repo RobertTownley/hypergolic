@@ -22,6 +22,7 @@ CASES = [
     ("hypergolic.harness.primitives.tool", LIBRARIES),
     ("hypergolic.contrib.tools.activate_skill", LIBRARIES),
     ("hypergolic.contrib.tools.dispatch", LIBRARIES),
+    ("hypergolic.contrib.tools.evaluate", LIBRARIES),
     ("hypergolic.contrib.tools.history", LIBRARIES),
     ("hypergolic.contrib.tools.mcp_command", LIBRARIES),
     ("hypergolic.contrib.tools.pull_request", LIBRARIES),

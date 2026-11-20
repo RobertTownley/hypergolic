@@ -23,7 +23,7 @@
 }
 
 .headerPath {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-text-tertiary) !important;
   font-family: var(--font-mono);
   flex: 1;
@@ -31,7 +31,7 @@
 }
 
 .headerFilename {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--color-text-secondary) !important;
   flex-shrink: 0;
@@ -123,12 +123,12 @@
 }
 
 .markdownContainer code {
-  background: rgba(99, 102, 241, 0.1);
+  background: rgb(var(--rgb-primary) / 0.1);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.9em;
-  color: #c4b5fd;
+  color: var(--color-primary-light);
 }
 
 .markdownContainer pre {
@@ -209,13 +209,13 @@
 
 .dirEntryIcon {
   font-size: 13px;
-  color: #6366f1;
+  color: var(--color-primary);
   flex-shrink: 0;
 }
 
 .fileEntryIcon {
   font-size: 13px;
-  color: #64748b;
+  color: var(--color-text-tertiary);
   flex-shrink: 0;
 }
 
@@ -233,8 +233,8 @@
 
 .truncatedBanner {
   padding: 4px 12px;
-  font-size: 11px;
-  color: var(--color-warning, #e2b714);
-  background: rgba(226, 183, 20, 0.08);
+  font-size: 12px;
+  color: var(--color-warning);
+  background: rgb(var(--rgb-warning) / 0.08);
   border-bottom: 1px solid var(--color-border-secondary);
 }

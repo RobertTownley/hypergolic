@@ -21,7 +21,7 @@ const NAV_BUTTONS: NavButton[] = [
   { tab: "git",       label: "Source Control",  shortcut: "\u2318\u0031", icon: <GitBranchIcon />, sessionRequired: true },
   { tab: "files",     label: "File Explorer",   shortcut: "\u2318\u0032", icon: <FolderIcon />,   sessionRequired: true },
   { tab: "projects",  label: "Projects",        shortcut: "\u2318\u0033", icon: <SquareKanbanIcon /> },
-  { tab: "harness",   label: "Harness",         shortcut: "\u2318\u0034", icon: <WrenchIcon /> },
+  { tab: "harness",   label: "Building Blocks", shortcut: "\u2318\u0034", icon: <WrenchIcon /> },
   { tab: "help",      label: "Help",            shortcut: "\u2318\u0035", icon: <BookIcon />,    sessionRequired: true },
   { tab: "analytics", label: "Analytics",       shortcut: "\u2318\u0037", icon: <ChartColumnIcon /> },
 ];

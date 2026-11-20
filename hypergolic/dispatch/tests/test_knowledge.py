@@ -98,3 +98,12 @@ async def test_should_distill_gates_on_depth_and_parentage():
 
     with patch.object(dispatch_state, "_turn_runner", None):
         assert not await should_distill(load_session(deep))
+
+
+def test_distill_prompt_defaults_and_honours_app_template():
+    from hypergolic.dispatch.knowledge import DEFAULT_DISTILL_PROMPT, distill_prompt
+    from hypergolic.harness.app.core import App
+
+    assert distill_prompt(App(), "s-9") == DEFAULT_DISTILL_PROMPT.replace("{sid}", "s-9")
+    custom = App(knowledge_distillation_prompt='Distill {sid}; keep {"json": 1} literal.')
+    assert distill_prompt(custom, "s-9") == 'Distill s-9; keep {"json": 1} literal.'

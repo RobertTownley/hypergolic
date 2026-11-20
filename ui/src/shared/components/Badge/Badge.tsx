@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import styles from "./Badge.module.css";
 
-type BadgeVariant = "primary" | "success" | "warning" | "error" | "muted" | "purple" | "info";
+type BadgeVariant = "primary" | "success" | "warning" | "error" | "muted" | "accent" | "info";
 
 interface BadgeProps {
   variant?: BadgeVariant;

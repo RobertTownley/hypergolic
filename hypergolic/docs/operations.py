@@ -9,6 +9,7 @@ DOC_ORDER = [
     "README.md",
     "installation.md",
     "getting-started.md",
+    "the-interface.md",
     "conversing.md",
     "configuration.md",
     "harness-engineering.md",

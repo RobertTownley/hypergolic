@@ -13,6 +13,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from hypergolic.contrib.tools.git_drift import base_behind_note
 from hypergolic.git.commands import async_run_git_command
 from hypergolic.contrib.tools.pull_request_align import align
 from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision
@@ -136,12 +137,27 @@ async def _publish(inp: PullRequestInput, cwd: Path) -> ToolResult:
             "Push failed (a stale lease means GitHub's branch moved — git_fetch, "
             f"rebase, re-land, retry):\n{push.stderr.strip()}"
         )
-    existing = await _gh(cwd, "pr", "list", "--head", branch, "--state", "open", "--json", "number,url")
+    existing = await _gh(cwd, "pr", "list", "--head", branch, "--state", "open", "--json", "number,url,baseRefName")
     open_prs = json.loads(existing.stdout or "[]") if existing.returncode == 0 else []
     if open_prs:
         pr = open_prs[0]
-        return ToolResult.text(f"Pushed `{branch}`; updated PR #{pr['number']}: {pr['url']}")
-    return await _open_pr(inp, cwd, branch)
+        result = ToolResult.text(f"Pushed `{branch}`; updated PR #{pr['number']}: {pr['url']}")
+    else:
+        result = await _open_pr(inp, cwd, branch)
+    if result.is_error:
+        return result
+    base = inp.base or (open_prs[0].get("baseRefName") if open_prs else None) or await _default_base(cwd)
+    note = await base_behind_note(cwd, branch, base)
+    return ToolResult.text(f"{result.content[0]['text']}\n{note}") if note else result
+
+
+async def _default_base(cwd: Path) -> str:
+    """The PR's base: GitHub's default branch, per the host's `origin/HEAD`."""
+    head = await async_run_git_command(
+        "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD", cwd=cwd,
+    )
+    name = head.stdout.strip().removeprefix("origin/")
+    return name if head.returncode == 0 and name else "main"
 
 
 async def _run(inp: PullRequestInput, ctx: ToolContext) -> ToolResult:

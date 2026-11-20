@@ -15,7 +15,18 @@
 }
 
 .ok {
-  --chip-color: var(--color-success);
+  --chip-color: var(--color-text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ok::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-success);
 }
 
 .error {

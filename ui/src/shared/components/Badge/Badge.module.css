@@ -25,64 +25,64 @@
 
 /* Variants — solid backgrounds */
 .primary {
-  color: #a5b4fc;
-  background: rgba(99, 102, 241, 0.1);
+  color: var(--color-primary-light);
+  background: rgb(var(--rgb-primary) / 0.1);
 }
 
 .primary.outline {
-  border: 1px solid rgba(99, 102, 241, 0.2);
+  border: 1px solid rgb(var(--rgb-primary) / 0.2);
 }
 
 .success {
   color: var(--color-success);
-  background: rgba(52, 211, 153, 0.12);
+  background: rgb(var(--rgb-success) / 0.12);
 }
 
 .success.outline {
-  border: 1px solid rgba(52, 211, 153, 0.2);
+  border: 1px solid rgb(var(--rgb-success) / 0.2);
 }
 
 .warning {
-  color: #f59e0b;
-  background: rgba(245, 158, 11, 0.1);
+  color: var(--color-warning);
+  background: rgb(var(--rgb-warning) / 0.1);
 }
 
 .warning.outline {
-  border: 1px solid rgba(245, 158, 11, 0.2);
+  border: 1px solid rgb(var(--rgb-warning) / 0.2);
 }
 
 .error {
   color: var(--color-error);
-  background: rgba(239, 68, 68, 0.12);
+  background: rgb(var(--rgb-error) / 0.12);
 }
 
 .error.outline {
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  border: 1px solid rgb(var(--rgb-error) / 0.2);
 }
 
 .muted {
   color: var(--color-text-tertiary);
-  background: rgba(100, 116, 139, 0.06);
+  background: var(--color-hover);
 }
 
 .muted.outline {
-  border: 1px solid rgba(100, 116, 139, 0.2);
+  border: 1px solid var(--color-border);
 }
 
-.purple {
-  color: #a78bfa;
-  background: rgba(139, 92, 246, 0.12);
+.accent {
+  color: var(--color-accent-light);
+  background: rgb(var(--rgb-accent) / 0.12);
 }
 
-.purple.outline {
-  border: 1px solid rgba(139, 92, 246, 0.2);
+.accent.outline {
+  border: 1px solid rgb(var(--rgb-accent) / 0.2);
 }
 
 .info {
   color: var(--color-info);
-  background: rgba(96, 165, 250, 0.12);
+  background: rgb(var(--rgb-info) / 0.12);
 }
 
 .info.outline {
-  border: 1px solid rgba(96, 165, 250, 0.2);
+  border: 1px solid rgb(var(--rgb-info) / 0.2);
 }

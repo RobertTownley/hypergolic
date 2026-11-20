@@ -8,7 +8,7 @@ const SLASH_COMMANDS: SlashCommand[] = [
   {
     name: "fork",
     argHint: "<message>",
-    description: "Copy this conversation into a new session and continue there",
+    description: "Copy this conversation into a new session and pick up separately",
   },
   {
     name: "fork-with-workspace",

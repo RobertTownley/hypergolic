@@ -35,12 +35,9 @@ async def run_reload_harness(ctx: ToolContext) -> ToolResult:
         len(app.projects), len(app.tools), len(app.skills), len(app.roles), len(rebound),
     )
     return ToolResult.text(
-        "Harness reloaded from ~/.hypergolic without a restart: "
-        f"{len(app.projects)} projects, {len(app.tools)} tools, "
-        f"{len(app.skills)} skills, {len(app.roles)} roles. Turns already "
-        "running finish on the old configuration; every session's next turn "
-        "uses the new one. Edits to the hypergolic package itself are not "
-        "picked up this way — those still need `restart`."
+        f"Reloaded: {len(app.projects)} projects, {len(app.tools)} tools, "
+        f"{len(app.skills)} skills, {len(app.roles)} roles. Next turn uses it; "
+        "package edits need restart"
     )
 
 

@@ -116,6 +116,8 @@ async def run_in_sandbox(
             workdir=workdir,
             persist_state=True,
             on_chunk=_chunk_emitter(ctx),
+            invocation_id=ctx.invocation_id,
+            tool_use_id=ctx.tool_use_id,
         )
     except SandboxTimeout as e:
         return _format_timeout(e, timeout if timeout is not None else default_timeout())

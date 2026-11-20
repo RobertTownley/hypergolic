@@ -15,16 +15,14 @@
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   cursor: pointer;
   transition: var(--transition-fast);
 }
 
 .header:hover {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
   color: var(--color-text);
 }
 
@@ -40,8 +38,8 @@
 }
 
 .chevron {
-  font-size: 10px;
-  color: var(--color-text-dim);
+  font-size: 11px;
+  color: var(--color-text-tertiary);
   transition: color 0.15s, transform 0.15s;
 }
 

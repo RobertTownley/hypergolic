@@ -3,11 +3,14 @@ import {
   addAssistantMessage,
   addToolResult,
   appendToolOutput,
+  upsertInvocation,
   startContentBlock,
   appendContentDelta,
   clearStreamingContent,
   loadMessages,
   setPendingApproval,
+  clearPendingApproval,
+  syncPendingApprovals,
 } from "@/store/messagesSlice";
 import { updateSessionWorkflow, updateSessionDescription, setConcludeError } from "@/store/sessionsSlice";
 import {
@@ -50,6 +53,9 @@ export function handleWsEvent(dispatch: AppDispatch, event: WsEvent): void {
         dispatch(appendToolOutput({ toolUseId: chunk.tool_use_id, text: chunk.text }));
       }
       break;
+    case "tool_invocation":
+      for (const inv of event.content) dispatch(upsertInvocation(inv));
+      break;
     case "done":
       handleDone(dispatch, event);
       break;
@@ -67,7 +73,14 @@ export function handleWsEvent(dispatch: AppDispatch, event: WsEvent): void {
         approvalView: event.approval_view,
         toolInput: event.tool_input,
         sessionId: event.session_id,
+        question: event.question,
       }));
+      break;
+    case "tool_approval_sync":
+      dispatch(syncPendingApprovals(event.open));
+      break;
+    case "tool_approval_closed":
+      dispatch(clearPendingApproval({ sessionId: event.session_id, toolUseId: event.tool_use_id }));
       break;
     case "sandbox_status_change":
       handleSandboxStatusChange(dispatch, event);

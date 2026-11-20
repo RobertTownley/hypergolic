@@ -3,8 +3,8 @@
   max-width: 250px;
   padding: 6px 8px;
   border-radius: var(--radius-md);
-  background: #353569;
-  color: #fff;
+  background: var(--color-border-hover);
+  color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
@@ -14,7 +14,7 @@
 }
 
 .arrow {
-  fill: #353569;
+  fill: var(--color-border-hover);
 }
 
 @keyframes fadeIn {

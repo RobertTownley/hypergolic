@@ -134,16 +134,20 @@ from hypergolic import App, ModelTier, SsoConfig
 
 app = App(
     truncate_token_threshold=50_000,               # Token limit before context truncation
-    strip_history_thinking=True,                   # Drop thinking blocks from replayed history
+    strip_history_thinking=False,                  # True drops thinking blocks from replayed history
                                                    # (per-role override: Role(strip_history_thinking=...))
     default_model_tier=ModelTier.MEDIUM,           # Default model tier for sessions
     knowledge_distillation=True,                   # Background knowledge capture (see below)
+    knowledge_distillation_prompt=None,            # Custom distillation prompt; "{sid}" = session id
+    knowledge_index=True,                          # Inject /shared/knowledge/README.md into prompts
     turn_compaction_floor_tokens=5_000,            # Min turn size before per-turn compaction; 0 disables
     sso=SsoConfig(                                 # AWS SSO recovery for bedrock/mantle tiers
         auto_login=True,                           # Run `aws sso login` when the session expires
         login_timeout=180,                         # Seconds to wait for the browser login
         max_login_attempts=3,                      # Consecutive failures before giving up
     ),
+    working_hours=None,                            # [WorkingHours(...)] to warn on new sessions off-hours
+    working_hours_message=DEFAULT_WORKING_HOURS_MESSAGE,  # Warning text
 )
 ```
 
@@ -163,7 +167,41 @@ tier) that explores the session's history and distills durable learnings — use
 corrections and preferences, decisions, gotchas — into the base, curating as
 it goes (see the `knowledge-base` skill). Set `knowledge_distillation=False`
 to disable the background pass; the seeded knowledge base and prompt
-injection remain.
+injection remain. `knowledge_distillation_prompt` replaces the pass's
+instructions (start from `hypergolic.dispatch.knowledge.DEFAULT_DISTILL_PROMPT`;
+`{sid}` is replaced with the concluded session's id), and
+`knowledge_index=False` stops injecting the index. Both are per-harness
+settings, so a session pinned to an older harness keeps that harness's
+behaviour.
+
+### Agent working hours
+
+Set `working_hours` to warn before new sessions start outside one or more
+windows:
+
+```python
+from datetime import time
+
+from hypergolic import WEEKDAYS, App, WorkingHours
+
+app = App(
+    working_hours=[WorkingHours(start=time(12), end=time(17), days=WEEKDAYS)],
+    working_hours_message="No agents before noon.",
+)
+```
+
+Outside every window, **New Session** opens a warning with **Override** and
+**Cancel**. Existing sessions, including dispatched children, run normally, so
+you can conclude work in progress.
+
+- Windows use the browser's local time, include `start`, and exclude `end`.
+- `days` defaults to every day. Pass `calendar.Day` members or `WEEKDAYS`.
+- `working_hours` and `days` must be non-empty, and times must be naive.
+- Set `end` earlier than `start` for a window that spans midnight; the part
+  after midnight belongs to the start day.
+- `working_hours_message` defaults to
+  `hypergolic.config.models.DEFAULT_WORKING_HOURS_MESSAGE`.
+- The UI reads the config when it loads; reload after changing it.
 
 ## Viewing Config
 

@@ -25,7 +25,7 @@ export function ChildSessionGroup({
     [sessions, activeSessionId],
   );
   const hasActionRequiredChild = useMemo(
-    () => sessions.some((c) => c.status === "awaiting_approval" || c.status === "error"),
+    () => sessions.some((c) => c.status === "awaiting_approval" || c.status === "awaiting_input" || c.status === "error"),
     [sessions],
   );
   const isOpen = expanded || hasActiveChild || hasActionRequiredChild;

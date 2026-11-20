@@ -70,7 +70,7 @@ def hello() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Shared, persistent CLI for this project. Extend it as you learn.",
+        description="Shared, persistent CLI for this project. Extend it as you learn",
         epilog=(
             "`apropos` indexes every file at the top of /shared, and a subdirectory "
             "only if it holds a README.md. It reads each file's first docstring or "

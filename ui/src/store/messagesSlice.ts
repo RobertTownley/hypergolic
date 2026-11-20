@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
-import type { Message, ContentBlock, UsageInfo, ResolvedApprovalView } from "@/types/api";
+import type { Message, ContentBlock, UsageInfo, ResolvedApprovalView, ToolInvocation } from "@/types/api";
 import * as api from "@/api/sessions";
 import { removeSession } from "@/store/sessionsSlice";
 
@@ -22,6 +22,7 @@ export interface PendingApproval {
   toolInput: Record<string, unknown>;
   sessionId: string;
   approvalView?: ResolvedApprovalView;
+  question?: { text: string; options: string[] };
 }
 
 interface MessagesState {
@@ -34,6 +35,7 @@ interface MessagesState {
   errorBySessionId: Record<string, string>;
   pendingApprovalBySession: Record<string, PendingApproval[]>;
   liveToolOutputByToolUseId: Record<string, string>;
+  liveInvocationsByToolUseId: Record<string, ToolInvocation[]>;
 }
 
 const initialState: MessagesState = {
@@ -46,6 +48,7 @@ const initialState: MessagesState = {
   errorBySessionId: {},
   pendingApprovalBySession: {},
   liveToolOutputByToolUseId: {},
+  liveInvocationsByToolUseId: {},
 };
 
 export const loadMessages = createAsyncThunk(
@@ -143,6 +146,16 @@ const messagesSlice = createSlice({
         delete state.liveToolOutputByToolUseId[id];
       }
     },
+    upsertInvocation(state, action: PayloadAction<ToolInvocation>) {
+      const inv = action.payload;
+      const parent = inv.parent_tool_use_id;
+      if (!parent) return;
+      const list = state.liveInvocationsByToolUseId[parent] ?? [];
+      const at = list.findIndex((i) => i.id === inv.id);
+      if (at >= 0) list[at] = inv;
+      else list.push(inv);
+      state.liveInvocationsByToolUseId[parent] = list;
+    },
     addToolResult(
       state,
       action: PayloadAction<{
@@ -150,10 +163,15 @@ const messagesSlice = createSlice({
         content: ContentBlock[];
       }>
     ) {
-      const { sessionId, content } = action.payload;
-      for (const block of content) {
-        if (block.tool_use_id) delete state.liveToolOutputByToolUseId[block.tool_use_id];
-      }
+      const { sessionId } = action.payload;
+      const content = action.payload.content.map((block) => {
+        const id = block.tool_use_id;
+        if (!id) return block;
+        delete state.liveToolOutputByToolUseId[id];
+        const live = state.liveInvocationsByToolUseId[id];
+        delete state.liveInvocationsByToolUseId[id];
+        return live && !block.invocations ? { ...block, invocations: live } : block;
+      });
       if (!state.bySessionId[sessionId]) {
         state.bySessionId[sessionId] = [];
       }
@@ -226,7 +244,10 @@ const messagesSlice = createSlice({
         if (!state.pendingApprovalBySession[sid]) {
           state.pendingApprovalBySession[sid] = [];
         }
-        state.pendingApprovalBySession[sid].push(action.payload);
+        // The server re-sends open cards on every reconnect.
+        const queue = state.pendingApprovalBySession[sid];
+        if (queue.some((a) => a.toolUseId === action.payload!.toolUseId)) return;
+        queue.push(action.payload);
       }
     },
     clearPendingApproval(state, action: PayloadAction<{ sessionId: string; toolUseId: string }>) {
@@ -241,6 +262,15 @@ const messagesSlice = createSlice({
     },
     clearAllPendingApprovals(state, action: PayloadAction<string>) {
       delete state.pendingApprovalBySession[action.payload];
+    },
+    /** Keep only the cards the server still has open (sent on every connect). */
+    syncPendingApprovals(state, action: PayloadAction<string[]>) {
+      const open = new Set(action.payload);
+      for (const [sid, queue] of Object.entries(state.pendingApprovalBySession)) {
+        const kept = queue.filter((a) => open.has(a.toolUseId));
+        if (kept.length) state.pendingApprovalBySession[sid] = kept;
+        else delete state.pendingApprovalBySession[sid];
+      }
     },
   },
   extraReducers: (builder) => {
@@ -282,11 +312,13 @@ export const {
   addAssistantMessage,
   addToolResult,
   appendToolOutput,
+  upsertInvocation,
   startContentBlock,
   appendContentDelta,
   clearStreamingContent,
   setPendingApproval,
   clearPendingApproval,
   clearAllPendingApprovals,
+  syncPendingApprovals,
 } = messagesSlice.actions;
 export default messagesSlice.reducer;

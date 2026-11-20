@@ -1,4 +1,4 @@
-import { contextOf, type Message, type ContentBlock, type ToolResultMeta, type UsageInfo } from "@/types/api";
+import { contextOf, type Message, type ContentBlock, type ToolInvocation, type ToolResultMeta, type UsageInfo } from "@/types/api";
 import { formOf, inputText, outputOf, headlineOf, previewOf, proseShimOf, skillActivationOf, type CallForm, type CallOutput } from "./callPreview";
 
 type CallStatus = "pending" | "ok" | "error";
@@ -18,6 +18,7 @@ export interface LedgerCall {
   output: CallOutput;
   /** Structured detail the tool attached for the UI (see ToolResult.meta). */
   meta?: ToolResultMeta;
+  invocations: ToolInvocation[];
   /** The skill id this call activates, when it is an `activate_skill`. */
   skill?: string;
   /** Pending only: the model is still streaming the input, so nothing runs yet. */
@@ -114,6 +115,7 @@ function buildCall(use: ContentBlock, result: ContentBlock | undefined, createdA
     preview: previewOf(shown),
     output: outputOf(result),
     meta: result?.meta,
+    invocations: result?.invocations ?? [],
     skill: skillActivationOf(tool, use.input) ?? undefined,
     // The message lands when its input is complete, which is when it runs.
     startedAt: result ? undefined : Date.parse(createdAt),

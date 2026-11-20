@@ -110,7 +110,7 @@ def visible_base(session: Session) -> str | None:
 
 def land_parent(session: Session, branch: str) -> ParentBranch | None:
     """The parent branch to land into when *branch* names this child's base,
-    or names any branch from a conducted (--eval) child: a sim never moves a
+    or names any branch from a conducted (`evaluate`) child: a sim never moves a
     host branch."""
     from hypergolic.tools.eval_conduct import is_conducted
 

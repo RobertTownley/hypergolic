@@ -4,7 +4,7 @@ export const codeTheme = {
   ...oneDark,
   'pre[class*="language-"]': {
     ...oneDark['pre[class*="language-"]'],
-    background: "#0a0a0f",
+    background: "var(--color-bg-base)",
   },
   'code[class*="language-"]': {
     ...oneDark['code[class*="language-"]'],

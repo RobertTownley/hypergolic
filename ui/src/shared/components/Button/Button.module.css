@@ -19,7 +19,7 @@
 /* Sizes */
 .small {
   padding: 5px 10px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .medium {
@@ -35,7 +35,7 @@
 /* Variants */
 .primary {
   background: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
 }
 
 .primary:hover:not(:disabled) {
@@ -67,11 +67,11 @@
 
 .danger {
   background: var(--color-error);
-  color: white;
+  color: var(--color-on-error);
 }
 
 .danger:hover:not(:disabled) {
-  background: #dc2626;
+  background: var(--color-error-hover);
 }
 
 /* States */

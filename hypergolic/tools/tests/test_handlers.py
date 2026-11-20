@@ -216,7 +216,8 @@ async def test_record_approval_called_for_approval_and_denial(monkeypatch, respo
     await _process(_tool_use_block(), {"t1": _tool(requires_approval=True)}, callback=callback)
 
     assert len(recorded) == 1
-    assert recorded[0]["tool_name"] == "t1"
+    assert recorded[0]["decided_by"] == "user"
+    assert recorded[0]["invocation_id"]
     assert recorded[0]["response"].approved is response.approved
     assert recorded[0]["response"].denial_reason == response.denial_reason
 
@@ -271,3 +272,31 @@ async def test_process_tool_returns_error_on_worktree_unavailable():
     text = str(result["content"])
     assert "requires a ready worktree" in text
     assert "create_failed" in text
+
+
+@pytest.mark.parametrize(
+    "tools, response, status",
+    [
+        ({"t1": _tool()}, None, "ok"),
+        ({"t1": _tool(call_tool=_boom)}, None, "error"),
+        ({}, None, "error"),
+        ({"t1": _tool(requires_approval=True)}, ApprovalResponse(approved=False), "denied"),
+    ],
+)
+async def test_every_model_tool_call_is_one_invocation(invocation_rows, tools, response, status):
+    callback = AsyncMock(return_value=response) if response else None
+    await _process(_tool_use_block(), tools, callback=callback)
+    [row] = invocation_rows.by_id.values()
+    assert (row.tool_use_id, row.tool_name, row.params, row.status) == ("tu-1", "t1", {"msg": "hi"}, status)
+    assert row.parent_id is None and row.finished_at is not None
+
+
+async def test_the_running_call_hands_its_invocation_to_the_tool(invocation_rows):
+    seen: list[str | None] = []
+
+    async def run(_inp, ctx):
+        seen.append(ctx.invocation_id)
+        return ToolResult.text("ok")
+
+    await _process(_tool_use_block(), {"t1": _tool(call_tool=run)})
+    assert seen == list(invocation_rows.by_id)

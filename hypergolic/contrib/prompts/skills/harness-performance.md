@@ -6,3 +6,5 @@ Recorded: launch, session start, each turn, model call, tool call, sandbox comma
 Analytics events (`hypergolic.telemetry.events.emit`; UI ones arrive as `ui.*`) are log lines with `event_name` and `event_*` fields, counted by `hypergolic_events_total{event_name}`. Example: `traces --logs '{service_name="hypergolic"} | event_name=~"approval.*"'`.
 
 Run `traces --status` first when anything looks missing: it reports, from inside the process, whether each signal is leaving it.
+
+These record the past. For load right now (fan running, machine slow, idle sandboxes holding RAM), `activate_skill host-resources`.

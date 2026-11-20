@@ -7,6 +7,7 @@ import { useMergeReview } from "./useMergeReview";
 import { ReviewDiff } from "./ReviewDiff";
 import { MergeCandidateBar } from "./MergeCandidateBar";
 import { MergeDescription } from "./MergeDescription";
+import { useApprovalDisplayed } from "@/hooks/useApprovalDisplayed";
 import styles from "./MergeReviewTakeover.module.css";
 
 interface MergeReviewTakeoverProps {
@@ -65,6 +66,7 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
     handleApprove,
     handleRequestChanges,
   } = useMergeReview(sessionId, approval);
+  useApprovalDisplayed(sessionId, approval?.toolUseId, "merge_review");
 
   const diffAreaRef = useRef<HTMLDivElement>(null);
 

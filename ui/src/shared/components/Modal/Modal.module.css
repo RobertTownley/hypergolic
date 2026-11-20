@@ -48,7 +48,7 @@
 }
 
 .headerIcon {
-  color: var(--color-primary);
+  color: var(--color-text-tertiary);
   display: flex;
   align-items: center;
 }

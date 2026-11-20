@@ -16,6 +16,6 @@
 }
 
 .text {
-  font-size: var(--font-md);
+  font-size: var(--font-base);
   color: var(--color-text-tertiary);
 }

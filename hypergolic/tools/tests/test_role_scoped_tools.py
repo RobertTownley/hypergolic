@@ -7,7 +7,7 @@ Each role reaches only its declared commands plus app-level ones, and the
 import os
 
 import pytest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from hypergolic.contrib.roles.registry import (
     ALL_CONTRIB_ROLES,
@@ -18,7 +18,9 @@ from hypergolic.contrib.roles.registry import (
 )
 from hypergolic.contrib.skills.registry import ALL_CONTRIB_SKILLS
 from hypergolic.contrib.tools.registry import UNIVERSAL_TOOLS
+from hypergolic.dispatch.state import DispatchResult
 from hypergolic.harness.app.core import App
+from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.harness.primitives.bundles import Role
 from hypergolic.harness.project import Project
 from hypergolic.harness.app.state import set_app
@@ -65,9 +67,8 @@ def test_a_skills_command_needs_no_activation(expected):
     assert expected in _ids("generalist")
 
 
-def _dispatch_role_enum_values(commands) -> set[str]:
-    dispatch = commands["dispatch"]
-    schema = dispatch.input_schema.model_json_schema()
+def _dispatch_role_enum_values(commands, command: str = "dispatch") -> set[str]:
+    schema = commands[command].input_schema.model_json_schema()
     role_schema = schema["properties"]["role"]
     if "anyOf" in role_schema:
         role_schema = next(o for o in role_schema["anyOf"] if o.get("type") != "null")
@@ -77,11 +78,34 @@ def _dispatch_role_enum_values(commands) -> set[str]:
     return set(role_schema["enum"])
 
 
-def test_generalist_dispatch_role_enum_includes_generalist():
+async def _dispatch_targets(session: Session) -> set[str]:
+    dispatch = commands_for(session)["dispatch"]
+    ctx = ToolContext(session=session, broadcast=AsyncMock(), tool_id="dispatch")
+    started = set()
+    with patch(
+        "hypergolic.dispatch.runner.dispatch",
+        new=AsyncMock(return_value=DispatchResult(outcome="success", conclusion="ok")),
+    ):
+        for role in _dispatch_role_enum_values(commands_for(session)):
+            result = await dispatch.run(dispatch.input_schema(role=role, prompt="x"), ctx)
+            if not result.is_error:
+                started.add(role)
+    return started
+
+
+async def test_generalist_dispatch_role_enum_includes_generalist():
     _make_app()
-    assert _dispatch_role_enum_values(commands_for(_make_session())) == {
-        "generalist", "worker", "researcher",
-    }
+    assert await _dispatch_targets(_make_session()) == {"generalist", "worker", "researcher", "editor"}
+
+
+def test_dispatch_role_enum_is_its_targets():
+    _make_app()
+    assert _dispatch_role_enum_values(commands_for(_make_session())) == {"generalist", "worker", "researcher", "editor"}
+
+
+def test_evaluate_role_enum_offers_every_role():
+    app = _make_app()
+    assert _dispatch_role_enum_values(commands_for(_make_session()), "evaluate") == {r.id for r in app.roles}
 
 
 def test_dispatch_stops_at_the_nesting_limit():
@@ -91,20 +115,20 @@ def test_dispatch_stops_at_the_nesting_limit():
     parents = {"child-1": build_session("child-1", project_id="p1", parent_id="top-1")}
     load = lambda sid: parents.get(sid) or build_session(sid, project_id="p1")  # noqa: E731
     with patch("hypergolic.sessions.operations.load_session", side_effect=load):
-        assert "dispatch" in _ids("generalist", parent_id="top-1")
-        assert "dispatch" not in _ids("generalist", parent_id="child-1")
+        assert {"dispatch", "evaluate"} <= _ids("generalist", parent_id="top-1")
+        assert {"dispatch", "evaluate"}.isdisjoint(_ids("generalist", parent_id="child-1"))
 
 
-def test_modify_role_extends_dispatch_targets():
+async def test_modify_role_extends_dispatch_targets():
     app = _make_app()
     app.register_role(Role(id="custom", name="Custom", prompt="p"))
     app.modify_role("generalist", add_dispatch_targets=["custom"])
-    assert _dispatch_role_enum_values(commands_for(_make_session())) == {
-        "generalist", "worker", "researcher", "custom",
+    assert await _dispatch_targets(_make_session()) == {
+        "generalist", "worker", "researcher", "editor", "custom",
     }
 
     app.modify_role("generalist", remove_dispatch_targets=["custom", "worker", "generalist"])
-    assert _dispatch_role_enum_values(commands_for(_make_session())) == {"researcher"}
+    assert await _dispatch_targets(_make_session()) == {"researcher", "editor"}
 
 
 def test_validation_rejects_unknown_dispatch_target():
@@ -117,7 +141,7 @@ def test_validation_rejects_unknown_dispatch_target():
 def test_reviewer_gets_its_role_command_and_no_integration_commands():
     _make_app()
     ids = _ids("reviewer")
-    assert {"git", "host_cmd", "dispatch", "pull_request", "merge_child", "diff_child"}.isdisjoint(ids)
+    assert {"git", "host_cmd", "dispatch", "evaluate", "pull_request", "merge_child", "diff_child"}.isdisjoint(ids)
 
 
 def test_researcher_gets_no_integration_commands():

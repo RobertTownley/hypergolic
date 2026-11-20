@@ -83,7 +83,7 @@ export function SystemPromptButton() {
     <>
       <button className={styles.bottomBtn} onClick={handleOpen}>
         <FileTextIcon className={styles.moduleIcon} />
-        <span>System Prompt (~{formatCount(totalTokens)} tok)</span>
+        <span>System prompt (~{formatCount(totalTokens)} tok)</span>
       </button>
       {modalOpen && (
         <SystemPromptModal

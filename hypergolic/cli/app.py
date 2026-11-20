@@ -9,7 +9,7 @@ from hypergolic.cli.version import get_version
 
 app = typer.Typer(
     name="hypergolic",
-    help="Hypergolic — AI-powered coding assistant.",
+    help="Hypergolic — a harness engineering framework.",
     no_args_is_help=True,
 )
 console = Console()

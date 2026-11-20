@@ -57,9 +57,9 @@ async def run_user_approval(req: LandRequest) -> GateVerdict:
     await asyncio.to_thread(
         record_approval,
         session_id=req.session.id,
-        tool_use_id=request_id,
-        tool_name="land",
-        tool_input=request.tool_input,
+        invocation_id=req.invocation_id,
+        request_id=request_id,
+        decided_by="parent" if decision.decision == "DELEGATE" else "user",
         response=response,
     )
     if not response.approved:

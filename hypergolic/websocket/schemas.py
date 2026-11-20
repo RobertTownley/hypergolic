@@ -33,6 +33,15 @@ class ApprovalResponseMessage(BaseModel):
     approved: bool
     denial_reason: str | None = None
     annotations: list[AnnotationPayload] | None = None
+    answer: str | None = None
+
+
+class ApprovalDisplayedMessage(BaseModel):
+    """The browser rendered an approval card on a visible tab."""
+    type: Literal["tool_approval_displayed"] = "tool_approval_displayed"
+    tool_use_id: str
+    session_id: str | None = None
+    surface: str = Field(default="card", max_length=32)
 
 
 class ConcludeSessionMessage(BaseModel):
@@ -66,13 +75,17 @@ class ConcludeSessionMessage(BaseModel):
     )
 
 
-WsClientMessage = ConnectMessage | ApprovalResponseMessage | ConcludeSessionMessage
+WsClientMessage = (
+    ConnectMessage | ApprovalResponseMessage | ApprovalDisplayedMessage | ConcludeSessionMessage
+)
 
 
 def parse_client_message(raw: dict[str, Any]) -> WsClientMessage:
     msg_type = raw.get("type", "chat")
     if msg_type == "tool_approval_response":
         return ApprovalResponseMessage.model_validate(raw)
+    if msg_type == "tool_approval_displayed":
+        return ApprovalDisplayedMessage.model_validate(raw)
     if msg_type == "conclude_session":
         return ConcludeSessionMessage.model_validate(raw)
     return ConnectMessage.model_validate(raw)

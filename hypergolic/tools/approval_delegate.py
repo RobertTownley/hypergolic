@@ -3,7 +3,7 @@
 A gated call in a child resolves to ``DELEGATE`` (see
 :func:`hypergolic.tools.approval.session_decision`) when its agent parent is
 blocked in ``dispatch``: the request ends that call early and the parent
-answers with ``dispatch --resume``.
+answers with ``dispatch --resume`` (``evaluate --resume`` for a conducted child).
 
 Every route (tool call, broker command, merge gate) reaches the same approval
 callback, which hands a delegated request to :func:`ask`. The parent may
@@ -24,7 +24,7 @@ from typing import Awaitable, Callable, Literal
 from hypergolic.tools.approval import AnnotationItem, ApprovalRequest, ApprovalResponse
 
 AskHuman = Callable[[ApprovalRequest], Awaitable[ApprovalResponse]]
-Outcome = Literal["approve", "deny", "escalate", "mock"]
+Outcome = Literal["approve", "deny", "escalate", "mock", "answer"]
 
 _LAND = "land"
 _APP_REPO = "app"
@@ -44,12 +44,18 @@ class PendingApproval:
     parent_may_approve: bool
     #: ``None`` means "escalate to the human".
     future: asyncio.Future[ApprovalResponse | None] = field(repr=False)
+    #: The child whose wait the answerer resumes: ``child_id``, or for a relayed request the conductor's own child.
+    waiter: str = ""
+    #: The conductor that answers a relayed request; ``None`` for the child's own parent.
+    owner: str | None = None
 
 
 @dataclass(frozen=True)
 class _Parent:
     base_branch: str
     inbox: asyncio.Queue[PendingApproval]
+    via: str | None = None
+    conductor: str | None = None
 
 
 _PARENTS: dict[str, _Parent] = {}
@@ -66,6 +72,29 @@ def open_inbox(child_id: str, base_branch: str) -> asyncio.Queue[PendingApproval
     return inbox
 
 
+def relay_target(session_id: str) -> str | None:
+    """The conductor's own child whose inbox collects a conducted descendant's requests."""
+    parent = _PARENTS.get(session_id)
+    if parent is None:
+        return None
+    return parent.via or session_id
+
+
+def open_relay(child_id: str, base_branch: str, conductor: str, parent_id: str) -> None:
+    """Route a conducted descendant's approvals past its agent parent to the *conductor*.
+
+    Without a live conducted ancestor nothing opens, so the child's gated calls are denied.
+    """
+    if child_id in _PARENTS:
+        return
+    via = relay_target(parent_id)
+    if via is None:
+        return
+    _PARENTS[child_id] = _Parent(
+        base_branch=base_branch, inbox=_PARENTS[via].inbox, via=via, conductor=conductor,
+    )
+
+
 def close(child_id: str) -> None:
     """Stop delegating for *child_id*; deny whatever still waits on its parent."""
     _PARENTS.pop(child_id, None)
@@ -79,7 +108,7 @@ def close(child_id: str) -> None:
 
 def inbox_for(child_id: str) -> asyncio.Queue[PendingApproval] | None:
     parent = _PARENTS.get(child_id)
-    return parent.inbox if parent is not None else None
+    return parent.inbox if parent is not None and parent.via is None else None
 
 
 def can_delegate(session_id: str) -> bool:
@@ -104,6 +133,7 @@ async def ask(req: ApprovalRequest, ask_human: AskHuman) -> ApprovalResponse:
     future: asyncio.Future[ApprovalResponse | None] = asyncio.get_running_loop().create_future()
     pending = PendingApproval(
         request=req, child_id=req.session_id or "", parent_may_approve=may_approve, future=future,
+        waiter=parent.via or req.session_id or "", owner=parent.conductor,
     )
     _PENDING[req.request_id] = pending
     await parent.inbox.put(pending)
@@ -114,9 +144,9 @@ async def ask(req: ApprovalRequest, ask_human: AskHuman) -> ApprovalResponse:
     return response if response is not None else await ask_human(req)
 
 
-def child_of(request_id: str) -> str | None:
+def waiter_of(request_id: str) -> str | None:
     pending = _PENDING.get(request_id)
-    return pending.child_id if pending is not None else None
+    return pending.waiter if pending is not None else None
 
 
 def answer(
@@ -129,8 +159,12 @@ def answer(
     pending = _PENDING.get(request_id)
     if pending is None or pending.future.done():
         return f"no approval request {request_id!r} is waiting"
-    if _child_to_parent.get(pending.child_id) != parent_id:
+    if (pending.owner or _child_to_parent.get(pending.child_id)) != parent_id:
         return f"approval request {request_id!r} is not from one of your children"
+    if pending.request.question is not None:
+        return _answer_question(pending, outcome, message)
+    if outcome == "answer":
+        return "answer is for questions; this is an approval request"
     if outcome == "approve" and not pending.parent_may_approve:
         return (
             f"only the user can approve `{pending.request.tool_name}` for a child. "
@@ -155,9 +189,43 @@ def answer(
     return None
 
 
-def describe(pending: PendingApproval) -> str:
-    """What the parent reads when its ``dispatch`` call returns for a request."""
+def _answer_question(pending: PendingApproval, outcome: Outcome, message: str) -> str | None:
+    if outcome == "escalate":
+        pending.future.set_result(None)
+        return None
+    if outcome != "answer":
+        return "a question takes answer (with --message) or escalate"
+    if not message:
+        return "answer needs --message: the reply the child gets"
+    by = "user" if pending.request.conducted else "parent"
+    pending.future.set_result(ApprovalResponse(approved=True, answer=message, answered_by=by))
+    return None
+
+
+def tool_for(conducted: bool) -> str:
+    return "evaluate" if conducted else "dispatch"
+
+
+def _describe_question(pending: PendingApproval) -> str:
     req = pending.request
+    assert req.question is not None
+    options = "".join(f"\n- {o}" for o in req.question.get("options") or [])
+    lines = [
+        f"Child session {pending.child_id} is asking you a question.\n",
+        f"Request: {req.request_id}\nQuestion: {req.question['text']}{options}\n",
+        f"Answer with: {tool_for(req.conducted)} --resume {req.request_id} --outcome answer|escalate [--message TEXT]",
+    ]
+    if req.conducted:
+        lines.append("You're playing the user: answer as they would.")
+    lines.append("That call then waits on the child again.")
+    return "\n".join(lines)
+
+
+def describe(pending: PendingApproval) -> str:
+    """What the parent reads when its ``dispatch`` or ``evaluate`` call returns for a request."""
+    req = pending.request
+    if req.question is not None:
+        return _describe_question(pending)
     shown = json.dumps(req.tool_input, indent=2, default=str)
     if len(shown) > _MAX_INPUT_CHARS:
         shown = shown[:_MAX_INPUT_CHARS] + "\n... [truncated]"
@@ -170,7 +238,7 @@ def describe(pending: PendingApproval) -> str:
     lines = [
         f"Child session {pending.child_id} is waiting for your approval.\n",
         f"Request: {req.request_id}\nTool: {req.tool_display_name or req.tool_name}\nInput:\n{shown}\n",
-        f"Answer with: dispatch --resume {req.request_id} --outcome {choices} [--message TEXT]",
+        f"Answer with: {tool_for(req.conducted)} --resume {req.request_id} --outcome {choices} [--message TEXT]",
     ]
     if not pending.parent_may_approve:
         lines.append("Only the user can approve this (escalate).")

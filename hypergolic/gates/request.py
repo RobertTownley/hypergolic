@@ -22,6 +22,7 @@ class LandRequest:
     message: str
     broadcast: BroadcastFn
     description: str = ""
+    invocation_id: str | None = None
 
 
 @dataclass

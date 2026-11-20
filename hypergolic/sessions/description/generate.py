@@ -11,9 +11,6 @@ from hypergolic.sessions.description.text import count_user_text_chars, get_user
 logger = logging.getLogger(__name__)
 DESCRIPTION_CHAR_THRESHOLD = 100
 DESCRIPTION_MAX_TOKENS = 100
-
-_CONCLUDE_MARKER = "\n\nCRITICAL: You MUST call"
-
 DESCRIPTION_MAX_CHARS = 60
 
 _DESCRIPTION_SYSTEM = (
@@ -41,11 +38,7 @@ def _get_dispatch_prompt(session_id: str) -> str | None:
     row = session_rows.fetch_one(session_id)
     if not row.parent_id or not row.dispatch_prompt:
         return None
-    prompt = row.dispatch_prompt
-    marker_pos = prompt.find(_CONCLUDE_MARKER)
-    if marker_pos > 0:
-        prompt = prompt[:marker_pos]
-    return prompt.strip() or None
+    return row.dispatch_prompt.strip() or None
 
 
 def _build_description_input(session_id: str) -> str | None:

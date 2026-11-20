@@ -102,6 +102,8 @@ async def exec_in_sandbox(
     persist_state: bool = False,
     restore_cwd: bool = True,
     on_chunk: OnChunk | None = None,
+    invocation_id: str | None = None,
+    tool_use_id: str | None = None,
 ) -> ExecResult:
     sandbox = await sandbox_rows.get(session_id, sandbox_id or tool_id)
 
@@ -156,6 +158,8 @@ async def exec_in_sandbox(
             command=command,
             container=service_name,
             sandbox_id=sandbox_id or tool_id,
+            invocation_id=invocation_id,
+            tool_use_id=tool_use_id,
         )
         started = time.monotonic()
         first_output = False

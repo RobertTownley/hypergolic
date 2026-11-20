@@ -128,17 +128,14 @@ def readme(command: Tool) -> str:
             else:
                 lines.append("")
 
-    lines += [
-        "## Provenance",
-        "",
-        f"- origin: `{command.origin}`",
-    ]
     if command.invocable:
         lines += [
+            "## Execution",
+            "",
             f"- runs on: {domain_label(command)}",
             f"- approval: {approval_label(command)}",
+            "",
         ]
-    lines.append("")
 
     if command.guidance:
         lines += ["## Guidance", "", command.guidance.strip(), ""]

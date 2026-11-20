@@ -5,8 +5,8 @@
   justify-content: center;
   height: 100vh;
   width: 100vw;
-  background: var(--bg-primary, #0a0a0f);
-  color: var(--text-primary, #e2e8f0);
+  background: var(--bg-primary, var(--color-bg-base));
+  color: var(--text-primary, var(--color-text));
   padding: 32px;
   gap: 16px;
 }
@@ -16,14 +16,14 @@
 }
 
 .title {
-  color: var(--text-primary, #e2e8f0);
+  color: var(--text-primary, var(--color-text));
   margin: 0;
   font-size: 20px;
   font-weight: 600;
 }
 
 .description {
-  color: var(--text-secondary, #94a3b8);
+  color: var(--text-secondary, var(--color-text-secondary));
   text-align: center;
   max-width: 500px;
   margin: 0;
@@ -39,7 +39,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  background: var(--primary-color, #6366f1);
+  background: var(--primary-color, var(--color-primary));
   color: white;
   border: none;
   border-radius: 6px;
@@ -49,7 +49,7 @@
 }
 
 .primaryButton:hover {
-  background: var(--primary-hover, #4f46e5);
+  background: var(--primary-hover, var(--color-primary-dim));
 }
 
 .secondaryButton {
@@ -57,9 +57,9 @@
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  background: var(--bg-tertiary, #1e1e30);
-  color: var(--text-primary, #e2e8f0);
-  border: 1px solid var(--border-color, #2a2a3e);
+  background: var(--bg-tertiary, var(--color-border-secondary));
+  color: var(--text-primary, var(--color-text));
+  border: 1px solid var(--border-color, var(--color-border));
   border-radius: 6px;
   cursor: pointer;
   font-weight: 500;
@@ -67,19 +67,19 @@
 }
 
 .secondaryButton:hover {
-  background: var(--bg-hover, #2a2a3e);
+  background: var(--bg-hover, var(--color-border));
 }
 
 .errorDetails {
-  background: var(--bg-secondary, #12121a);
-  border: 1px solid var(--border-color, #2a2a3e);
+  background: var(--color-bg-container);
+  border: 1px solid var(--border-color, var(--color-border));
   border-radius: 8px;
   padding: 16px;
   max-width: 700px;
   max-height: 300px;
   overflow: auto;
-  font-size: 12px;
-  color: var(--danger-color, #f87171);
+  font-size: 13px;
+  color: var(--danger-color, var(--color-error));
   white-space: pre-wrap;
   word-break: break-word;
   width: 100%;

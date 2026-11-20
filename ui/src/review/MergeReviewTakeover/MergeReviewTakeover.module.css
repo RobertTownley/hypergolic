@@ -23,7 +23,7 @@
   background: none;
   border: none;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
   padding: 4px 6px;
 }
@@ -31,10 +31,10 @@
 .pillWarn {
   padding: 2px 9px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-warning);
-  border: 1px solid rgba(251, 191, 36, 0.35);
-  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgb(var(--rgb-warning) / 0.35);
+  background: rgb(var(--rgb-warning) / 0.08);
   white-space: nowrap;
 }
 .branchFlow {
@@ -42,7 +42,7 @@
   align-items: center;
   gap: 8px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   min-width: 0;
 }
 .branchChip {
@@ -59,7 +59,7 @@
 .spacer { flex: 1; }
 .stats {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-text-secondary);
   white-space: nowrap;
 }
@@ -76,7 +76,7 @@
 .modeOff {
   padding: 3px 10px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 12px;
   border: none;
   cursor: pointer;
   background: transparent;
@@ -101,15 +101,14 @@
 .commitMsgLabel {
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 11px;
   color: var(--color-text-tertiary);
   border: 1px solid var(--color-border);
   background: var(--color-bg-elevated);
   white-space: nowrap;
   flex-shrink: 0;
   margin-top: 1px;
+  font-weight: 600;
 }
 .commitMsgContent {
   min-width: 0;
@@ -124,7 +123,7 @@
 .commitMsgBody {
   margin: 6px 0 0;
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.55;
   color: var(--color-text-secondary);
   white-space: pre-wrap;
@@ -139,7 +138,7 @@
   background: none;
   border: none;
   color: var(--color-primary-light);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   padding: 2px 4px;
   white-space: nowrap;
@@ -149,7 +148,7 @@
 .mergeViewNote {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-tertiary);
 }
 
@@ -170,12 +169,11 @@
 }
 .railHead {
   padding: 10px 12px 6px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 12px;
   color: var(--color-text-tertiary);
   display: flex;
   justify-content: space-between;
+  font-weight: 600;
 }
 .fileList { overflow-y: auto; flex: 1; }
 .viewedDot {
@@ -193,7 +191,7 @@
 .railFoot {
   padding: 8px 12px;
   border-top: 1px solid var(--color-border-secondary);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-tertiary);
 }
 .progress {
@@ -233,7 +231,7 @@
   padding: 7px 14px;
   background: var(--color-bg-surface);
   border-bottom: 1px solid var(--color-border-secondary);
-  font-size: 12px;
+  font-size: 13px;
   z-index: 2;
 }
 .fileHeadPath {
@@ -245,7 +243,7 @@
 .statusPill {
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11px;
   border: 1px solid var(--color-border);
   background: var(--color-bg-elevated);
   color: var(--color-text-secondary);
@@ -262,17 +260,17 @@
   display: flex;
   gap: 5px;
   align-items: center;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-tertiary);
   cursor: pointer;
 }
-.kbdHint { font-size: 10px; color: var(--color-text-dim); }
+.kbdHint { font-size: 11px; color: var(--color-text-tertiary); }
 
 /* ---- diff rows ---- */
 .unifiedDiff,
 .splitDiff {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.65;
   padding-bottom: 24px;
 }
@@ -288,8 +286,8 @@
   align-self: stretch;
   text-align: right;
   padding-right: 8px;
-  color: var(--color-text-dim);
-  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+  font-size: 11.5px;
   background: var(--color-bg-container);
   border-right: 1px solid var(--color-border-secondary);
   user-select: none;
@@ -299,7 +297,7 @@
   flex-shrink: 0;
   text-align: center;
   user-select: none;
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
 }
 .lineContent {
   padding: 0 10px 0 2px;
@@ -308,22 +306,22 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.addRow { background: rgba(52, 211, 153, 0.09); }
+.addRow { background: rgb(var(--rgb-success) / 0.09); }
 .addRow .lineSign { color: var(--color-success); }
-.delRow { background: rgba(248, 113, 113, 0.09); }
+.delRow { background: rgb(var(--rgb-error) / 0.09); }
 .delRow .lineSign { color: var(--color-error); }
 .hunkRow,
 .hunkRowSplit {
   background: var(--color-bg-elevated);
   color: var(--color-info);
-  font-size: 11px;
+  font-size: 12px;
   padding: 3px 14px;
   white-space: pre;
 }
 .emptyPatch {
   padding: 24px;
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 /* split view */
@@ -369,7 +367,7 @@
   border: none;
   color: var(--color-text);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
   padding: 8px 10px;
   resize: vertical;
   outline: none;
@@ -390,21 +388,21 @@
   border-bottom: 1px solid var(--color-border-secondary);
 }
 .commentLoc {
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--color-primary-light);
   font-family: var(--font-mono);
 }
 .commentDelete {
   background: none;
   border: none;
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
 }
 .commentDelete:hover { color: var(--color-error); }
 .commentText {
   padding: 7px 10px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-text-secondary);
   line-height: 1.5;
 }
@@ -412,7 +410,7 @@
 .smallBtn {
   padding: 3px 10px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 12px;
   border: 1px solid var(--color-border);
   background: var(--color-bg-elevated);
   color: var(--color-text);
@@ -421,7 +419,7 @@
 .smallBtnPrimary {
   background: var(--color-primary-dim);
   border-color: var(--color-primary);
-  color: #fff;
+  color: var(--color-text);
 }
 .smallBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -437,7 +435,7 @@
 }
 .commentCount {
   color: var(--color-text-tertiary);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -451,10 +449,10 @@
   border-radius: 8px;
   padding: 7px 11px;
   color: var(--color-text);
-  font-size: 12px;
+  font-size: 13px;
   outline: none;
 }
-.overallInput::placeholder { color: var(--color-text-dim); }
+.overallInput::placeholder { color: var(--color-text-tertiary); }
 .overallInput:focus { border-color: var(--color-primary); }
 .dangerBtn,
 .approveBtn {
@@ -463,20 +461,20 @@
   gap: 6px;
   padding: 6px 14px;
   border-radius: 7px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
 .dangerBtn {
   background: transparent;
-  border: 1px solid rgba(248, 113, 113, 0.4);
+  border: 1px solid rgb(var(--rgb-error) / 0.4);
   color: var(--color-error);
 }
 .dangerBtn:hover { border-color: var(--color-error); }
 .approveBtn {
   background: var(--color-primary-dim);
   border: 1px solid var(--color-primary);
-  color: #fff;
+  color: var(--color-text);
 }
 .approveBtn:hover { background: var(--color-primary); }

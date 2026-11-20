@@ -1,6 +1,6 @@
 from hypergolic.contrib.tools.activate_skill import activate_skill_tool
-from hypergolic.contrib.tools.list_skills import list_skills_tool
 from hypergolic.contrib.tools.apropos import apropos_tool
+from hypergolic.contrib.tools.ask_user import ask_user_tool
 from hypergolic.contrib.tools.harness_validate import validate_harness_tool
 from hypergolic.contrib.tools.reload_harness import reload_harness_tool
 from hypergolic.contrib.tools.restart import restart_tool
@@ -10,7 +10,7 @@ from hypergolic.contrib.tools.restart import restart_tool
 #: universal because it is how a session finds the rest of its capability; a
 #: role that omitted it would leave the agent with only the one-line index and
 #: no way down into the detail.
-UNIVERSAL_TOOLS = [apropos_tool, activate_skill_tool, list_skills_tool]
+UNIVERSAL_TOOLS = [apropos_tool, activate_skill_tool, ask_user_tool]
 
 HARNESS_ENGINEER_TOOLS = [
     validate_harness_tool,

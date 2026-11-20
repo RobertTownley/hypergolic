@@ -4,11 +4,12 @@ import projectsReducer from "./projectsSlice";
 import sessionsReducer from "./sessionsSlice";
 import messagesReducer from "./messagesSlice";
 import workspaceReducer from "./workspaceSlice";
-import uiReducer from "./uiSlice";
+import uiReducer, { storeLedgerMode } from "./uiSlice";
 import mcpReducer from "./mcpSlice";
 import analyticsReducer from "./analyticsSlice";
 import reviewReducer from "./reviewSlice";
 import harnessReducer from "./harnessSlice";
+import catalogReducer from "./catalogSlice";
 import { dedupeTracker } from "./dedupeThunk";
 import { focusListener } from "./focusListener";
 import { eventsListener } from "./eventsListener";
@@ -23,12 +24,21 @@ export const reducers = {
   analytics: analyticsReducer,
   review: reviewReducer,
   harness: harnessReducer,
+  catalog: catalogReducer,
 };
 
 export const store = configureStore({
   reducer: reducers,
   middleware: (getDefault) =>
     getDefault().prepend(focusListener.middleware, eventsListener.middleware).concat(dedupeTracker),
+});
+
+let storedMode = store.getState().ui.ledgerMode;
+store.subscribe(() => {
+  const mode = store.getState().ui.ledgerMode;
+  if (mode === storedMode) return;
+  storedMode = mode;
+  storeLedgerMode(mode);
 });
 
 export type RootState = ReturnType<typeof store.getState>;

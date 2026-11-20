@@ -19,7 +19,7 @@
 }
 
 .trigger:hover:not(:disabled) {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
 }
 
 .trigger:disabled {
@@ -28,19 +28,19 @@
 }
 
 .value {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--color-primary-light);
+  color: var(--color-text);
   font-family: var(--font-mono);
 }
 
 .caret {
-  font-size: 9px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
 }
 
 .spinner {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-primary-light);
 }
 
@@ -81,7 +81,7 @@
   border: none;
   border-bottom: 1px solid var(--color-border-secondary);
   color: var(--color-text);
-  font-size: 12px;
+  font-size: 13px;
   font-family: var(--font-mono);
   outline: none;
   box-sizing: border-box;
@@ -100,7 +100,7 @@
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   font-family: var(--font-mono);
   color: var(--color-text);
   text-align: left;
@@ -108,16 +108,16 @@
 }
 
 .item:hover {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
 }
 
 .itemActive {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
   color: var(--color-primary-light);
 }
 
 .itemIcon {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-tertiary);
   flex-shrink: 0;
 }
@@ -125,7 +125,7 @@
 .empty {
   display: block;
   padding: 8px 14px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-tertiary);
   font-style: italic;
 }
@@ -150,7 +150,7 @@
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
   color: var(--color-text);
-  font-size: 12px;
+  font-size: 13px;
   font-family: var(--font-mono);
   outline: none;
 }
@@ -167,9 +167,9 @@
   background: var(--color-primary);
   border: none;
   border-radius: var(--radius-sm);
-  color: #fff;
+  color: var(--color-on-primary);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
   transition: opacity 0.1s;
 }
 

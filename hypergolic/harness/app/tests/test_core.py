@@ -1,9 +1,11 @@
 """Tests for hypergolic.harness.app.core."""
 
+from datetime import time
 from unittest.mock import patch
 
 import pytest
 
+from hypergolic.config.models import WorkingHours
 from hypergolic.enums import ModelTier
 from hypergolic.harness.app.core import App
 from hypergolic.harness.primitives.bundles import Role
@@ -137,3 +139,23 @@ def test_call_delegates_to_run_app():
         app = App()
         app()
     mock.assert_called_once_with(app)
+
+
+def test_working_hours_accepts_list():
+    hours = WorkingHours(start=time(12), end=time(17))
+    assert App(working_hours=[hours]).working_hours == (hours,)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [[], WorkingHours(start=time(12), end=time(17)), (w for w in ["12:00"])],
+    ids=["empty", "bare-window", "generator-of-non-windows"],
+)
+def test_working_hours_rejects_empty_or_bare_window(value):
+    with pytest.raises(ValueError):
+        App(working_hours=value)
+
+
+def test_working_hours_accepts_generator():
+    hours = WorkingHours(start=time(12), end=time(17))
+    assert App(working_hours=(w for w in [hours])).working_hours == (hours,)

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
-from hypergolic.dispatch.runner import CONCLUDE_INSTRUCTION, dispatch, send_turn
+from hypergolic.dispatch.runner import dispatch, send_turn
 from hypergolic.dispatch.state import (
     DispatchResult,
     _child_to_parent,
@@ -24,6 +24,17 @@ from hypergolic.sessions.operations import load_session
 
 
 _FAKE_CHILD_PAYLOAD = {"id": "child-x", "role": "worker"}
+
+
+@pytest.fixture(autouse=True)
+def _no_sandbox_provisioning():
+    # Child sessions schedule workspace provisioning on a background thread;
+    # stub the sandbox step so it never reaches docker.
+    with patch(
+        "hypergolic.sandbox.manager.repo_creation.provision_session_repos",
+        new=AsyncMock(),
+    ):
+        yield
 
 
 def _clear():
@@ -192,7 +203,7 @@ async def test_dispatch_creates_child_and_awaits_result(tmp_path, monkeypatch):
 
 
 @pytest.mark.timeout(10)
-async def test_dispatch_appends_conclude_instruction(tmp_path, monkeypatch):
+async def test_dispatch_stores_prompt_verbatim(tmp_path, monkeypatch):
     _clear()
 
     app = App()
@@ -234,8 +245,7 @@ async def test_dispatch_appends_conclude_instruction(tmp_path, monkeypatch):
         role="worker",
     )
 
-    assert len(received_prompts) == 1
-    assert CONCLUDE_INSTRUCTION in received_prompts[0]
+    assert received_prompts == ["Base prompt"]
 
 
 def _git_repo(path):
@@ -275,7 +285,7 @@ async def test_dispatch_no_wait_returns_started_without_future(tmp_path, monkeyp
     assert result.child_session_id
     child = load_session(result.child_session_id)
     assert child.parent_id == "parent-nw"
-    assert CONCLUDE_INSTRUCTION not in (child.dispatch_prompt or "")
+    assert child.dispatch_prompt == "Base"
 
 
 @pytest.mark.timeout(10)

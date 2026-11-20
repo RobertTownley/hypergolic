@@ -7,6 +7,7 @@ const BUSY_STATUSES: Set<SessionStatus> = new Set([
   "tool_use",
   "truncating",
   "awaiting_approval",
+  "awaiting_input",
 ]);
 
 const TERMINAL_STATUSES: Set<SessionStatus> = new Set([

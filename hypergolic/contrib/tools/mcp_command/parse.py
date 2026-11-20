@@ -24,6 +24,8 @@ ACTIONS = ("list", "activate", "deactivate", "schema", "exec")
 #: may open a browser for OAuth), and ``exec`` defers to the harness' policy.
 _READ_ONLY = {"list", "schema"}
 
+_ALIASES = {"call": "exec"}
+
 
 class McpInput(InputSchema):
     action: Literal["list", "activate", "deactivate", "schema", "exec"]
@@ -107,10 +109,18 @@ def _align_to_schema(
 
 
 
+EXEC_USAGE = "mcp exec <server> <tool> [--field=value ...] ['{json}']"
+
+
+def _asks_for_help(tokens: list[str]) -> bool:
+    return any(token in ("--help", "-h") for token in tokens)
+
+
 def parse_mcp(args: list[str]) -> McpInput:
     if not args:
         raise UsageError(f"expects a subcommand ({', '.join(ACTIONS)}).")
     action, *rest = args
+    action = _ALIASES.get(action, action)
     if action not in ACTIONS:
         raise UsageError(f"unknown subcommand {action!r}; expected one of {', '.join(ACTIONS)}.")
 
@@ -127,10 +137,13 @@ def parse_mcp(args: list[str]) -> McpInput:
             raise UsageError("`schema` expects a server and a tool name.")
         payload["server"], payload["tool"] = rest
     else:
-        if len(rest) < 2:
-            raise UsageError("`exec` expects a server, a tool name, then arguments.")
+        if len(rest) < 2 or _asks_for_help(rest[:2]):
+            raise UsageError(f"`exec` expects a server, a tool name, then arguments: {EXEC_USAGE}")
         payload["server"], payload["tool"] = rest[0], rest[1]
-        payload["arguments"], payload["literal"] = _arguments(rest[2:])
+        if _asks_for_help(rest[2:]):
+            payload["action"] = "schema"
+        else:
+            payload["arguments"], payload["literal"] = _arguments(rest[2:])
     try:
         return McpInput.model_validate(payload)
     except ValidationError as exc:

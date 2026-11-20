@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 
 import pytest
 
@@ -126,6 +127,51 @@ async def test_ask_without_a_parent_is_denied():
     assert not response.approved and human.asked == []
 
 
+def _question(rid: str = "q1", conducted: bool = False) -> ApprovalRequest:
+    return ApprovalRequest(
+        request_id=rid, tool_name="ask_user", session_id=CHILD, delegated=True, conducted=conducted,
+        tool_input={}, question={"text": "Which?", "options": ["A", "B"]},
+    )
+
+
+async def test_parent_answers_a_question():
+    task, pending = await _pending(_question(), Human())
+    described = approval_delegate.describe(pending)
+    assert "asking you a question" in described and "- A" in described
+    assert approval_delegate.answer("q1", PARENT, "answer", "A") is None
+    response = await task
+    assert (response.answer, response.answered_by) == ("A", "parent")
+
+
+async def test_conductor_answers_as_the_user():
+    task, _ = await _pending(_question(conducted=True), Human())
+    approval_delegate.answer("q1", PARENT, "answer", "B")
+    assert (await task).answered_by == "user"
+
+
+@pytest.mark.parametrize("outcome, message", [("approve", "x"), ("mock", "x"), ("answer", "")])
+async def test_a_question_takes_only_a_non_empty_answer_or_escalate(outcome, message):
+    task, _ = await _pending(_question(), Human())
+    assert approval_delegate.answer("q1", PARENT, outcome, message) is not None
+    approval_delegate.close(CHILD)
+    await task
+
+
+async def test_escalated_question_goes_to_the_human():
+    human = Human()
+    task, _ = await _pending(_question(), human)
+    approval_delegate.answer("q1", PARENT, "escalate")
+    await task
+    assert [r.request_id for r in human.asked] == ["q1"]
+
+
+async def test_answer_is_refused_for_an_approval():
+    task, _ = await _pending(_req(), Human())
+    assert "answer is for questions" in (approval_delegate.answer("r1", PARENT, "answer", "x") or "")
+    approval_delegate.close(CHILD)
+    await task
+
+
 # ── dispatch returns early, resume waits again ───────────────────
 
 
@@ -147,3 +193,50 @@ async def test_wait_on_child_returns_for_an_approval_then_for_the_conclusion():
     second = await runner.wait_on_child(CHILD)
     assert second.outcome == "success" and second.child_session_id == CHILD
     assert not approval_delegate.can_delegate(CHILD)
+
+
+# ── relay to the conductor ───────────────────────────────────────
+
+
+HELPER = "helper-1"
+CONDUCTOR = "conductor-1"
+
+
+@pytest.fixture
+def _relay_clean():
+    yield
+    approval_delegate.close(HELPER)
+    _child_to_parent.pop(HELPER, None)
+
+
+async def test_a_helper_of_a_conducted_child_asks_the_conductor(_relay_clean):
+    inbox = approval_delegate.open_inbox(CHILD, BRANCH)
+    _child_to_parent[CHILD] = CONDUCTOR
+    _child_to_parent[HELPER] = CHILD
+    approval_delegate.open_relay(HELPER, BRANCH, CONDUCTOR, CHILD)
+    assert approval_delegate.inbox_for(HELPER) is None
+    assert approval_delegate.can_delegate(HELPER)
+
+    req = replace(_req(tool="mcp", rid="r2"), session_id=HELPER)
+    task = asyncio.ensure_future(approval_delegate.ask(req, Human()))
+    pending = await inbox.get()
+    assert pending.child_id == HELPER and approval_delegate.waiter_of("r2") == CHILD
+
+    assert "not from one of your children" in (approval_delegate.answer("r2", CHILD, "deny") or "")
+    assert approval_delegate.answer("r2", CONDUCTOR, "mock", result="[]") is None
+    assert (await task).mock_result == "[]"
+
+
+async def test_a_helper_with_no_live_conducted_parent_gets_no_inbox(_relay_clean):
+    approval_delegate.open_relay(HELPER, BRANCH, CONDUCTOR, CHILD)
+    assert not approval_delegate.can_delegate(HELPER)
+
+
+async def test_a_nested_helper_relays_to_the_same_conducted_child(_relay_clean):
+    approval_delegate.open_inbox(CHILD, BRANCH)
+    approval_delegate.open_relay(HELPER, BRANCH, CONDUCTOR, CHILD)
+    approval_delegate.open_relay("helper-2", BRANCH, CONDUCTOR, HELPER)
+    try:
+        assert approval_delegate.relay_target("helper-2") == CHILD
+    finally:
+        approval_delegate.close("helper-2")

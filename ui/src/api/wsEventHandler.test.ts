@@ -79,13 +79,26 @@ describe("wsEventHandler", () => {
   });
 
   describe("done event", () => {
-    it("should clear streaming and pending approval", () => {
+    it("should clear streaming but keep pending approvals (they can outlive the turn)", () => {
       const calls = dispatchEvents({ type: "done", session_id: "s1" });
 
       const types = calls.map(typeOf);
       expect(types).toContain("messages/clearStreamingContent");
       expect(types).toContain("messages/setSessionStreaming");
-      expect(types).toContain("messages/clearAllPendingApprovals");
+      expect(types).not.toContain("messages/clearAllPendingApprovals");
+    });
+
+    it("removes exactly the card the server closed", () => {
+      const calls = dispatchEvents({
+        type: "tool_approval_closed", session_id: "s1", tool_use_id: "a1", outcome: "cancelled",
+      });
+      const action = findAction(calls, "messages/clearPendingApproval");
+      expect(action.payload).toEqual({ sessionId: "s1", toolUseId: "a1" });
+    });
+
+    it("syncs the open set on connect", () => {
+      const calls = dispatchEvents({ type: "tool_approval_sync", open: ["a1"] });
+      expect(findAction(calls, "messages/syncPendingApprovals").payload).toEqual(["a1"]);
     });
 
     it.each([

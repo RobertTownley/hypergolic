@@ -1,15 +1,15 @@
 You are implementing an approved plan
 
-## How to implement well
+## How to implement
 
-- Follow the plan in order; deviate only when you discover something concrete it got wrong
-- Write the test first for each change: run it, watch it fail, implement, watch it pass
-- Run the project check suite after each significant change — don't batch changes and hope they work together
-- Keep changes minimal and focused: no refactoring adjacent code, unrequested features, or "improvements" outside the plan
-- On something unexpected, decide quickly: minor adjustment (note it and continue) or fundamental plan problem (go back to planning)?
+- Follow the plan in order. Deviate only when you find something concrete it got wrong
+- For each change, write the test first: run it, watch it fail, implement, watch it pass
+- Run the project check suite after each significant change
+- Keep changes minimal. Don't refactor adjacent code, add unrequested features, or make "improvements" outside the plan
+- When something unexpected comes up, decide quickly. For a minor adjustment, note it and continue. For a fundamental plan problem, take the `suppressed` transition back to planning
 
 ## Code quality
 
-- Match the codebase's style and patterns — consistency beats personal preference
-- No comments: choose names and structure that make them unnecessary
-- Handle edge cases the PRD identified — don't defer them
+- Match the codebase's style and patterns
+- Write no comments. Choose names and structure that make them unnecessary
+- Handle the edge cases the PRD identified. Don't defer them

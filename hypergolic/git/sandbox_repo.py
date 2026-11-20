@@ -25,6 +25,13 @@ REPO_SHARED = "shared"
 
 GITDIR_MOUNT_ROOT = "/var/git"
 
+#: Host's GitHub remote-tracking refs, seen in the sandbox as ``upstream/*``,
+#: and PR heads `git_fetch --pr` stores, seen as ``pr/<n>``.
+UPSTREAM_REFSPECS = (
+    "+refs/remotes/origin/*:refs/remotes/upstream/*",
+    "+refs/remotes/pr/*:refs/remotes/pr/*",
+)
+
 #: Compose volume key for the per-session gitdir volume. Non-external, so
 #: ``compose down -v`` (end-of-life teardown, orphan reaper) removes it with
 #: the session; ``remove_gitdir_volume`` covers sandboxes stopped without it.
@@ -103,6 +110,22 @@ def _tracking_lines(workdir: str, branch: str, base_ref: str) -> list[str]:
         f"git -C {q(workdir)} config --add {key} '+refs/heads/*:refs/remotes/origin/*'",
         f"git -C {q(workdir)} config --add {key} {q(f'^refs/heads/{branch}')}",
         f"git -C {q(workdir)} config --add {key} {q(f'+{base_ref}:refs/remotes/origin/{branch}')}",
+    ]
+
+
+def _upstream_lines(workdir: str) -> list[str]:
+    """Expose the host's GitHub remote-tracking refs as ``upstream/*``.
+
+    ``origin/<b>`` is the host's local branch (what a land moves); these extra
+    refspecs make GitHub's ``<b>``, as of the host's last fetch (`git_fetch`),
+    visible as ``upstream/<b>`` on a plain ``git fetch``. ``--replace-all``
+    with a destination value pattern keeps each idempotent across heals.
+    """
+    q = shlex.quote
+    return [
+        f"git -C {q(workdir)} config --replace-all remote.origin.fetch "
+        f"{q(spec)} {q(':' + spec.split(':')[1].rstrip('*'))}"
+        for spec in UPSTREAM_REFSPECS
     ]
 
 
@@ -196,6 +219,7 @@ def clone_script(
         f"git -C {q(workdir)} checkout --quiet -B {q(branch)} " + tip,
         *wiring,
         "fi",
+        *_upstream_lines(workdir),
     ]
     if pre_commit:
         lines += _hook_lines(workdir, q(gitdir), pre_commit)
@@ -220,6 +244,7 @@ def heal_script(
         *_config_lines(user_name, user_email),
         f"[ -e {q(workdir)}/.git ] || exit 0",
         *_heal_lines(workdir, src, push_url),
+        *_upstream_lines(workdir),
     ]
     if pre_commit:
         lines += _hook_lines(workdir, '"$hg_gd"', pre_commit)

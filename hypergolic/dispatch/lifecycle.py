@@ -44,10 +44,11 @@ async def auto_conclude_if_needed(
 ) -> bool:
     """Resolve a pending dispatch when the child ended its turn without conclude.
 
-    send_turn children stay live (interactive drivers treat this as "agent is
-    awaiting the next user message"). dispatch() children are finalized with
-    the full conclude lifecycle — status, worktree, sandboxes — so they don't
-    linger as open sessions.
+    The parent gets outcome "ended_turn" with the child's last message: the
+    child may be asking a question or may have stopped short. It stays live for
+    `dispatch --reply`/`--conclude`, unless it is in _finalize_on_auto_conclude
+    (internal callers that cannot reply), which gets the full conclude lifecycle
+    — status, worktree, sandboxes — so it doesn't linger as an open session.
     """
     if not parent_id:
         return False
@@ -60,7 +61,7 @@ async def auto_conclude_if_needed(
         f"Child session ({session_id}) ended its turn without calling conclude. "
         f"Final message content:\n{final_text}"
     )
-    logger.warning("Auto-concluding child session %s (parent: %s)", session_id, parent_id)
+    logger.info("Child session %s ended its turn without conclude (parent: %s)", session_id, parent_id)
 
     finalize = session_id in _finalize_on_auto_conclude
     surviving_branch = (
@@ -70,7 +71,7 @@ async def auto_conclude_if_needed(
     resolved = resolve_dispatch(
         session_id,
         DispatchResult(
-            outcome="success",
+            outcome="ended_turn",
             conclusion=conclusion,
             auto_concluded=True,
             reply_text=final_text,
@@ -134,7 +135,7 @@ async def _teardown_for_auto_conclude(session_id: str) -> str | None:
 def fail_dispatch_if_child(session_id: str, error_detail: str, broadcast: BroadcastFn) -> bool:
     """Fail the parent's dispatch of *session_id*, then end the child the way
     ``dispatch --conclude`` does (worktree, host refs, unused pin branch),
-    keeping its ERROR status. A conducted child stays live for ``dispatch --reply``."""
+    keeping its ERROR status. A conducted child stays live for ``evaluate --reply``."""
     from hypergolic.dispatch.child_end import end_child  # cycle
 
     parent_id = _child_to_parent.get(session_id)
@@ -143,7 +144,7 @@ def fail_dispatch_if_child(session_id: str, error_detail: str, broadcast: Broadc
     conclusion = f"Child session ({session_id}) failed with error: {error_detail}"
     logger.warning("Failing child dispatch %s (parent: %s): %s", session_id, parent_id, error_detail)
     resolved = resolve_dispatch(session_id, DispatchResult(outcome="failure", conclusion=conclusion))
-    if load_conducted_by(session_id) is not None:
+    if load_conducted_by(session_id) == parent_id:
         return resolved
     task = asyncio.get_running_loop().create_task(
         end_child(session_id, broadcast, status=SessionStatus.ERROR),

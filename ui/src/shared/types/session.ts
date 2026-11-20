@@ -10,6 +10,7 @@ export type SessionStatus =
   | "tool_use"
   | "truncating"
   | "awaiting_approval"
+  | "awaiting_input"
   | "error"
   | "concluding"
   | "concluded"

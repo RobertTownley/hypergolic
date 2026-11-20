@@ -25,7 +25,7 @@
 
 .groupExpand {
   font-size: var(--font-xs);
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
   width: 14px;
   display: flex;
   align-items: center;
@@ -41,16 +41,14 @@
 .groupLabel {
   font-size: var(--font-sm);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   color: var(--color-text-secondary);
 }
 
 .groupCount {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  color: var(--color-text-dim);
-  background: rgba(148, 163, 184, 0.08);
+  color: var(--color-text-tertiary);
+  background: var(--color-hover);
   padding: 1px 6px;
   border-radius: var(--radius-lg);
 }
@@ -79,12 +77,12 @@
 }
 
 .toolLine:hover {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
 }
 
 .expandIcon {
-  font-size: 8px;
-  color: var(--color-text-dim);
+  font-size: 11px;
+  color: var(--color-text-tertiary);
   width: 12px;
   flex-shrink: 0;
   display: flex;
@@ -92,7 +90,7 @@
 }
 
 .toolName {
-  font-size: var(--font-md);
+  font-size: var(--font-base);
   font-weight: 600;
   color: var(--color-text);
   font-family: var(--font-mono);
@@ -103,14 +101,14 @@
 .toolId {
   font-size: var(--font-xs);
   font-weight: 400;
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
   opacity: 0.7;
 }
 
 .toolTokens {
   font-size: var(--font-xs);
   font-weight: 400;
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
   opacity: 0.7;
 }
 
@@ -171,12 +169,12 @@
 .paramName {
   font-family: var(--font-mono);
   font-weight: 600;
-  color: #c4b5fd;
+  color: var(--color-primary-light);
 }
 
 .paramOptional {
-  color: var(--color-text-dim);
-  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-size: 11px;
 }
 
 .paramType {
@@ -187,8 +185,8 @@
 
 .paramDefault {
   font-family: var(--font-mono);
-  color: var(--color-text-dim);
-  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-size: 11px;
 }
 
 .paramDesc {

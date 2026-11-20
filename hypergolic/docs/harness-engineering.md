@@ -10,7 +10,7 @@ At its most basic, an agentic LLM call has a few simple components:
 
 As we've learned more about how to work with agents, other somewhat-resilient constructs have emerged as useful ways of structuring agentic interaction. Atop `prompts` and `tools` from the schema above, Hypergolic offers a few other building blocks that are a helpful way to think about your agent's operations. Those other blocks are `projects`, `skills`, `roles`, `sandboxes`, and `workflows` which we'll briefly explore here.
 
-Guidance on advanced configuration of each of these can be found in [Advanced Usage](hypergolic/docs/advanced/README.md).
+Guidance on advanced configuration of each of these can be found in [Advanced Usage](advanced-usage.md).
 
 ## Projects
 
@@ -175,7 +175,9 @@ app.register_workflow(product_ideation)
 
 ```
 
-# OLDER
+## Example requests
+
+Start a harness session and describe the change you want. For example:
 
 **Tune an approval policy**
 
@@ -201,10 +203,12 @@ The fastest entry point: press `C` on any approval prompt to open a harness sess
 
 The built-in `optimize-config` workflow does a structured pass over your prompts, tools, skills, and workflows and proposes improvements.
 
-- [Configuration](configuration.md) — Full `main.py`, project, and prompt reference
-- [Tools](tools.md) — The command surface and approval model
-- [Advanced Usage](advanced-usage.md) — Custom tools, sandboxes, MCP, headless runs
-
 ## Conclusion
 
 Even if you rarely author these utilities by hand, it's helpful to see what the agent has available for its own configuration.
+
+## Related
+
+- [Configuration](configuration.md) — Full `main.py`, project, and prompt reference
+- [Tools](tools.md) — The command surface and approval model
+- [Advanced Usage](advanced-usage.md) — Custom tools, sandboxes, MCP, headless runs

@@ -23,8 +23,8 @@ function TokensTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{ background: "#1a1a2e", border: "1px solid #2a2a3e", borderRadius: 6, padding: "8px 12px", fontSize: 11 }}>
-      <div style={{ color: "#94a3b8", marginBottom: 4 }}>{label}</div>
+    <div style={{ background: "var(--color-bg-elevated)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "8px 12px", fontSize: 12 }}>
+      <div style={{ color: "var(--color-text-secondary)", marginBottom: 4 }}>{label}</div>
       {payload.map((p) => (
         <div key={p.name} style={{ color: p.color, display: "flex", justifyContent: "space-between", gap: 12 }}>
           <span>{p.name}</span>
@@ -42,14 +42,14 @@ export function TokensChart({ data }: { data: TimeseriesPoint[] }) {
       <div className={styles.chartContainer}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
-            <XAxis dataKey="period" tick={{ fill: "#3a3a4e", fontSize: 10 }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fill: "#3a3a4e", fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={formatTokens} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-secondary)" />
+            <XAxis dataKey="period" tick={{ fill: "var(--color-text-tertiary)", fontSize: 11 }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fill: "var(--color-text-tertiary)", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={formatTokens} />
             <Tooltip content={<TokensTooltip />} />
-            <Bar dataKey="input_tokens" name="Input" stackId="a" fill="#6366f1" isAnimationActive={false} />
-            <Bar dataKey="output_tokens" name="Output" stackId="a" fill="#818cf8" isAnimationActive={false} />
-            <Bar dataKey="cache_write_tokens" name="Cache Write" stackId="a" fill="#a5b4fc" isAnimationActive={false} />
-            <Bar dataKey="cache_read_tokens" name="Cache Read" stackId="a" fill="#c7d2fe" isAnimationActive={false} />
+            <Bar dataKey="input_tokens" name="Input" stackId="a" fill="var(--color-primary)" isAnimationActive={false} />
+            <Bar dataKey="output_tokens" name="Output" stackId="a" fill="var(--color-accent)" isAnimationActive={false} />
+            <Bar dataKey="cache_write_tokens" name="Cache write" stackId="a" fill="var(--color-primary-light)" isAnimationActive={false} />
+            <Bar dataKey="cache_read_tokens" name="Cache read" stackId="a" fill="var(--color-primary-dim)" isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>

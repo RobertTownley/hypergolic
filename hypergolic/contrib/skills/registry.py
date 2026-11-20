@@ -1,19 +1,21 @@
 from hypergolic.contrib import contrib_path
 from hypergolic.contrib.tools.history import history_tool
 from hypergolic.contrib.tools.mcp_command import mcp_command
-from hypergolic.contrib.tools.git_sync import git_fetch_tool
+from hypergolic.contrib.tools.git_sync import git_fetch_tool, git_sync_tool
+from hypergolic.contrib.tools.host_resources import host_resources_skill
 from hypergolic.contrib.tools.pull_request import pull_request_tool
 from hypergolic.contrib.tools.readiness import readiness_probes_tool
 from hypergolic.contrib.tools.review import ReviewTool
 from hypergolic.contrib.tools.traces import traces_tool
 from hypergolic.contrib.tools.registry import HARNESS_ENGINEER_TOOLS
+from hypergolic.contrib.tools.server import server_doctor_tool, server_logs_tool
 from hypergolic.harness.primitives.bundles import Skill
 
 harness_mcp_skill = Skill(
     id="harness-mcp",
     tags=["mcp", "model-context-protocol", "server", "approval-policy", "integration"],
     name="Harness MCP",
-    description="Configure MCP servers and write an mcp_approval_policy to auto-approve safe calls while keeping destructive operations gated",
+    description="Add or configure an MCP server and its approval policy",
     prompt_path=contrib_path("prompts/skills/harness-mcp.md"),
 )
 
@@ -21,7 +23,7 @@ manage_mcp_skill = Skill(
     id="mcp",
     tags=["mcp", "model-context-protocol", "external-tool", "server", "integration", "vendor"],
     name="Manage MCP Servers",
-    description="List, enable, or disable MCP servers for this session",
+    description="Call tools on external services through MCP servers",
     # One command whose subcommands read a server's tool list at call time, so
     # enabling a server changes files in /tools rather than anything the model
     # was sent — the prompt prefix stays cached.
@@ -33,7 +35,7 @@ history_skill = Skill(
     tags=["sql", "database", "analytics", "telemetry", "sessions", "transcripts",
         "approvals", "usage", "evidence"],
     name="History",
-    description="Read-only SQL access to Hypergolic's own DB (sessions, messages, tool_approvals, …)",
+    description="Query Hypergolic's own DB of sessions, messages, and tool calls",
     tools=[history_tool],
 )
 
@@ -59,10 +61,14 @@ harness_performance_skill = Skill(
     tags=["performance", "slow", "latency", "telemetry", "tracing", "opentelemetry",
         "grafana", "profiling", "tool-calls", "database"],
     name="Harness Performance",
-    description="See where Hypergolic spends time — sessions, turns, model calls, tools, sandbox commands, DB — from its own traces, logs, and metrics",
+    description="Find where Hypergolic spends time, from its own traces, logs, and metrics. Activate when sessions, tools, or the machine are slow",
     prompt_path=contrib_path("prompts/skills/harness-performance.md"),
     tools=[traces_tool],
-    skills=[harness_performance_investigating_skill, harness_performance_instrumenting_skill],
+    skills=[
+        harness_performance_investigating_skill,
+        harness_performance_instrumenting_skill,
+        host_resources_skill,
+    ],
 )
 
 harness_checkup_skill = Skill(
@@ -70,7 +76,7 @@ harness_checkup_skill = Skill(
     tags=["checkup", "verify", "readiness", "probe", "scorecard", "end-to-end",
         "sandbox", "hang", "broken", "diagnose"],
     name="Harness Checkup",
-    description="Verify a project's harness works end-to-end (tiered readiness probes with a scorecard) and diagnose sandboxes that hang, fail to start, or misbehave",
+    description="Verify a project works end-to-end, or diagnose a sandbox that hangs, won't start, or misbehaves",
     prompt_path=contrib_path("prompts/skills/harness-checkup.md"),
     tools=[readiness_probes_tool],
 )
@@ -79,7 +85,7 @@ harness_sandbox_skill = Skill(
     id="harness-sandbox",
     tags=["sandbox", "container", "docker", "mount", "port", "egress", "compose"],
     name="Harness Sandbox",
-    description="Configure a project's containerized sandbox — the ProjectSandbox model, the container exec model, the /app mount, dynamic exposed ports, and project-level egress",
+    description="Configure a project's sandbox: image, containers, mounts, ports, egress",
     prompt_path=contrib_path("prompts/skills/harness-sandbox.md"),
 )
 
@@ -90,14 +96,15 @@ troubleshooting_skill = Skill(
     name="Troubleshooting",
     description="Diagnose and durably fix your own tools, sandbox, or configuration. Activate when your tools don't work as expected",
     prompt_path=contrib_path("prompts/skills/troubleshooting.md"),
+    tools=[server_logs_tool, server_doctor_tool],
 )
 
 writing_prompts_skill = Skill(
     id="writing-prompts",
     tags=["prompt", "system-prompt", "instruction", "token-budget", "rewrite",
-        "description", "tags"],
+        "description", "tags", "style", "terminology", "audit"],
     name="Writing Prompts",
-    description="Author or revise any prompt content \u2014 token policing, retrieval-friendly descriptions and tags, keeping prompts true",
+    description="Activate before writing any prompt or user-facing text: skills, descriptions, help text, docs, tickets, PR descriptions",
     prompt_path=contrib_path("prompts/skills/writing-prompts.md"),
 )
 
@@ -105,7 +112,7 @@ writing_skill_prompts_skill = Skill(
     id="writing-skill-prompts",
     tags=["subskill", "progressive-disclosure", "split", "structure"],
     name="Writing Skill Prompts",
-    description="Shape a skill's prompt so agents read only the branch they need: parent maps, sub-skills per path",
+    description="Shape a skill's prompt so agents read only the branch they need: parent maps, subskills per path",
     prompt_path=contrib_path("prompts/skills/writing-skill-prompts.md"),
 )
 
@@ -113,7 +120,7 @@ creating_skills_skill = Skill(
     id="creating-skills",
     tags=["skill", "create-skill", "author", "register", "subskill"],
     name="Creating Skills",
-    description="Create, register, or override a skill and nest sub-skills",
+    description="Create, register, override, nest, or feature a skill",
     prompt_path=contrib_path("prompts/skills/creating-skills.md"),
     skills=[writing_skill_prompts_skill],
 )
@@ -123,7 +130,8 @@ harness_engineering_skill = Skill(
     tags=["harness", "configure", "tool", "skill", "role", "workflow", "project", "prompt",
         "self-improvement"],
     name="Harness Engineering",
-    description="Change your instance of Hypergolic itself \u2014 tools, skills, roles, workflows, prompts, sandboxes, and projects",
+    description="Activate before changing your Hypergolic instance: tools, skills, roles, workflows, prompts, sandboxes, projects",
+    featured=True,
     prompt_path=contrib_path("prompts/skills/harness-engineering.md"),
     tools=HARNESS_ENGINEER_TOOLS,
     skills=[
@@ -180,8 +188,8 @@ conducting_simulations_skill = Skill(
     tags=["eval", "simulation", "replay", "conduct", "mock", "approval"],
     name="Conducting Simulations",
     description=(
-        "Play the user and every conducted tool call in a running --eval child: "
-        "reply, approve, mock, deny, or run the call yourself and send back the result"
+        "Play the user and gated tools for a running `evaluate` child: "
+        "reply, approve, deny, mock, or run calls yourself"
     ),
     prompt_path=contrib_path("prompts/skills/conducting-simulations.md"),
     tools=[history_tool],
@@ -192,10 +200,8 @@ evaluation_skill = Skill(
     tags=["eval", "simulation", "replay", "benchmark", "model-comparison", "agent-performance"],
     name="Evaluation",
     description=(
-        "Conduct a simulated session: dispatch a child at past repo shas, "
-        "play the user and every gated tool, then compare it with the "
-        "source session. Read to test whether a harness change would have "
-        "changed how a past task went."
+        "Test whether a harness change would have changed a past session "
+        "by replaying it in a child at the old sha"
     ),
     prompt_path=contrib_path("prompts/skills/evaluation.md"),
     tools=[history_tool],
@@ -207,9 +213,8 @@ orchestration_skill = Skill(
     tags=["dispatch", "subagent", "child", "parallel", "delegate", "merge", "approval", "conduct"],
     name="Orchestration",
     description=(
-        "Split work across child sessions: dispatch them, answer their approval "
-        "requests (approve, deny, escalate, mock), merge their work into your "
-        "branch, and conclude them"
+        "Split work across child sessions: dispatch, answer their approvals, "
+        "merge their work, conclude them"
     ),
     prompt_path=contrib_path("prompts/skills/orchestration.md"),
     skills=[evaluation_skill],
@@ -251,12 +256,13 @@ git_skill = Skill(
     id="git",
     tags=["land", "merge", "pull-request", "pr", "branch", "commit", "version-control", "finish", "done"],
     name="Git",
-    description="Land finished work on a branch on the user's machine; publish it as a PR. Activate when a task is done",
+    description="Land finished work on the user's machine. Activate when a task is done",
+    featured=True,
     prompt_path=contrib_path("prompts/skills/git.md"),
     # `git` itself is universal (contrib/tools/registry.py); restating it here
     # would give a generalist session a second source for the id, and the skill
     # copy would silently beat an app-level `override_tool("git", ...)`.
-    tools=[ReviewTool, git_fetch_tool, pull_request_tool],
+    tools=[ReviewTool, git_fetch_tool, git_sync_tool, pull_request_tool],
     skills=[git_pr_skill, git_repos_skill],
 )
 
@@ -265,11 +271,12 @@ knowledge_base_skill = Skill(
     tags=["knowledge", "memory", "facts", "distill", "curate", "learnings",
         "preferences", "documentation"],
     name="Knowledge Base",
-    description="Capture and curate durable project/user knowledge in /shared/knowledge — what to record, how to keep it modular, discoverable, and current",
+    description="Save a fact future sessions need into the skill it belongs to, or a /shared note",
     prompt_path=contrib_path("prompts/skills/knowledge-base.md"),
 )
 
 REVIEWER_SKILLS = [
+    writing_prompts_skill,
     security_review_skill,
     performance_review_skill,
     code_conventions_skill,

@@ -7,6 +7,7 @@ import webbrowser
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from hypergolic.config.models import WorkingHours
 from hypergolic.enums import ModelTier
 from hypergolic.harness.app.state import get_app
 
@@ -21,9 +22,15 @@ class OpenUrlResponse(BaseModel):
     opened: bool
 
 
+class WorkingHoursConfig(BaseModel):
+    windows: list[WorkingHours]
+    message: str
+
+
 class SystemConfig(BaseModel):
     default_model_tier: ModelTier
     truncate_token_threshold: int
+    working_hours: WorkingHoursConfig | None = None
 
 
 @router.get("/config", response_model=SystemConfig)
@@ -33,6 +40,11 @@ def get_system_config() -> SystemConfig:
     return SystemConfig(
         default_model_tier=app.default_model_tier,
         truncate_token_threshold=app.truncate_token_threshold,
+        working_hours=(
+            None
+            if app.working_hours is None
+            else WorkingHoursConfig(windows=list(app.working_hours), message=app.working_hours_message)
+        ),
     )
 
 

@@ -1,10 +1,27 @@
 import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
 import type { CodeSelectionAttachment, CodeSelection, FileAttachment, ModelTier, SummaryRecallAttachment } from "@/types/api";
-import { fetchSystemConfig } from "@/api/system";
+import { fetchSystemConfig, type WorkingHoursConfig } from "@/api/system";
 import { FALLBACK_TRUNCATION_THRESHOLD } from "@/activity/constants";
 import { setActiveSession, concludeSession } from "@/store/sessionsSlice";
 
 export type LeftTab = "chat" | "sessions" | "git" | "files" | "help" | "projects" | "analytics" | "harness";
+
+export type LedgerMode = "summary" | "trace";
+
+export interface ForkNotice {
+  sourceId: string;
+  forkedId: string;
+}
+
+const LEDGER_MODE_KEY = "hypergolic.ledgerMode";
+
+function storedLedgerMode(): LedgerMode {
+  try {
+    return globalThis.localStorage?.getItem(LEDGER_MODE_KEY) === "summary" ? "summary" : "trace";
+  } catch {
+    return "trace";
+  }
+}
 
 let codeSelectionIdCounter = 0;
 let summaryRecallIdCounter = 0;
@@ -55,9 +72,13 @@ interface UIState {
   mountedTerminalSessions: string[];
   defaultModelTier: ModelTier | null;
   truncationThreshold: number | null;
+  workingHours: WorkingHoursConfig | null;
+  ledgerMode: LedgerMode;
+  forkNotice: ForkNotice | null;
 }
 
 const initialState: UIState = {
+  ledgerMode: storedLedgerMode(),
   leftTab: "git",
   leftPanelCollapsed: false,
   rightPanelCollapsed: false,
@@ -66,6 +87,8 @@ const initialState: UIState = {
   mountedTerminalSessions: [],
   defaultModelTier: null,
   truncationThreshold: null,
+  workingHours: null,
+  forkNotice: null,
 };
 
 function ensureDraft(state: UIState, sessionId: string): SessionDraft {
@@ -82,9 +105,11 @@ const uiSlice = createSlice({
     builder.addCase(loadSystemConfig.fulfilled, (state, action) => {
       state.defaultModelTier = action.payload.default_model_tier;
       state.truncationThreshold = action.payload.truncate_token_threshold;
+      state.workingHours = action.payload.working_hours;
     });
     builder.addCase(setActiveSession, (state, action) => {
       if (action.payload) state.leftTab = "git";
+      if (action.payload && action.payload === state.forkNotice?.forkedId) state.forkNotice = null;
     });
     // concludeSession fires only on server-confirmed conclude; a
     // conclude_error leaves the draft intact so the re-opened modal
@@ -105,6 +130,18 @@ const uiSlice = createSlice({
     },
     toggleRightPanel(state) {
       state.rightPanelCollapsed = !state.rightPanelCollapsed;
+    },
+    setLedgerMode(state, action: PayloadAction<LedgerMode>) {
+      state.ledgerMode = action.payload;
+    },
+    toggleLedgerMode(state) {
+      state.ledgerMode = state.ledgerMode === "trace" ? "summary" : "trace";
+    },
+    showForkNotice(state, action: PayloadAction<ForkNotice>) {
+      state.forkNotice = action.payload;
+    },
+    dismissForkNotice(state) {
+      state.forkNotice = null;
     },
     setDraftText(state, action: PayloadAction<{ sessionId: string; text: string }>) {
       ensureDraft(state, action.payload.sessionId).text = action.payload.text;
@@ -177,6 +214,21 @@ export const selectDefaultModelTier = (state: { ui: UIState }): ModelTier =>
 export const selectTruncationThreshold = (state: { ui: UIState }): number =>
   state.ui.truncationThreshold ?? FALLBACK_TRUNCATION_THRESHOLD;
 
+export const selectWorkingHours = (state: { ui: UIState }): WorkingHoursConfig | null =>
+  state.ui.workingHours;
+
+export const selectLedgerMode = (state: { ui: UIState }): LedgerMode => state.ui.ledgerMode;
+
+export const selectForkNotice = (state: { ui: UIState }): ForkNotice | null => state.ui.forkNotice;
+
+export function storeLedgerMode(mode: LedgerMode) {
+  try {
+    globalThis.localStorage?.setItem(LEDGER_MODE_KEY, mode);
+  } catch {
+    return;
+  }
+}
+
 export const selectDraft = (state: { ui: UIState }, sessionId: string | null): SessionDraft => {
   if (!sessionId) return emptyDraft;
   return state.ui.drafts[sessionId] ?? emptyDraft;
@@ -192,6 +244,10 @@ export const {
   toggleLeftPanel,
   setLeftPanelCollapsed,
   toggleRightPanel,
+  setLedgerMode,
+  toggleLedgerMode,
+  showForkNotice,
+  dismissForkNotice,
   setDraftText,
   setDraftWorkflow,
   setDraftFileAttachments,

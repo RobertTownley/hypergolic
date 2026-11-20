@@ -17,6 +17,7 @@ interface SessionsState {
 
 const ACTION_REQUIRED_STATUSES: Set<SessionStatus> = new Set([
   "awaiting_approval",
+  "awaiting_input",
   "error",
 ]);
 

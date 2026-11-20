@@ -63,25 +63,23 @@ def decide(command: Tool, parsed: BaseModel | None, session: Session) -> ToolApp
 
 async def record_invocation(
     session_id: str,
+    invocation_id: str,
     request_id: str,
-    command: Tool,
-    payload: dict,
+    decided_by: str,
     approved: bool,
     denial_reason: str | None,
 ) -> None:
-    """Persist every invocation, approved or not.
-
-    Auto-approved commands are reachable by any process in the sandbox, so the
-    audit row is the only evidence they ran at all.
+    """Auto-approved commands leave no approval row: their ``tool_invocations``
+    row is the evidence they ran.
     """
 
     # A synchronous DB write, off the loop the agent's turn is sharing.
     await asyncio.to_thread(
         record_approval,
         session_id=session_id,
-        tool_use_id=request_id,
-        tool_name=command.id,
-        tool_input=payload,
+        invocation_id=invocation_id,
+        request_id=request_id,
+        decided_by=decided_by,
         response=ApprovalResponse(approved=approved, denial_reason=denial_reason),
     )
 

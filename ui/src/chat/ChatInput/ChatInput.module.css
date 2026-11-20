@@ -1,7 +1,7 @@
 .container {
   padding: 16px 24px 20px;
   border-top: 1px solid var(--color-border-secondary);
-  background: linear-gradient(to top, var(--color-bg-base), rgba(10, 10, 15, 0.95));
+  background: linear-gradient(to top, var(--color-bg-base), color-mix(in srgb, var(--color-bg-base) 95%, transparent));
   max-width: 900px;
   margin: 0 auto;
   width: 100%;
@@ -74,7 +74,7 @@
 }
 
 .thumbRemove:hover {
-  background: rgba(248, 113, 113, 0.8);
+  background: rgb(var(--rgb-error) / 0.8);
 }
 
 .thumbLoading {
@@ -106,7 +106,7 @@
 }
 
 .codeThumbLabel {
-  font-size: 9px;
+  font-size: 11px;
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
   max-width: 56px;
@@ -117,7 +117,7 @@
 }
 
 .codeThumbLines {
-  font-size: 8px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
 }
@@ -136,7 +136,7 @@
 
 .inputWrapper:focus-within {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
+  box-shadow: 0 0 0 2px rgb(var(--rgb-primary) / 0.1);
 }
 
 .attachButton,
@@ -168,13 +168,13 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--color-primary);
-  color: #fff;
-  box-shadow: 0 0 12px rgba(99, 102, 241, 0.3);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: 0 0 12px rgb(var(--rgb-accent) / 0.3);
 }
 
 .sendButton:hover:not(:disabled) {
-  background: var(--color-primary-light);
+  background: var(--color-accent-light);
 }
 
 .attachButton:disabled,
@@ -185,12 +185,12 @@
 .sendButton:disabled {
   background: rgba(255, 255, 255, 0.08);
   border-color: var(--color-border);
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
   box-shadow: none;
 }
 
 .attachButton:disabled {
-  color: var(--color-text-dim);
+  color: var(--color-text-tertiary);
 }
 
 .attachButton:focus-visible,
@@ -215,7 +215,7 @@
 }
 
 .textarea::placeholder {
-  color: #4a4a6a;
+  color: var(--color-border-hover);
 }
 
 .textarea:disabled {
@@ -239,9 +239,9 @@
   padding: 4px 8px;
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-md);
-  background: rgba(99, 102, 241, 0.12);
-  color: #a5b4fc;
-  font-size: 12px;
+  background: rgb(var(--rgb-primary) / 0.12);
+  color: var(--color-primary-light);
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -254,26 +254,27 @@
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: rgba(99, 102, 241, 0.3);
+  background: rgb(var(--rgb-primary) / 0.3);
   color: inherit;
   cursor: pointer;
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .workflowClear:hover {
-  background: rgba(239, 68, 68, 0.4);
-  color: #fca5a5;
+  background: rgb(var(--rgb-error) / 0.4);
+  color: var(--color-error);
 }
 
 .interruptButton {
-  background: #dc2626;
-  border-color: #dc2626;
+  background: var(--color-error);
+  border-color: var(--color-error);
+  color: var(--color-on-error);
   box-shadow: none;
 }
 
 .interruptButton:hover:not(:disabled) {
-  background: #ef4444;
-  border-color: #ef4444;
+  background: var(--color-error-hover);
+  border-color: var(--color-error-hover);
 }
 
 .slashMenu {
@@ -304,7 +305,7 @@
 }
 
 .slashItemSelected {
-  background: var(--color-bg-elevated, rgba(99, 102, 241, 0.15));
+  background: var(--color-bg-elevated, rgb(var(--rgb-primary) / 0.15));
 }
 
 .slashItemName {
@@ -319,7 +320,7 @@
 }
 
 .slashItemDescription {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;

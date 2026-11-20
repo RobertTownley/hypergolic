@@ -1,5 +1,4 @@
 import logging
-from typing import Any
 
 from hypergolic.db import audit_rows
 from hypergolic.db.models import DBToolApproval
@@ -30,18 +29,18 @@ def append_annotations(output: ToolResult, annotations: list[AnnotationItem]) ->
 
 def record_approval(
     session_id: str,
-    tool_use_id: str,
-    tool_name: str,
-    tool_input: dict[str, Any],
+    invocation_id: str | None,
+    request_id: str,
+    decided_by: str,
     response: ApprovalResponse,
 ) -> None:
     try:
         audit_rows.insert(DBToolApproval(
             id=new_id(),
             session_id=session_id,
-            tool_use_id=tool_use_id,
-            tool_name=tool_name,
-            tool_input=tool_input,
+            invocation_id=invocation_id,
+            request_id=request_id,
+            decided_by=decided_by,
             approved=response.approved,
             denial_reason=(
                 "mocked by parent session" if response.mock_result is not None
@@ -53,4 +52,4 @@ def record_approval(
             ] if response.annotations else None,
         ))
     except Exception:
-        logger.exception("Failed to record tool approval for tool_use_id=%s", tool_use_id)
+        logger.exception("Failed to record tool approval for request_id=%s", request_id)

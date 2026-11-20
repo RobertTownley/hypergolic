@@ -13,14 +13,15 @@ TurnRunnerFn = Callable[[str, MessageParam | None], Any]
 
 @dataclass
 class DispatchResult:
-    outcome: str  # "success", "failure", "suppressed", "started", "awaiting_approval"
+    outcome: str  # "success", "failure", "ended_turn", "suppressed", "started", "awaiting_approval"
     conclusion: str
     merge_ready: bool = False
     worktree_branch: str | None = None
     child_session_id: str | None = None
-    # Set when the child ended its turn without calling conclude (auto-conclude).
-    # For dispatch() children the session is finalized (concluded, torn down);
-    # for send_turn children it stays live and can take another send_turn.
+    # Set when the child ended its turn without calling conclude (outcome
+    # "ended_turn"). Children in _finalize_on_auto_conclude (internal reviewers,
+    # distillers) are then concluded and torn down; the rest stay live for
+    # `dispatch --reply` or `dispatch --conclude`.
     auto_concluded: bool = False
     reply_text: str | None = None  # the child's final message text that turn
     conducted: bool = False
@@ -28,8 +29,8 @@ class DispatchResult:
 
 _pending_dispatches: dict[str, asyncio.Future[DispatchResult]] = {}
 _child_to_parent: dict[str, str] = {}
-# Children registered via dispatch() (fire-and-forget): an auto-conclude
-# fully finalizes the session. send_turn children stay live instead.
+# Children whose end of turn without conclude finalizes them (internal
+# callers that cannot reply). Every other child stays live instead.
 _finalize_on_auto_conclude: set[str] = set()
 _turn_runner: TurnRunnerFn | None = None
 

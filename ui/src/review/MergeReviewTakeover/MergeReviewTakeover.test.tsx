@@ -8,7 +8,7 @@ import type { GitReviewResponse } from "@/types/api";
 
 const sendApprovalResponse = vi.fn();
 vi.mock("@/api/WebSocketProvider", () => ({
-  useWebSocket: () => ({ sendApprovalResponse }),
+  useWebSocket: () => ({ sendApprovalResponse, sendRaw: () => Promise.resolve() }),
 }));
 
 const REVIEW: GitReviewResponse = {

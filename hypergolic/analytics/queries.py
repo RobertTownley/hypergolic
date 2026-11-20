@@ -225,29 +225,25 @@ def query_tool_usage(
     days: int | None,
 ) -> list[ToolCount]:
     cutoff = date_filter(days)
-    unnest = "CROSS JOIN LATERAL json_array_elements(m.content) AS block(value)"
-    name_expr = "block.value ->> 'name'"
-    type_expr = "block.value ->> 'type'"
-
-    where_sql, params = build_where_clause(
-        project_id,
-        cutoff,
-        extra=["m.role = 'assistant'", f"{type_expr} = 'tool_use'"],
-    )
+    where_sql, params = build_where_clause(project_id, cutoff, extra=["i.tool_name <> 'cmd'"])
 
     sql = f"""
         SELECT
-            {name_expr} as tool_name,
-            COUNT(*) as call_count
-        FROM messages m
-        JOIN sessions s ON s.id = m.session_id
-        {unnest}
+            i.tool_name,
+            COUNT(*) as call_count,
+            COUNT(*) FILTER (WHERE i.status = 'error') as error_count,
+            COUNT(*) FILTER (WHERE i.status = 'denied') as denied_count
+        FROM tool_invocations i
+        JOIN sessions s ON s.id = i.session_id
         {where_sql}
-        GROUP BY tool_name
+        GROUP BY i.tool_name
         ORDER BY call_count DESC
     """
 
     with get_db() as db:
         rows = db.execute(text(sql), params).fetchall()
 
-    return [ToolCount(tool_name=name, count=count) for name, count in rows]
+    return [
+        ToolCount(tool_name=name, count=count, errors=errors, denied=denied)
+        for name, count, errors, denied in rows
+    ]

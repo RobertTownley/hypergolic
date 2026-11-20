@@ -82,7 +82,7 @@ export function ProjectsPanel() {
 
       {ids.length === 0 && (
         <EmptyState
-          icon={<FolderOpenIcon style={{ fontSize: 32, color: "#2a2a3e" }} />}
+          icon={<FolderOpenIcon style={{ fontSize: 32, color: "var(--color-border)" }} />}
           text="No projects declared"
           className={styles.emptyState}
         >

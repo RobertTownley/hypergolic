@@ -4,5 +4,5 @@
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.9em;
-  color: #c4b5fd;
+  color: var(--color-text);
 }

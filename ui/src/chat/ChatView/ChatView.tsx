@@ -5,6 +5,8 @@ import { ConversationLedger, Inspector, LedgerProvider } from "@/chat/Ledger";
 import { ChatInput } from "@/chat/ChatInput";
 import { ToolApprovalInput } from "@/tools/ToolApprovalInput";
 import { ArtifactReviewInput } from "@/approvals/ArtifactReviewInput";
+import { QuestionInput } from "@/approvals/QuestionInput";
+import { useWebSocket } from "@/api/WebSocketProvider";
 import { SessionConclusion } from "@/chat/SessionConclusion";
 import { ConcludeSessionModal } from "@/sessions/ConcludeSessionModal";
 import { ExportSessionModal } from "@/sessions/ExportSessionModal";
@@ -12,6 +14,7 @@ import { EmptyState } from "@/shared/components/EmptyState";
 import { useChatView } from "./useChatView";
 import { useConcludeModals } from "./useConcludeModals";
 import { useMergeReviewButtons } from "./useMergeReviewButtons";
+import { useApprovalDisplayed } from "@/hooks/useApprovalDisplayed";
 import { StreamingSection } from "./StreamingSection";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { clearReviewState } from "@/store/reviewSlice";
@@ -43,6 +46,7 @@ export function ChatView({ sessionId }: ChatViewProps) {
 
   const session = useAppSelector((s) => s.sessions.entities[sessionId]);
   const dispatch = useAppDispatch();
+  const { sendAnswer } = useWebSocket();
   const reviewDenial = useReviewDenial(sessionId);
   const respondToApproval = (approved: boolean, reason?: string) => {
     if (!pendingApproval) return;
@@ -55,6 +59,9 @@ export function ChatView({ sessionId }: ChatViewProps) {
     if (isLand) dispatch(clearReviewState({ sessionId }));
   };
   const mergeReviewButtons = useMergeReviewButtons(sessionId, pendingApproval?.toolUseId);
+  const cardShown = !!pendingApproval
+    && sessionStatus !== "concluded" && sessionStatus !== "concluding" && sessionStatus !== "interrupted";
+  useApprovalDisplayed(sessionId, cardShown ? pendingApproval.toolUseId : null, "card");
   const {
     showConcludeModal,
     concludeError,
@@ -83,7 +90,7 @@ export function ChatView({ sessionId }: ChatViewProps) {
           )}
           {empty && !loadingMessages && (
             <EmptyState
-              icon={<ZapIcon style={{ fontSize: 48, color: "#2a2a3e" }} />}
+              icon={<ZapIcon style={{ fontSize: 48, color: "var(--color-border)" }} />}
               text="Start a conversation"
               className={styles.emptyState}
             />
@@ -107,6 +114,12 @@ export function ChatView({ sessionId }: ChatViewProps) {
             <div className={styles.sessionNotice}>
               This session was concluded due to a user interruption
             </div>
+          ) : pendingApproval?.question ? (
+            <QuestionInput
+              key={pendingApproval.toolUseId}
+              approval={pendingApproval}
+              onAnswer={(answer) => void sendAnswer(sessionId, pendingApproval.toolUseId, answer)}
+            />
           ) : pendingApproval && pendingApproval.toolId.startsWith("workflow_transition_") ? (
             <ArtifactReviewInput
               approval={pendingApproval}

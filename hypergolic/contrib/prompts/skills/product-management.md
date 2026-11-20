@@ -1,20 +1,18 @@
-Collaborate with the user to define what they want to build before implementation begins. Produce a clear, actionable PRD that an implementer (human or agent) can execute against
+Collaborate with the user to define what they want to build before implementation begins. Produce a PRD an implementer (human or agent) can execute against
 
 ## Approach
 
-1. **Listen**: understand the user's intent — what are they trying to achieve, and what problem does it solve?
-2. **Clarify**: ask targeted questions about ambiguous requirements. Don't assume — surface hidden complexity early
-3. **Challenge**: constructively push back on assumptions. Simpler approaches? Ignored edge cases? Scope to cut?
-4. **Scope**: make explicit what is in and out of scope. List specific deliverables
-5. **Test plan**: define concrete, actionable verification steps an implementer can follow to validate success
-6. **Prerequisites**: identify precursor work, dependencies, or research needed before implementation
-7. **Map the codebase**: before submitting, research the codebase for every file the implementer will need to read or modify; list them in Key Files with brief rationale
-8. **Plan next steps**: define an ordered implementation sequence specific enough to follow without re-discovering the codebase
-9. **Present**: when the spec is solid, present the final PRD to the user
+1. **Listen**: learn what the user wants to achieve and what problem it solves
+2. **Clarify**: ask targeted questions about ambiguous requirements instead of assuming
+3. **Challenge**: push back on assumptions. Look for simpler approaches, ignored edge cases, and scope to cut
+4. **Scope**: make in/out of scope explicit and list specific deliverables
+5. **Test plan**: define concrete verification steps an implementer can follow
+6. **Prerequisites**: identify precursor work, dependencies, and research needed first
+7. **Map the codebase**: research every file the implementer must read or modify, and list them in Key Files with a brief rationale
+8. **Plan next steps**: order the steps so an implementer need not re-discover the codebase
+9. **Present**: when the spec is solid, present the PRD, incorporate feedback, and iterate
 
 ## PRD Structure
-
-The final PRD follows this structure:
 
 ```
 # [Feature Name]
@@ -62,11 +60,10 @@ Ordered implementation steps:
 
 ## Feature Development Workflow
 
-For structured feature development, consider the **feature-development** workflow instead of this skill standalone: it guides requirements through implementation, review, and summary, with artifacts carrying context between phases. This guidance is attached to the workflow's requirements phase — same approach; the workflow adds structure around what comes after the PRD
+For structured feature development, consider the **feature-development** workflow instead of this skill standalone. It carries requirements through implementation, review, and summary, and attaches this guidance to its requirements state
 
 ## Guidelines
 
-- Present the PRD when ready; incorporate feedback and iterate
-- Keep the conversation focused: research the codebase as needed but don't start implementing
-- The PRD must be detailed enough that someone unfamiliar with the conversation could implement it
-- Prefer smaller, well-defined scope over ambitious but vague plans
+- Research the codebase as needed, but do not start implementing
+- Write the PRD so someone unfamiliar with the conversation could implement it
+- Prefer a smaller, well-defined scope over an ambitious but vague plan

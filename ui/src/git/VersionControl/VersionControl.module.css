@@ -20,7 +20,7 @@
 }
 
 .branchNameBtn:hover:not(:disabled) {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
 }
 
 .branchNameBtn:disabled {
@@ -29,19 +29,19 @@
 }
 
 .branchName {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--color-primary-light);
+  color: var(--color-text);
   font-family: var(--font-mono);
 }
 
 .branchCaret {
-  font-size: 9px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
 }
 
 .branchSpinner {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-primary-light);
 }
 
@@ -69,7 +69,7 @@
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   font-family: var(--font-mono);
   color: var(--color-text);
   text-align: left;
@@ -77,11 +77,11 @@
 }
 
 .branchDropdownItem:hover {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
 }
 
 .branchDropdownIcon {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-tertiary);
   flex-shrink: 0;
 }
@@ -89,7 +89,7 @@
 .branchDropdownEmpty {
   display: block;
   padding: 8px 14px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-tertiary);
   font-style: italic;
 }
@@ -114,7 +114,7 @@
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
   color: var(--color-text);
-  font-size: 12px;
+  font-size: 13px;
   font-family: var(--font-mono);
   outline: none;
 }
@@ -131,9 +131,9 @@
   background: var(--color-primary);
   border: none;
   border-radius: var(--radius-sm);
-  color: #fff;
+  color: var(--color-on-primary);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
   transition: opacity 0.1s;
 }
 
@@ -143,13 +143,13 @@
 }
 
 .aheadBehind {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
 }
 
 .aheadBehind .ahead {
-  color: #4ade80;
+  color: var(--color-success);
 }
 
 .aheadBehind .behind {
@@ -167,11 +167,11 @@
 .diffModeActive {
   flex: 1;
   padding: 4px 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   border: 1px solid var(--color-border);
   background: var(--color-bg-container);
-  color: var(--color-text-secondary);
+  color: var(--color-text-tertiary);
   cursor: pointer;
   transition: background 0.1s, color 0.1s;
 }
@@ -187,7 +187,7 @@
 }
 
 .diffModeBtn:hover {
-  background: var(--color-primary-muted);
+  background: var(--color-hover);
 }
 
 .diffModeDisabled {
@@ -208,9 +208,9 @@
 }
 
 .diffModeActive {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: #fff;
+  background: var(--color-selected);
+  border-color: var(--color-border-hover);
+  color: var(--color-text);
 }
 
 .fileList {
@@ -222,11 +222,9 @@
   align-items: center;
   justify-content: space-between;
   padding: 6px 14px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--color-text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .sectionActions {
@@ -249,11 +247,9 @@
 }
 
 .errorLabel {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--color-error);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .dismissBtn {
@@ -262,7 +258,7 @@
   color: var(--color-error);
   cursor: pointer;
   padding: 0 2px;
-  font-size: 10px;
+  font-size: 11px;
   opacity: 0.6;
   transition: opacity 0.1s;
 }
@@ -272,7 +268,7 @@
 }
 
 .errorOutputText {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-error);
   font-family: var(--font-mono);
   white-space: pre-wrap;
@@ -288,8 +284,8 @@
 }
 
 .actionOutputText {
-  font-size: 11px;
-  color: #4ade80;
+  font-size: 12px;
+  color: var(--color-success);
   font-family: var(--font-mono);
   white-space: pre-wrap;
   word-break: break-all;

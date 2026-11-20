@@ -29,8 +29,8 @@
 .rightSidebar {
   height: 100%;
   overflow: auto;
-  background: var(--bg-primary, #0f0f1a);
-  border-left: 1px solid var(--border-color, #1e1e30);
+  background: var(--color-bg-sider);
+  border-left: 1px solid var(--border-color, var(--color-border-secondary));
   flex-shrink: 0;
 }
 

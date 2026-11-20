@@ -1,49 +1,76 @@
 :root {
-  /* Colors — primary */
-  --color-primary: #6366f1;
-  --color-primary-light: #818cf8;
-  --color-primary-dim: #4f46e5;
-  --color-primary-hover: rgba(99, 102, 241, 0.15);
-  --color-primary-subtle: rgba(99, 102, 241, 0.08);
-  --color-primary-muted: rgba(99, 102, 241, 0.06);
+  /* Colors — primary (patina) */
+  --rgb-primary: 51 166 160;
+  --color-primary: rgb(var(--rgb-primary));
+  --color-primary-light: #94dad5;
+  --color-primary-dim: #00736f;
+  --color-primary-hover: rgb(var(--rgb-primary) / 0.12);
+  --color-primary-subtle: rgb(var(--rgb-primary) / 0.06);
+  --color-on-primary: #06110f;
+
+  /* Colors — bottle (filled surfaces) */
+  --color-bottle: #082321;
+  --color-bottle-hover: #0a2a27;
+  --color-bottle-border: #143834;
+
+  /* Colors — accent (copper) */
+  --rgb-accent: 229 154 79;
+  --color-accent: rgb(var(--rgb-accent));
+  --color-accent-light: #f2bf85;
+  --color-accent-subtle: rgb(var(--rgb-accent) / 0.12);
+  --color-on-accent: #1a0f04;
 
   /* Colors — backgrounds */
-  --color-bg-base: #0a0a0f;
-  --color-bg-container: #12121a;
-  --color-bg-elevated: #1a1a2e;
-  --color-bg-surface: #16161e;
-  --color-bg-sider: #0f0f1a;
+  --color-bg-base: #070908;
+  --color-bg-container: #0b0e0e;
+  --color-bg-elevated: #161b1a;
+  --color-bg-surface: #0f1212;
+  --color-bg-sider: #090c0c;
 
   /* Colors — borders */
-  --color-border: #2a2a3e;
-  --color-border-secondary: #1e1e30;
-  --color-border-hover: #3a3a4e;
-  --color-border-subtle: rgba(255, 255, 255, 0.04);
+  --color-border: #242928;
+  --color-border-secondary: #1b1f1f;
+  --color-border-hover: #353b3a;
+  --color-border-subtle: rgb(255 255 255 / 0.04);
+
+  /* Colors — state layers */
+  --color-hover: rgb(255 255 255 / 0.045);
+  --color-selected: rgb(255 255 255 / 0.07);
 
   /* Colors — text */
-  --color-text: #e2e8f0;
-  --color-text-secondary: #94a3b8;
-  --color-text-tertiary: #64748b;
-  --color-text-dim: #475569;
-  --color-text-muted: #3a3a4e;
+  --color-text: #e7eaea;
+  --color-text-secondary: #adb2b2;
+  --color-text-tertiary: #8e9594;
+  --color-text-muted: #646a6a;
 
   /* Colors — semantic */
-  --color-success: #34d399;
-  --color-warning: #fbbf24;
-  --color-error: #f87171;
-  --color-info: #60a5fa;
-  --color-link: #818cf8;
+  --rgb-success: 125 209 139;
+  --rgb-warning: 233 196 106;
+  --rgb-error: 229 115 107;
+  --rgb-info: 122 184 201;
+  --color-success: rgb(var(--rgb-success));
+  --color-warning: rgb(var(--rgb-warning));
+  --color-error: rgb(var(--rgb-error));
+  --color-info: rgb(var(--rgb-info));
+  --color-success-hover: color-mix(in oklch, var(--color-success), white 15%);
+  --color-success-light: color-mix(in oklch, var(--color-success), white 30%);
+  --color-error-hover: color-mix(in oklch, var(--color-error), white 15%);
+  --color-on-error: #1a0706;
+  --color-link: var(--color-primary-light);
+
+  /* Colors — charts */
+  --color-chart-rose: #c98b9b;
+  --color-chart-sand: #b7a57a;
 
   /* Colors — overlays & shadows */
-  --color-overlay: rgba(0, 0, 0, 0.85);
-  --color-shadow: rgba(0, 0, 0, 0.5);
+  --color-overlay: rgb(0 0 0 / 0.85);
+  --color-shadow: rgb(0 0 0 / 0.5);
 
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
-  --font-xs: 9px;
-  --font-sm: 11px;
-  --font-md: 12px;
+  --font-xs: 11px;
+  --font-sm: 12px;
   --font-base: 13px;
   --font-lg: 14px;
   --font-xl: 20px;
@@ -123,7 +150,7 @@ html, body, #root {
 }
 
 ::selection {
-  background: rgba(99, 102, 241, 0.3);
+  background: rgb(var(--rgb-primary) / 0.3);
 }
 
 .highlight-flash {
@@ -131,6 +158,6 @@ html, body, #root {
 }
 
 @keyframes highlightFlash {
-  0% { box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.6); }
+  0% { box-shadow: 0 0 0 2px rgb(var(--rgb-accent) / 0.6); }
   100% { box-shadow: 0 0 0 2px transparent; }
 }

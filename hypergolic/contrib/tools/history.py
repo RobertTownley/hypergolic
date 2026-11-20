@@ -75,6 +75,28 @@ def _run_query_sync(query: str) -> dict[str, Any]:
         engine.dispose()
 
 
+_SCHEMA_ERRORS = ("UndefinedColumn", "UndefinedTable")
+
+
+def _schema_sync() -> str:
+    from sqlalchemy import inspect
+
+    engine = _get_engine_for_query()
+    try:
+        inspector = inspect(engine)
+        return "\n".join(
+            f"{table}: {', '.join(c['name'] for c in inspector.get_columns(table))}"
+            for table in sorted(inspector.get_table_names())
+            if table != "alembic_version"
+        )
+    finally:
+        engine.dispose()
+
+
+def _names_schema(error: Exception) -> bool:
+    return type(getattr(error, "orig", None)).__name__ in _SCHEMA_ERRORS
+
+
 def _cell(value: Any) -> str:
     if value is None:
         return ""
@@ -96,7 +118,13 @@ async def run_history(inp: HistoryInput, _ctx: ToolContext) -> CommandResult:
     try:
         payload = await asyncio.to_thread(_run_query_sync, inp.query)
     except Exception as e:
-        return CommandResult.fail(f"{type(e).__name__}: {e}")
+        message = f"{type(e).__name__}: {e}"
+        if _names_schema(e):
+            try:
+                message += "\n\nSchema:\n" + await asyncio.to_thread(_schema_sync)
+            except Exception as lookup:
+                message += f"\n\nSchema lookup failed: {type(lookup).__name__}: {lookup}"
+        return CommandResult.fail(message)
     stdout = json.dumps(payload, default=str) if inp.as_json else _tsv(payload)
     return CommandResult(stdout=stdout, data=payload)
 
@@ -107,25 +135,32 @@ history_command = Tool(
         "approvals", "usage", "evidence"],
     name="History",
     description=(
-        "Query Hypergolic's own database with SQL — sessions, messages, tool "
-        "calls, approvals — to ground a claim about how the harness is actually used."
+        "Query Hypergolic's own database of sessions, messages, tool calls, and "
+        "approvals with SQL"
     ),
     usage="history <sql...> [--json]",
-    guidance=(
-        "Read-only: the connection opens with default_transaction_read_only "
-        "on (Postgres), so a write fails rather than being silently accepted. "
-        "Output is TSV: a header row, then one row per line; tabs, newlines "
-        "and backslashes in a value are escaped, and JSON values are compact "
-        "JSON. `--json` prints {columns, rows} for `jq` or scripts. Select "
-        "narrow columns rather than paging a wide result."
-    ),
+    guidance="""\
+Read-only. Prints escaped TSV unless `--json`. Cast json columns `::jsonb` for jsonb functions.
+Key columns:
+- sessions: id, parent_id, role, project_id, status, description, dispatch_prompt, created_at
+- messages: session_id, sequence, role, content, usage, created_at
+  content is [{type: text|thinking|tool_use|tool_result, ...}]
+- tool_invocations: id, session_id, tool_name, params, status, exit_code, stdout, stdout_size, stderr, started_at
+  One row per call. status: ok|error|denied|running|awaiting_approval|unknown
+  Commands run inside `cmd` set parent_id and store what the tool printed, capped at 16K chars (stdout_size is the full length).
+  The model's own calls set tool_use_id; what the model saw is in messages:
+    join messages m on m.session_id = ti.session_id cross join json_array_elements(m.content) b
+    where b->>'tool_use_id' = ti.tool_use_id; b->'content' is a list of text blocks, or a plain string on older rows
+- tool_approvals: invocation_id, approved, decided_by, denial_reason
+- approval_events: request_id, tool_name, kind, detail
+""",
     input_schema=HistoryInput,
     output_schema=HistoryOutput,
     examples=[
         CommandExample(
             command=(
-                "history 'select tool_name, count(*) c from tool_approvals "
-                "group by 1 order by c desc'"
+                "history 'select tool_name, count(*) c from tool_invocations "
+                "where parent_id is not null group by 1 order by c desc'"
             ),
             note="Which capability actually gets used, ranked.",
         ),

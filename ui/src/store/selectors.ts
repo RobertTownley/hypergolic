@@ -147,6 +147,7 @@ const TERMINAL_STATUSES: Set<SessionStatus> = new Set(["concluding", "concluded"
 
 const JUMP_PRIORITY: Record<SessionStatus, number> = {
   awaiting_approval: 1,
+  awaiting_input: 1,
   idle: 2,
   interrupted: 2,
   error: 3,

@@ -6,12 +6,8 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from pydantic import ValidationError
 
-from hypergolic.contrib.tools.dispatch import (
-    ASYNC_DISPATCH_PROMPT,
-    DISPATCH_PROMPT,
-    _render_file_reference,
-    build_dispatch_tool,
-)
+from hypergolic.contrib.tools.child_session import _render_file_reference
+from hypergolic.contrib.tools.dispatch import DISPATCH_PROMPT, build_dispatch_tool
 from hypergolic.dispatch.state import DispatchResult
 from hypergolic.enums import ModelTier
 from hypergolic.harness.primitives.results import InputSchema
@@ -205,7 +201,7 @@ async def test_run_dispatch_failure_outcome(tmp_path):
         result = await _get_run(tool)(inp, ctx)
 
     assert result.is_error
-    assert "Dispatch failed" in result.content[0]["text"]
+    assert "Child session failed" in result.content[0]["text"]
     assert "nope" in result.content[0]["text"]
 
 
@@ -263,7 +259,7 @@ def test_dispatch_role_enum_excludes_invalid_values():
         _make_input(tool, role="generalist", prompt="x")
 
 
-# ── child / wait / pins ───────────────────────────────────────────────────────
+# ── child / pins ────────────────────────────────────────────────────────────
 
 
 def _tool() -> Tool:
@@ -316,27 +312,31 @@ async def test_standalone_defaults_role_and_drops_dispatch_prompt(tmp_path):
     assert kw["child"] is False and kw["project_id"] == "other"
 
 
-async def test_conducted_child_defaults_to_generalist_without_rules_prompt(tmp_path):
+async def test_standalone_returns_once_started_and_child_waits(tmp_path):
     tool = _tool()
-    inp = _make_input(tool, prompt="x", conduct=True)
-    with _patched_dispatch() as mock_dispatch:
-        result = await _get_run(tool)(inp, _ctx(tmp_path))
-    assert not result.is_error
-    kw = mock_dispatch.call_args[1]
-    assert kw["role"] == "generalist"
-    assert kw["dispatch_prompt"] is None
-    assert kw["child"] is True and kw["conducted"] is True
-
-
-async def test_no_wait_uses_async_prompt_and_reports_start(tmp_path):
-    tool = _tool()
-    inp = _make_input(tool, role="researcher", prompt="x", wait=False)
     started = DispatchResult(outcome="started", conclusion="", child_session_id="C1", worktree_branch="b")
     with _patched_dispatch(started) as mock_dispatch:
-        result = await _get_run(tool)(inp, _ctx(tmp_path))
-    assert mock_dispatch.call_args[1]["dispatch_prompt"] == ASYNC_DISPATCH_PROMPT
+        result = await _get_run(tool)(_make_input(tool, prompt="x", child=False), _ctx(tmp_path))
     assert mock_dispatch.call_args[1]["wait"] is False
     assert not result.is_error and "C1" in result.content[0]["text"]
+    with _patched_dispatch() as mock_dispatch:
+        await _get_run(tool)(_make_input(tool, prompt="x"), _ctx(tmp_path))
+    assert mock_dispatch.call_args[1]["wait"] is True
+    assert mock_dispatch.call_args[1]["dispatch_prompt"] == DISPATCH_PROMPT
+
+
+async def test_child_that_ends_its_turn_without_concluding_stays_live_for_reply(tmp_path):
+    tool = _tool()
+    ended = DispatchResult(
+        outcome="ended_turn", conclusion="", auto_concluded=True,
+        reply_text="Which retry count should I use?", child_session_id="C2",
+    )
+    with _patched_dispatch(ended) as mock_dispatch:
+        result = await _get_run(tool)(_make_input(tool, prompt="x"), _ctx(tmp_path))
+    assert mock_dispatch.call_args[1]["keep_live"] is True
+    text = result.content[0]["text"]
+    assert "without concluding" in text and "Which retry count" in text
+    assert "dispatch --reply C2" in text and "dispatch --conclude C2" in text
 
 
 # ── dispatch --conclude ─────────────────────────────────────────────────────────
@@ -376,3 +376,21 @@ async def test_dispatch_conclude_refuses_a_running_child():
     result, end = await _conclude(_child(), pending=True)
     assert result.is_error and "still running" in result.content[0]["text"]
     end.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("used", "blocked"), [(5, True), (4, False)])
+async def test_role_dispatch_limit(tmp_path, used, blocked):
+    from hypergolic.harness.primitives.bundles import Role
+
+    tool = build_dispatch_tool(["editor"])
+    assert tool is not None
+    editor = Role(id="editor", name="Editor", prompt="x", max_dispatches_per_session=5)
+    app = type("App", (), {"get_role": lambda self, rid: editor})()
+    with patch("hypergolic.contrib.tools.child_session.get_app", return_value=app), patch(
+        "hypergolic.sessions.session_rows.find", return_value=[object()] * used,
+    ), _patched_dispatch() as mock_dispatch:
+        result = await _get_run(tool)(_make_input(tool, role="editor", prompt="x"), _ctx(tmp_path))
+    assert result.is_error is blocked
+    assert mock_dispatch.called is not blocked
+    if blocked:
+        assert "Too many editor sessions" in result.content[0]["text"]

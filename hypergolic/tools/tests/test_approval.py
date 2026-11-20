@@ -196,32 +196,31 @@ def test_append_annotations_preserves_flags():
 
 
 @pytest.mark.parametrize(
-    "tool_name, tool_input, response, expected_reason",
+    "decided_by, response, expected_reason",
     [
-        ("write", {"files": [{"path": "a.py", "content": "x"}]},
-         ApprovalResponse(approved=True), None),
-        ("command", {"command": "rm -rf /"},
+        ("user", ApprovalResponse(approved=True), None),
+        ("parent",
          ApprovalResponse(approved=False, denial_reason="too risky",
                           annotations=[AnnotationItem(highlighted_text="a.py:3", comment="fix")]),
          "too risky"),
     ],
 )
-def test_record_approval_persists(tool_name, tool_input, response, expected_reason, audit_rows):
+def test_record_approval_persists(decided_by, response, expected_reason, audit_rows):
     make_project("p-1")
     session_id = make_session(project_id="p-1")
-    tool_use_id = new_id()
+    request_id, invocation_id = new_id(), new_id()
 
     record_approval(
         session_id=session_id,
-        tool_use_id=tool_use_id,
-        tool_name=tool_name,
-        tool_input=tool_input,
+        invocation_id=invocation_id,
+        request_id=request_id,
+        decided_by=decided_by,
         response=response,
     )
 
     [row] = audit_rows.of(DBToolApproval)
-    assert (row.session_id, row.tool_use_id) == (session_id, tool_use_id)
-    assert row.tool_name == tool_name
+    assert (row.session_id, row.request_id, row.invocation_id) == (session_id, request_id, invocation_id)
+    assert row.decided_by == decided_by
     assert row.approved is response.approved
     assert row.denial_reason == expected_reason
     expected_ann = [
@@ -235,8 +234,8 @@ def test_record_approval_db_error_is_swallowed():
     with patch("hypergolic.db.audit_rows.insert", side_effect=RuntimeError("db gone")):
         record_approval(
             session_id="s-1",
-            tool_use_id="tu-1",
-            tool_name="t",
-            tool_input={},
+            invocation_id=None,
+            request_id="tu-1",
+            decided_by="user",
             response=ApprovalResponse(approved=True),
         )

@@ -20,7 +20,7 @@
 .markdown h5,
 .markdown h6 {
   margin: 1em 0 0.5em;
-  color: #f1f5f9;
+  color: var(--color-text);
   font-weight: 600;
 }
 
@@ -43,7 +43,7 @@
 .markdown blockquote {
   margin: 0 0 0.75em;
   padding: 0.25em 1em;
-  border-left: 3px solid rgba(99, 102, 241, 0.4);
+  border-left: 3px solid rgb(var(--rgb-primary) / 0.4);
   color: var(--color-text-secondary);
   background: rgba(255, 255, 255, 0.02);
   border-radius: 0 4px 4px 0;
@@ -81,7 +81,7 @@
 
 .markdown th {
   background: rgba(255, 255, 255, 0.04);
-  color: #f1f5f9;
+  color: var(--color-text);
   font-weight: 600;
 }
 

@@ -9,6 +9,7 @@ interface WebSocketContextValue {
   send: (message: string, sessionId: string, modelTier: ModelTier, contentBlocks?: ContentBlock[], workflowId?: string) => Promise<void>;
   sendApprovalResponse: (sessionId: string, toolUseId: string, approved: boolean, denialReason?: string, annotations?: Annotation[]) => Promise<void>;
   sendRaw: (payload: Record<string, unknown>) => Promise<void>;
+  sendAnswer: (sessionId: string, toolUseId: string, answer: string) => Promise<void>;
 }
 
 const WebSocketContext = createContext<WebSocketContextValue | null>(null);
@@ -72,8 +73,18 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const sendAnswer = useCallback(
+    async (sessionId: string, toolUseId: string, answer: string) => {
+      const ws = wsRef.current;
+      if (!ws) throw new Error("WebSocket not initialized");
+      await ws.sendRaw({ type: "tool_approval_response", tool_use_id: toolUseId, approved: true, answer });
+      dispatch(clearPendingApproval({ sessionId, toolUseId }));
+    },
+    [dispatch],
+  );
+
   return (
-    <WebSocketContext.Provider value={{ send, sendApprovalResponse, sendRaw }}>
+    <WebSocketContext.Provider value={{ send, sendApprovalResponse, sendRaw, sendAnswer }}>
       {children}
     </WebSocketContext.Provider>
   );

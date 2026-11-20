@@ -56,7 +56,8 @@ async def test_a_hit_names_the_command_without_its_tags(monkeypatch):
     out = await _run("my sandbox will not start", monkeypatch)
     assert "sandbox-doctor (docs only)" in out
     assert "docker" not in out
-    assert "--help" in out
+    assert "activate_skill <name>" in out
+    assert "--help" not in out
 
 
 async def test_a_near_miss_is_reported_as_a_guess_rather_than_an_answer(monkeypatch):

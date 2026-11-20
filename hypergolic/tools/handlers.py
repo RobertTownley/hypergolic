@@ -20,6 +20,7 @@ from hypergolic.tools.approval import (  # noqa: F401 — re-exported
 )
 from hypergolic.tools.approval_outcome import append_annotations, format_denial, record_approval
 from hypergolic.harness.bridge import invoke_tool, run_tool_call_validation
+from hypergolic.invocations import recorder
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.harness.primitives.validation import ValidationResult
@@ -84,6 +85,30 @@ async def _process_single_tool(
     broadcast: BroadcastFn,
     approval_callback: ApprovalCallback | None,
 ) -> ToolResultBlockParam:
+    inv = await recorder.begin(recorder.Invocation(
+        session_id=session.id, tool_name=content.name,
+        params=content.input if isinstance(content.input, dict) else {},  # type: ignore[arg-type]
+        tool_use_id=content.id,
+    ))
+    try:
+        block = await _run_single_tool(content, tool_map, session, broadcast, approval_callback, inv)
+    except BaseException:
+        await recorder.finish(inv, recorder.ERROR)
+        raise
+    failed = bool(block.get("is_error"))
+    status = recorder.DENIED if inv.status == recorder.DENIED else recorder.ERROR if failed else recorder.OK
+    await recorder.finish(inv, status)
+    return block
+
+
+async def _run_single_tool(
+    content: ToolUseBlock,
+    tool_map: dict[str, Tool],
+    session: Session,
+    broadcast: BroadcastFn,
+    approval_callback: ApprovalCallback | None,
+    inv: recorder.Invocation,
+) -> ToolResultBlockParam:
     tool = tool_map.get(content.name)
     if tool is None:
         logger.error(
@@ -123,7 +148,10 @@ async def _process_single_tool(
                 ),
             )
 
-    ctx = ToolContext(session=session, broadcast=broadcast, tool_id=tool.id, tool_use_id=content.id)
+    ctx = ToolContext(
+        session=session, broadcast=broadcast, tool_id=tool.id,
+        tool_use_id=content.id, invocation_id=inv.id,
+    )
     conducted = await is_conducted_call(tool, parsed_input, session)
     validation = (
         ValidationResult.valid() if conducted
@@ -138,6 +166,7 @@ async def _process_single_tool(
 
     if approval_decision.decision == _DENY:
         reason = approval_decision.reason or "Tool call denied by approval rule."
+        inv.status = recorder.DENIED
         return result_block(content.id, ToolResult.text(reason, is_error=True))
 
     approved_annotations: list[AnnotationItem] | None = None
@@ -157,9 +186,9 @@ async def _process_single_tool(
         await asyncio.to_thread(
             record_approval,
             session_id=session.id,
-            tool_use_id=content.id,
-            tool_name=content.name,
-            tool_input=tool_input,
+            invocation_id=inv.id,
+            request_id=content.id,
+            decided_by="parent" if approval_decision.decision == _DELEGATE else "user",
             response=response,
         )
 
@@ -168,6 +197,7 @@ async def _process_single_tool(
                 content.id, ToolResult.text(response.mock_result, is_error=response.mock_is_error),
             )
         if not response.approved:
+            inv.status = recorder.DENIED
             return result_block(
                 content.id,
                 ToolResult.text(format_denial(response), is_error=True),
