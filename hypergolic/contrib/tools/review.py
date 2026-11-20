@@ -39,6 +39,7 @@ from hypergolic.contrib.tools.diff_format import (
     MAX_INLINE_DIFF_CHARS,
     fetch_diff_instruction,
 )
+from hypergolic.contrib.roles.review import parse_review
 from hypergolic.contrib.tools.dispatch import DISPATCH_PROMPT
 from hypergolic.git.commands import git_checked
 from hypergolic.git.harness_repo import (
@@ -327,6 +328,8 @@ async def _handle_review(inp: ReviewInput, ctx: ToolContext) -> ToolResult:
 
     if result.outcome in ("success", "ended_turn"):
         text = (result.reply_text if result.auto_concluded else result.conclusion) or ""
+        review = parse_review(text)
+        text = review.render() if review else text
         guaranteed_output.post(session.id, text)
         return ToolResult.text(text)
     return ToolResult.text(

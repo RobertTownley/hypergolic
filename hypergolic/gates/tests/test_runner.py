@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from hypergolic.contrib.roles.review import Finding, Review
 from hypergolic.dispatch.state import DispatchResult
 from hypergolic.gates.model import AgenticReview, Check, Parallel
 from hypergolic.gates.request import LandRequest
@@ -82,8 +83,15 @@ def stub_prompt():
         yield
 
 
+def _review(verdict: str, **findings: list[Finding]) -> str:
+    return Review.model_validate({
+        "verdict": verdict, "summary": "adds retries",
+        "blocking": findings.get("blocking", []), "suggestions": findings.get("suggestions", []),
+    }).model_dump_json()
+
+
 @pytest.mark.usefixtures("stub_prompt")
-async def test_agentic_review_approve_and_request_changes():
+async def test_agentic_review_verdicts():
     req = _request()
 
     def reviewer(conclusion: str):
@@ -92,44 +100,33 @@ async def test_agentic_review_approve_and_request_changes():
             new=AsyncMock(return_value=DispatchResult(outcome="success", conclusion=conclusion)),
         )
 
-    with reviewer("APPROVE\nnice work"):
+    with reviewer(_review("APPROVE", suggestions=[Finding(location="a.py:3", issue="nice work")])):
         verdict = await run_pipeline([AgenticReview()], req)
     assert verdict.ok
     assert "agentic review: approved" in verdict.lines[0]
     assert "nice work" in verdict.lines[1]
 
-    with reviewer("REQUEST_CHANGES\nretry loses the original exception"):
+    with reviewer(_review("REQUEST_CHANGES", blocking=[Finding(location="r.py:9", issue="loses the original exception")])):
         verdict = await run_pipeline([AgenticReview()], req)
     assert not verdict.ok
     assert "requesting changes" in verdict.lines[0]
-    assert "original exception" in verdict.lines[1]
+    assert "`r.py:9`: loses the original exception" in verdict.lines[1]
 
     with reviewer("looks fine I guess"):
         verdict = await run_pipeline([AgenticReview()], req)
-    assert not verdict.ok and "no explicit verdict" in verdict.lines[0]
-
-    with reviewer("Verdict stable.\n\n## Verdict: APPROVE\n\n## Summary\nfine"):
-        verdict = await run_pipeline([AgenticReview()], req)
-    assert verdict.ok and "fine" in verdict.lines[1]
+    assert not verdict.ok and "no structured review" in verdict.lines[0]
 
 
 @pytest.mark.usefixtures("stub_prompt")
 async def test_agentic_review_auto_concluded_verdict_read_from_reply_text():
     req = _request()
     result = DispatchResult(
-        outcome="ended_turn",
-        conclusion=(
-            "Child session (X) ended its turn without calling conclude. "
-            "Final message content:\nVerdict: APPROVE\nnice work"
-        ),
-        auto_concluded=True,
-        reply_text="Verdict: APPROVE\nnice work",
+        outcome="ended_turn", conclusion="ended its turn", auto_concluded=True, reply_text=_review("APPROVE"),
     )
     with patch("hypergolic.dispatch.runner.dispatch", new=AsyncMock(return_value=result)):
         verdict = await run_pipeline([AgenticReview()], req)
     assert verdict.ok
-    assert "agentic review: approved" in verdict.lines[0]
-    assert "nice work" in verdict.lines[1]
+    assert "adds retries" in verdict.lines[1]
 
 
 async def test_agentic_review_prompt_carries_diff_and_focus():
@@ -138,7 +135,7 @@ async def test_agentic_review_prompt_carries_diff_and_focus():
 
     async def fake_dispatch(**kwargs):
         seen["prompt"] = kwargs["content_blocks"][0]["text"]
-        return DispatchResult(outcome="success", conclusion="APPROVE")
+        return DispatchResult(outcome="success", conclusion=_review("APPROVE"))
 
     git = FakeGit({("diff", "--stat"): " w.txt | 1 +", ("diff",): "+w\n"})
     with (

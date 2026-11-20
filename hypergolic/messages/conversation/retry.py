@@ -44,6 +44,7 @@ from hypergolic.providers import (
     tier_to_thinking_config,
     uses_aws_auth,
 )
+from hypergolic.harness.app.state import role_output_schema
 from hypergolic.schemas import Session
 from hypergolic.sessions.status import set_session_status_and_broadcast
 
@@ -157,6 +158,7 @@ class _StreamRequest:
     check_cancelled: Callable[[], None]
     tool_display_names: dict[str, str] | None
     thinking_config: Any
+    output_format: dict[str, Any] | None = None
     streaming_started: bool = False
 
 
@@ -196,9 +198,11 @@ def _usage_attributes(response: Message) -> dict[str, int]:
 
 
 async def _stream_once(client: AsyncClient, req: _StreamRequest) -> Message:
-    thinking_kwargs: dict[str, Any] = (
+    extra: dict[str, Any] = (
         {"thinking": req.thinking_config} if req.thinking_config is not None else {}
     )
+    if req.output_format is not None:
+        extra["output_config"] = {"format": req.output_format}
     model = tier_to_model_id(req.session.model_tier)
     attributes = {"session.id": req.session.id, "gen_ai.request.model": model}
     try:
@@ -209,7 +213,7 @@ async def _stream_once(client: AsyncClient, req: _StreamRequest) -> Message:
                 messages=_with_message_cache_breakpoint(req.messages),
                 system=req.prompt,
                 tools=req.tool_schemas,
-                **thinking_kwargs,
+                **extra,
             ) as stream:
                 async for event in stream:
                     await _on_stream_event(req, event)
@@ -223,6 +227,13 @@ async def _stream_once(client: AsyncClient, req: _StreamRequest) -> Message:
                 session_id=req.session.id, text=partial_text
             )
         raise UserInterrupt(partial_text=partial_text)
+
+
+def _output_format(role_id: str | None) -> dict[str, Any] | None:
+    schema = role_output_schema(role_id)
+    if schema is None:
+        return None
+    return {"type": "json_schema", "schema": schema.model_json_schema()}
 
 
 def _drop_rejected_thinking(req: _StreamRequest, exc: BadRequestError) -> bool:
@@ -287,6 +298,7 @@ async def stream_response(
     req = _StreamRequest(
         session, prompt, tool_schemas, messages, broadcast, check_cancelled,
         tool_display_names, tier_to_thinking_config(session.model_tier),
+        _output_format(session.role),
     )
     last_stream_error: Exception | None = None
 

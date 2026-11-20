@@ -33,7 +33,7 @@ from hypergolic.harness.app.lookup import (
     scoped_workflows,
     unique_workflows,
 )
-from hypergolic.harness.app.state import get_app
+from hypergolic.harness.app.state import get_app, role_output_schema
 from hypergolic.commands.docs import index_line
 from hypergolic.workflows.resolver import get_session_workflow
 from hypergolic.contrib.tools.command import dangerous_command_tool
@@ -347,7 +347,7 @@ def _add_fallback_commands(commands: dict[str, Tool], session: Session) -> None:
     )
     for command in transition_commands:
         _add_if_new(commands, command, transition_origin)
-    if session.parent_id:
+    if session.parent_id and role_output_schema(session.role) is None:
         _add_if_new(commands, ConcludeTool, "app")
     # The landing broker behind `git push origin HEAD:<branch>`; every session's
     # quarantine hooks call it, so it must resolve for every session.

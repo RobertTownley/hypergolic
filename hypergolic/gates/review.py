@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import time
 
+from hypergolic.contrib.roles.review import parse_review
 from hypergolic.gates.model import AgenticReview
 from hypergolic.gates.request import GateVerdict, LandRequest, passed
 from hypergolic.git.commands import git_checked
@@ -39,26 +40,12 @@ async def run_agentic_review(gate: AgenticReview, req: LandRequest) -> GateVerdi
             f"✗ {gate.label}: reviewer {result.outcome}", result.conclusion,
         ])
     text = (result.reply_text if result.auto_concluded else result.conclusion) or ""
-    verdict_line = _verdict_line(text)
-    if "REQUEST_CHANGES" in verdict_line or "REQUEST CHANGES" in verdict_line:
-        return GateVerdict(ok=False, lines=[
-            f"✗ {gate.label}: requesting changes", text,
-        ])
-    if "APPROVE" not in verdict_line:
-        return GateVerdict(ok=False, lines=[
-            f"✗ {gate.label}: no explicit verdict on the first line",
-            text,
-        ])
-    lines = [passed(f"{gate.label}: approved", started)]
-    rest = [ln for ln in text.strip().splitlines() if ln != verdict_line]
-    if any(line.strip() for line in rest):
-        lines.append("\n".join(rest).strip())
-    return GateVerdict(ok=True, lines=lines)
-
-
-def _verdict_line(text: str) -> str:
-    lines = text.strip().splitlines()
-    return next((ln for ln in lines if ln.lstrip("# ").startswith("Verdict:")), lines[0] if lines else "")
+    review = parse_review(text)
+    if review is None:
+        return GateVerdict(ok=False, lines=[f"✗ {gate.label}: reviewer returned no structured review", text])
+    if review.verdict == "REQUEST_CHANGES":
+        return GateVerdict(ok=False, lines=[f"✗ {gate.label}: requesting changes", review.render()])
+    return GateVerdict(ok=True, lines=[passed(f"{gate.label}: approved", started), review.render()])
 
 
 async def _review_prompt(gate: AgenticReview, req: LandRequest) -> str:

@@ -1,5 +1,6 @@
 from hypergolic.contrib import contrib_path
 from hypergolic.harness.primitives.bundles import Role
+from hypergolic.contrib.roles.review import Review
 from hypergolic.contrib.tools.command import command_tool
 from hypergolic.contrib.tools.review import ReviewTool
 from hypergolic.contrib.tools.ui_token import mint_ui_token_tool
@@ -47,6 +48,7 @@ reviewer_role = Role(
     name="Reviewer",
     prompt_path=contrib_path("prompts/roles/reviewer.md"),
     skills=REVIEWER_SKILLS,
+    output_schema=Review,
 )
 
 researcher_role = Role(

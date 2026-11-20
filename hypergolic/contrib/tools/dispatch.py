@@ -28,7 +28,6 @@ _DISPATCH_RULES = """- The user can see your conversation, but strongly prefer t
 - Your parent's prompt is your specification — follow it precisely
 - Be thorough but efficient
 - Your repo is a fresh clone cut from your parent's branch at its committed tip when you were dispatched — you see exactly what the parent had committed, nothing it hadn't. Commit your work, then land it with `git push origin HEAD:<your base branch>`; your parent reviews the merge and accepts or rejects it. Never delete your branch
-- Conclude "success" with a summary of what you did, or "failure" with the reason you couldn't
 - When blocked on a question, `ask_user --to parent`, or `--to user` when it needs the user's judgment"""
 
 DISPATCH_PROMPT = (

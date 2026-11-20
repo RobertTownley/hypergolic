@@ -91,6 +91,7 @@ class Role(ToolRegistryMixin, BaseModel):
     workflows: list[Workflow] = Field(default_factory=list)
     dispatch_targets: list[str] = Field(default_factory=list)
     max_dispatches_per_session: int | None = None
+    output_schema: type[BaseModel] | None = None
 
     model_config = {"arbitrary_types_allowed": True}
 

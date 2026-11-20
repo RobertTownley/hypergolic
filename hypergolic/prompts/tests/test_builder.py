@@ -5,6 +5,7 @@ import pytest
 from hypergolic.prompts.builder import (
     CONCLUDE_INSTRUCTION,
     DEFAULT_SYSTEM_PROMPT,
+    FINAL_MESSAGE_INSTRUCTION,
     PromptBlock,
     _session_context_block,
     _build_activated_skills_block,
@@ -188,6 +189,9 @@ async def test_build_prompt_blocks_conclude_instruction_only_for_children():
     sources = _sources(blocks)
     assert sources.index("Conclude instruction") == sources.index("Dispatch context") + 1
     assert next(b for b in blocks if b.source == "Conclude instruction").text == CONCLUDE_INSTRUCTION
+    with patch("hypergolic.prompts.builder.role_output_schema", return_value=object):
+        blocks = await _blocks(_session(dispatch_prompt="Review it", parent_id="parent"))
+    assert next(b for b in blocks if b.source == "Conclude instruction").text == FINAL_MESSAGE_INSTRUCTION
 
     assert "Conclude instruction" not in _sources(await _blocks())
 

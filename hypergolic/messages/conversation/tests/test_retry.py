@@ -289,6 +289,21 @@ async def test_thinking_config_by_tier(broadcast):
     assert "thinking" not in client.messages.stream.call_args.kwargs
 
 
+async def test_role_output_schema_constrains_the_final_message(broadcast):
+    from hypergolic.contrib.roles.review import Review
+
+    client = _client_with_streams(_FakeStream(final=build_assistant_message()))
+    await _run_stream(client, broadcast)
+    assert "output_config" not in client.messages.stream.call_args.kwargs
+
+    client = _client_with_streams(_FakeStream(final=build_assistant_message()))
+    with patch(f"{RETRY}.role_output_schema", return_value=Review):
+        await _run_stream(client, broadcast)
+    assert client.messages.stream.call_args.kwargs["output_config"] == {
+        "format": {"type": "json_schema", "schema": Review.model_json_schema()},
+    }
+
+
 async def test_stream_response_retries_without_thinking_on_rejection(broadcast):
     final = build_assistant_message()
     client = _client_with_streams(
