@@ -298,11 +298,18 @@ async def test_role_output_format_constrains_the_final_message(broadcast):
     assert "output_config" not in client.messages.stream.call_args.kwargs
 
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
-    with patch(f"{RETRY}.role_output_format", return_value=REVIEW_OUTPUT):
+    with patch(f"{RETRY}.role_output_format", return_value=REVIEW_OUTPUT) as mock_fmt:
         await _run_stream(client, broadcast)
+    mock_fmt.assert_called_once_with("generalist", is_child=False)
     assert client.messages.stream.call_args.kwargs["output_config"] == {
         "format": {"type": "json_schema", "schema": REVIEW_OUTPUT.to_json_schema()},
     }
+
+    child = build_session(sid="c1", project_id="p1", project_path="/tmp/p", parent_id="p-parent")
+    client = _client_with_streams(_FakeStream(final=build_assistant_message()))
+    with patch(f"{RETRY}.role_output_format", return_value=REVIEW_OUTPUT) as mock_fmt:
+        await _run_stream(client, broadcast, session=child)
+    mock_fmt.assert_called_once_with("generalist", is_child=True)
 
 
 async def test_stream_response_retries_without_thinking_on_rejection(broadcast):

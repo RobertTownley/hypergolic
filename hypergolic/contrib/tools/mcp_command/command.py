@@ -17,10 +17,11 @@ mcp_command = Tool(
     ),
     guidance=(
         "`mcp list` shows servers and, once active, their tools; `mcp schema` shows a "
-        "tool's arguments. Flags are the schema's field names; values parse as JSON "
-        "unless the field is a string. Pass nested input as one JSON object argument, "
-        "or `--field @-` with a quoted heredoc. Save large results to a file and "
-        "inspect that; don't re-call. `mcp deactivate X && mcp activate X` "
+        "tool's arguments. Flags are the schema's field names (use dot-paths like "
+        "`--meta.priority=1` for shallow nested objects); values parse as JSON unless "
+        "the field is a string. Prefer `@- <<'EOF'` with YAML (no quote escaping) for "
+        "deeply nested or multi-line input — JSON also works. Save large results to a "
+        "file and inspect that; don't re-call. `mcp deactivate X && mcp activate X` "
         "reconnects a misbehaving server."
     ),
     input_schema=McpInput,

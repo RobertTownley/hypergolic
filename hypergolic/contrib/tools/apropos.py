@@ -35,11 +35,19 @@ class AproposOutput(InputSchema):
 
 
 _BRIEF = 120
+_BRIEF_USAGE = 84
 
 
 def _brief(text: str) -> str:
     first = text.split(". ")[0].strip()
     return first if len(first) <= _BRIEF else first[: _BRIEF - 1] + "\u2026"
+
+
+def _brief_usage(usage: str) -> str:
+    first = usage.splitlines()[0].strip()
+    if len(first) > _BRIEF_USAGE and " | " in first:
+        first = first.split(" | ", 1)[0].strip()
+    return first if len(first) <= _BRIEF_USAGE else first[: _BRIEF_USAGE - 1] + "\u2026"
 
 
 def _pointer(match: Match) -> str:
@@ -58,8 +66,11 @@ def _entry(match: Match) -> str:
         return f"{command.id} (MCP server) \u2014 {_brief(command.description)}  \u2192  {command.usage}"
     if command.origin == SHARED_ORIGIN:
         return f"{command.id} \u2014 {_brief(command.description)}  \u2192  {_pointer(match)}"
-    marker = "" if command.invocable else " (docs only)"
-    return f"{command.id}{marker} \u2014 {_brief(command.description)}"
+    if not command.invocable:
+        return f"{command.id} (docs only) \u2014 {_brief(command.description)}"
+    usage = _brief_usage(command.usage) if command.usage else ""
+    suffix = f"  \u2192  {usage}" if usage else ""
+    return f"{command.id} \u2014 {_brief(command.description)}{suffix}"
 
 
 def _retry(query: str) -> str:

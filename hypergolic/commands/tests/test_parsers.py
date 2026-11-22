@@ -1,5 +1,8 @@
 """Argv parser primitives."""
 
+from enum import Enum
+from typing import Literal
+
 import pytest
 from pydantic import Field
 
@@ -80,7 +83,38 @@ def test_metacharacters_in_an_argument_are_inert_data():
 
 def test_usage_falls_back_to_the_schema_shape():
     assert usage_for("unregistered", EchoInput) == "unregistered <text...>"
-    assert usage_for("unregistered", PairInput) == "unregistered '{<json object>}'"
+    assert (
+        usage_for("unregistered", PairInput)
+        == "unregistered @- <<'EOF'  (YAML or JSON object; or inline '{...}')"
+    )
+
+
+def test_json_arg_accepts_yaml_mapping():
+    parsed = parser_for(None, PairInput)(["a: hello\nb: 7\n"])
+    assert isinstance(parsed, PairInput) and (parsed.a, parsed.b) == ("hello", 7)
+
+
+def test_json_arg_rejects_non_mapping_yaml():
+    with pytest.raises(UsageError, match="got list"):
+        json_arg(PairInput)(["- a\n- b\n"])
+
+
+def test_validate_coerces_enum_and_literal_case_insensitively():
+    class Tier(str, Enum):
+        LOW = "low"
+        HIGH = "high"
+
+    class ChoiceInput(InputSchema):
+        tier: Tier = Tier.LOW
+        mode: Literal["fast", "thorough"] | None = None
+
+    parsed = json_arg(ChoiceInput)(['{"tier": "HIGH", "mode": "Thorough"}'])
+    assert isinstance(parsed, ChoiceInput)
+    assert parsed.tier is Tier.HIGH
+    assert parsed.mode == "thorough"
+
+    with pytest.raises(UsageError, match="invalid arguments"):
+        json_arg(ChoiceInput)(['{"tier": "unknown"}'])
 
 
 def test_review_repo_flag_reaches_the_field():

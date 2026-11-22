@@ -15,8 +15,11 @@ impossible.
 from __future__ import annotations
 
 import json
-from typing import Any, Callable, Iterable
+from enum import Enum
+from types import UnionType
+from typing import Any, Callable, Iterable, Literal, Union, get_args, get_origin
 
+import yaml
 from pydantic import BaseModel
 
 ParseFn = Callable[[list[str]], BaseModel | None]
@@ -56,11 +59,59 @@ def no_args(model: type[BaseModel] | None) -> ParseFn:
     return _parse
 
 
+def parse_mapping(text: str) -> dict[str, Any]:
+    """Parse a JSON or YAML mapping; JSON runs first so valid JSON never hits YAML quirks."""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as json_err:
+        try:
+            data = yaml.safe_load(text)
+        except yaml.YAMLError as yaml_err:
+            raise ValueError(str(json_err)) from yaml_err
+    if not isinstance(data, dict):
+        raise TypeError(type(data).__name__)
+    return data
+
+
+def _allowed_strings(annotation: Any) -> list[str]:
+    if isinstance(annotation, type) and issubclass(annotation, Enum):
+        return [m.value for m in annotation if isinstance(m.value, str)]
+    origin = get_origin(annotation)
+    if origin is Literal:
+        return [a for a in get_args(annotation) if isinstance(a, str)]
+    if origin in (Union, UnionType):
+        out: list[str] = []
+        for arg in get_args(annotation):
+            if arg is not type(None):
+                out.extend(_allowed_strings(arg))
+        return out
+    return []
+
+
+def _coerce_enums(model: type[BaseModel], payload: dict[str, Any]) -> dict[str, Any]:
+    """Match string values case-insensitively against closed Enum/Literal fields."""
+    coerced: dict[str, Any] | None = None
+    for name, field in model.model_fields.items():
+        val = payload.get(name)
+        if not isinstance(val, str):
+            continue
+        allowed = _allowed_strings(field.annotation)
+        if not allowed or val in allowed:
+            continue
+        lower = val.lower()
+        match = next((a for a in allowed if a.lower() == lower), None)
+        if match is not None:
+            if coerced is None:
+                coerced = dict(payload)
+            coerced[name] = match
+    return coerced if coerced is not None else payload
+
+
 def json_arg(model: type[BaseModel]) -> ParseFn:
-    """Parser accepting a single JSON object argument matching *model*.
+    """Parser accepting a single YAML or JSON mapping argument matching *model*.
 
     The fallback for genuinely structured inputs (nested objects, dynamic
-    schemas) where flags would be worse than JSON.
+    schemas) where flags would be worse than a structured document.
     """
 
     def _parse(args: list[str]) -> BaseModel | None:
@@ -71,7 +122,7 @@ def json_arg(model: type[BaseModel]) -> ParseFn:
 
 def validate(model: type[BaseModel], payload: dict[str, Any]) -> BaseModel:
     try:
-        return model.model_validate(payload)
+        return model.model_validate(_coerce_enums(model, payload))
     except Exception as e:
         raise UsageError(f"invalid arguments: {e}") from e
 
@@ -81,19 +132,17 @@ def _json_payload(args: list[str]) -> dict[str, Any]:
         return {}
     if len(args) > 1:
         raise UsageError(
-            f"expects a single JSON object argument, got {len(args)} tokens — "
-            "quote the JSON as one argument, or pass `@-` and send it as a "
-            "quoted heredoc (cmd @- <<'EOF' ... EOF)."
+            f"expects a single YAML or JSON object argument, got {len(args)} tokens — "
+            "pass `@-` with a YAML heredoc (cmd @- <<'EOF' ... EOF) or quote one inline object."
         )
     try:
-        payload = json.loads(args[0])
-    except json.JSONDecodeError as e:
+        return parse_mapping(args[0])
+    except ValueError as e:
         raise UsageError(
-            f"expects one JSON object argument; couldn't parse it ({e})."
+            f"expects one YAML or JSON object argument; couldn't parse it ({e})."
         ) from e
-    if not isinstance(payload, dict):
-        raise UsageError(f"expects a JSON object, got {type(payload).__name__}.")
-    return payload
+    except TypeError as e:
+        raise UsageError(f"expects a YAML or JSON object, got {e}.") from e
 
 
 def take_flags(

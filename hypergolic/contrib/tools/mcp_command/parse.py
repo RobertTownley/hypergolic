@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
-from hypergolic.commands.parsers import UsageError, take_flags
+from hypergolic.commands.parsers import UsageError, parse_mapping, take_flags
 from hypergolic.harness.primitives.results import InputSchema
 from hypergolic.mcptools.json_schema import declared_types
 
@@ -56,8 +56,8 @@ def _typed_value(raw: str, prop_schema: Any) -> Any:
 
 def _json_object(token: str) -> Any:
     try:
-        return json.loads(token)
-    except json.JSONDecodeError:
+        return parse_mapping(token)
+    except (ValueError, TypeError):
         return token
 
 
@@ -74,11 +74,46 @@ def _arguments(tokens: list[str]) -> tuple[dict[str, Any], list[str]]:
         payload = _json_object(token)
         if not isinstance(payload, dict):
             raise UsageError(
-                f"expected `--flag=value` or a JSON object, got {token!r}."
+                f"expected `--flag=value` or a YAML/JSON object, got {token!r}."
             )
         arguments.update(payload)
     arguments.update(flags)
     return arguments, [key for key, value in flags.items() if isinstance(value, str)]
+
+
+def _resolve_key(
+    key: str, properties: dict[str, Any], existing: dict[str, Any]
+) -> str:
+    if key in properties:
+        return key
+    for candidate in (key.replace("-", "_"), key.replace("_", "-")):
+        if candidate in properties and candidate not in existing:
+            return candidate
+    return key
+
+
+def _set_dotted(
+    target: dict[str, Any],
+    schema: dict[str, Any],
+    segments: list[str],
+    value: Any,
+    typeable: bool,
+) -> None:
+    cur = target
+    cur_schema = schema
+    for seg in segments[:-1]:
+        props = cur_schema.get("properties") or {}
+        resolved = _resolve_key(seg, props, cur)
+        existing = cur.get(resolved)
+        if not isinstance(existing, dict):
+            existing = {}
+            cur[resolved] = existing
+        cur = existing
+        prop_schema = props.get(resolved)
+        cur_schema = prop_schema if isinstance(prop_schema, dict) else {}
+    props = cur_schema.get("properties") or {}
+    leaf = _resolve_key(segments[-1], props, cur)
+    cur[leaf] = _typed_value(value, props.get(leaf)) if typeable else value
 
 
 def _align_to_schema(
@@ -92,24 +127,29 @@ def _align_to_schema(
     enable a no-op, a mangled type made a threaded reply land in the channel.
     The schema is authoritative for both: a key absent from it is retried in its
     other spelling, and text the parser read verbatim becomes the type declared
-    for it. Values from the JSON escape hatch are already typed by the caller.
+    for it. Values from the YAML/JSON escape hatch are already typed by the
+    caller; dotted flags (``--meta.priority=1``) walk nested ``properties``.
     """
     properties = schema.get("properties") or {}
     verbatim = set(arguments) if literal is None else set(literal)
     aligned: dict[str, Any] = {}
+    dotted: list[tuple[str, Any, bool]] = []
     for key, value in arguments.items():
         typeable = key in verbatim and isinstance(value, str)
-        if key not in properties:
-            for candidate in (key.replace("-", "_"), key.replace("_", "-")):
-                if candidate in properties and candidate not in aligned:
-                    key = candidate
-                    break
-        aligned[key] = _typed_value(value, properties.get(key)) if typeable else value
+        resolved = _resolve_key(key, properties, aligned)
+        if resolved not in properties and "." in key:
+            dotted.append((key, value, typeable))
+            continue
+        if key in verbatim and isinstance(value, str):
+            aligned[resolved] = _typed_value(value, properties.get(resolved))
+        else:
+            aligned[resolved] = dict(value) if isinstance(value, dict) else value
+    for key, value, typeable in dotted:
+        _set_dotted(aligned, schema, key.split("."), value, typeable)
     return aligned
 
 
-
-EXEC_USAGE = "mcp exec <server> <tool> [--field=value ...] ['{json}']"
+EXEC_USAGE = "mcp exec <server> <tool> [--field=value | --nested.key=value ...] [@- <<'EOF']"
 
 
 def _asks_for_help(tokens: list[str]) -> bool:

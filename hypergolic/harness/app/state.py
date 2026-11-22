@@ -29,14 +29,24 @@ def get_app() -> App:
     return _current_app
 
 
-def role_output_format(role_id: str | None) -> OutputFormat | None:
+def role_output_format(
+    role_id: str | None, *, is_child: bool = False
+) -> OutputFormat | None:
     if role_id is None:
         return None
     try:
         role = get_app().get_role(role_id)
     except RuntimeError:
         return None
-    return role.output_format if role else None
+    if role is None:
+        return None
+    if role.output_format is not None:
+        return role.output_format
+    if is_child:
+        from hypergolic.output import CHAT_OUTPUT
+
+        return CHAT_OUTPUT
+    return None
 
 
 def live_app() -> App | None:

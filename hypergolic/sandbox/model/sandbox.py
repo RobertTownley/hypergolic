@@ -121,6 +121,10 @@ REQUIRED_BUILD_STEPS = (
     "{ apt-get update && apt-get install -y --no-install-recommends jq; } || "
     "apk add --no-cache jq || "
     "echo 'hypergolic: WARNING: could not install jq; install it in your Dockerfile' >&2\n"
+    "RUN command -v rg >/dev/null || "
+    "{ apt-get update && apt-get install -y --no-install-recommends ripgrep; } || "
+    "apk add --no-cache ripgrep || "
+    "echo 'hypergolic: WARNING: could not install ripgrep; install it in your Dockerfile' >&2\n"
     f"RUN --mount=from={UV_IMAGE},source=/,target=/hg-uv "
     "command -v uv >/dev/null || "
     "{ mkdir -p /usr/local/bin && cp /hg-uv/uv /hg-uv/uvx /usr/local/bin/; } 2>/dev/null || "
@@ -145,7 +149,7 @@ _DEFAULT_IMAGE_STEPS = [
       python3 python3-pip python3-venv \\
       git curl wget ca-certificates \\
       build-essential make \\
-      jq \\
+      jq ripgrep \\
       sudo \\
     && ln -sf /usr/bin/python3 /usr/local/bin/python \\
     && rm -rf /var/lib/apt/lists/*""",

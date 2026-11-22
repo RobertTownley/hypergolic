@@ -229,8 +229,10 @@ async def _stream_once(client: AsyncClient, req: _StreamRequest) -> Message:
         raise UserInterrupt(partial_text=partial_text)
 
 
-def _output_format(role_id: str | None) -> dict[str, Any] | None:
-    fmt = role_output_format(role_id)
+def _output_format(
+    role_id: str | None, *, is_child: bool = False
+) -> dict[str, Any] | None:
+    fmt = role_output_format(role_id, is_child=is_child)
     if fmt is None:
         return None
     return {"type": "json_schema", "schema": fmt.to_json_schema()}
@@ -298,7 +300,7 @@ async def stream_response(
     req = _StreamRequest(
         session, prompt, tool_schemas, messages, broadcast, check_cancelled,
         tool_display_names, tier_to_thinking_config(session.model_tier),
-        _output_format(session.role),
+        _output_format(session.role, is_child=session.parent_id is not None),
     )
     last_stream_error: Exception | None = None
 

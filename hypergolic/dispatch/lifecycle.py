@@ -67,7 +67,7 @@ async def auto_conclude_if_needed(
     except Exception:
         conducted = False
 
-    fmt = role_output_format(session.role) if session is not None else None
+    fmt = role_output_format(session.role, is_child=True) if session is not None else None
     parsed = fmt.parse(final_text) if fmt is not None else None
 
     if conducted:

@@ -119,6 +119,48 @@ def test_subcommands_report_their_own_usage_errors():
         parse_mcp(["exec", "--help"])
 
 
+def test_mcp_exec_accepts_yaml_mapping():
+    parsed = parse_mcp([
+        "exec", "linear", "create_issue",
+        "title: Fix bug\nlabels: [harness, cli]\nmeta:\n  priority: 1\n  urgent: true\n",
+    ])
+    assert parsed.arguments == {
+        "title": "Fix bug",
+        "labels": ["harness", "cli"],
+        "meta": {"priority": 1, "urgent": True},
+    }
+    assert parsed.literal == []
+
+
+def test_mcp_align_walks_dotted_flags_against_nested_schema():
+    schema = {
+        "properties": {
+            "meta": {
+                "type": "object",
+                "properties": {
+                    "priority": {"type": "integer"},
+                    "urgent": {"type": "boolean"},
+                    "issue_id": {"type": "string"},
+                },
+            },
+            "literal.key": {"type": "string"},
+        }
+    }
+    parsed = parse_mcp([
+        "exec", "linear", "create_issue",
+        "meta:\n  tag: keep\n",
+        "--meta.priority=1",
+        "--meta.urgent=true",
+        "--meta.issue-id=0042",
+        "--literal.key=123",
+    ])
+    aligned = _align_to_schema(parsed.arguments, schema, parsed.literal)
+    assert aligned == {
+        "meta": {"tag": "keep", "priority": 1, "urgent": True, "issue_id": "0042"},
+        "literal.key": "123",
+    }
+
+
 def test_help_on_a_tool_reads_its_schema_instead_of_calling_it():
     parsed = parse_mcp(["exec", "a", "t", "--channel=c", "--help"])
     assert (parsed.action, parsed.server, parsed.tool, parsed.arguments) == ("schema", "a", "t", {})

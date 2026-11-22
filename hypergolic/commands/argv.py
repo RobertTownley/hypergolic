@@ -295,4 +295,4 @@ def usage_for(command_id: str, model: type[BaseModel] | None) -> str:
         ((field_name, field),) = fields.items()
         if field.annotation == list[str] or field.annotation is str:
             return f"{command_id} <{field_name}...>"
-    return f"{command_id} '{{<json object>}}'"
+    return f"{command_id} @- <<'EOF'  (YAML or JSON object; or inline '{{...}}')"

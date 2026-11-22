@@ -1,7 +1,6 @@
 from hypergolic.contrib import contrib_path
 from hypergolic.harness.primitives.bundles import Role
 from hypergolic.output import (
-    CHAT_OUTPUT,
     EDITOR_OUTPUT,
     RESEARCH_OUTPUT,
     REVIEW_OUTPUT,
@@ -38,7 +37,7 @@ generalist_role = Role(
     ],
     workflows=ALL_CONTRIB_WORKFLOWS,
     dispatch_targets=["generalist", "worker", "researcher", "editor"],
-    output_format=CHAT_OUTPUT,
+    output_format=None,
 )
 
 worker_role = Role(

@@ -69,15 +69,17 @@ def build_evaluate_tool(role_ids: Iterable[str], receiver_can_read_files: bool =
         tags=["eval", "simulation", "replay", "conduct", "benchmark", "pins"],
         name="Evaluate",
         description=(
-            "Conduct a simulated session: a child like `dispatch`'s that stays open across turns, "
-            "acting like a session the user started. You play its user and every system outside "
-            "its sandbox. Each end of turn returns to you; answer with `evaluate --reply <child> <text>`. "
-            "Its gated calls and questions return the same way; answer with "
-            "`evaluate --resume <request> --outcome approve|deny|escalate|mock|answer` "
-            "(mock: the call does not run and the child gets --result as its result). "
-            "`evaluate --conclude <child>` ends it. Takes any registered role, e.g. reviewer; "
-            "--role-prompt FILE replaces that role's prompt with the file's text. --project, --base, "
-            "--pins, --tier, --attach and the App setting flags work as in `dispatch`"
+            "Conduct a multi-turn simulated session where you play the user and external systems"
+        ),
+        guidance=(
+            "A child like `dispatch`'s that stays open across turns, acting like a session the "
+            "user started. Each end of turn returns to you; answer with `evaluate --reply <child> "
+            "<text>`. Gated calls and questions return the same way; answer with "
+            "`evaluate --resume <request> --outcome approve|deny|escalate|mock|answer` (`mock` "
+            "skips execution and returns `--result`). `evaluate --conclude <child>` ends it. "
+            "Takes any registered role (e.g. reviewer); `--role-prompt FILE` replaces that role's "
+            "prompt with the file's text. `--project`, `--base`, `--pins`, `--tier`, `--attach`, "
+            "and the App setting flags work as in `dispatch`."
         ),
         input_schema=EvaluateInput,
         argv=evaluate_argv,

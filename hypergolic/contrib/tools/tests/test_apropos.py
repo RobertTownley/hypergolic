@@ -129,3 +129,38 @@ async def test_an_unconnected_mcp_server_is_found_by_what_it_reaches(monkeypatch
     assert "acme-mcp-gateway (MCP server) \u2014 Internal services: chat, log search" in out
     assert "\u2192  mcp activate acme-mcp-gateway" in out
     assert "--help" not in out
+
+
+async def test_an_invocable_hit_includes_compact_usage(monkeypatch):
+    async def _noop(ctx): ...
+
+    hist = Tool(
+        id="history",
+        name="History",
+        description="Query past session telemetry.",
+        tags=["history", "sql", "telemetry"],
+        usage="history <sql...> [--json]",
+        run=_noop,
+    )
+    long_cmd = Tool(
+        id="dispatch",
+        name="Dispatch",
+        description="Start a child session for telemetry work.",
+        tags=["history", "telemetry", "delegate"],
+        usage=(
+            "dispatch [<role>] <prompt...> [--tier T] [--project P] [--base B] [--pins JSON] "
+            "| dispatch --reply <child> <text...> | dispatch --conclude <child>"
+        ),
+        run=_noop,
+    )
+    monkeypatch.setattr(
+        "hypergolic.contrib.tools.apropos.session_commands",
+        lambda _session: {"history": hist, "dispatch": long_cmd, "apropos": apropos_tool},
+    )
+    monkeypatch.setattr("hypergolic.contrib.tools.apropos.shared_commands", lambda _p: [])
+    monkeypatch.setattr("hypergolic.contrib.tools.apropos.server_commands", lambda _p: [])
+    ctx = ToolContext(session=build_session(), broadcast=AsyncMock(), tool_id="apropos")
+    out = (await invoke(apropos_tool, AproposInput(query="query telemetry history"), ctx)).stdout
+    assert "history \u2014 Query past session telemetry.  \u2192  history <sql...> [--json]" in out
+    assert "--reply" not in out
+    assert "`<name> --help` for usage." in out

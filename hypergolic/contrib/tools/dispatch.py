@@ -76,27 +76,23 @@ def build_dispatch_tool(
         tags=["subagent", "delegate", "parallel", "worker", "fan-out", "spawn", "session", "pins"],
         name="Dispatch",
         description=(
-            "Start a session from a prompt. Default: a generalist child in its own "
-            "sandbox on a branch cut from your committed tip (commit first — "
-            "uncommitted work does not travel), blocking until it concludes or ends its turn "
-            "(then it stays live for `dispatch --reply` or `dispatch --conclude`); its "
-            "committed work survives for diff_child/merge_child. project runs it in "
-            "another project, cut from that project's main; base cuts it from another "
-            "host branch, which its lands then target. child=false starts a standalone "
-            "session for the user and returns as soon as it starts. To run children in parallel, "
-            "make several dispatch calls in one turn; each blocks, and the turn resumes when all return. "
-            "A child can dispatch "
-            "too, up to the app's nesting limit (3 sessions deep by default). pins root /app, /harness, /shared at past shas "
-            "to test how the harness fares on a historical task. A waiting child "
-            "that needs an approval returns the call early; answer with "
-            "`dispatch --resume <request> --outcome approve|deny|escalate|mock|answer` "
-            "(mock: the call does not run and the child gets --result as its result). "
-            "A child's `ask_user --to parent` question returns the same way; answer it with "
-            "`--outcome answer --message TEXT`, or escalate it to the user. "
-            "`dispatch --reply <child> <text>` answers a child that ended its turn; "
-            "`dispatch --conclude <child>` ends a child that is not running. Simulated sessions use `evaluate`. "
-            "--truncate-token-threshold, --turn-compaction-floor-tokens "
-            "and --shape-grep-output override those App settings for the new session, on top of a harness pin"
+            "Start a child or standalone session from a prompt to delegate or parallelize work"
+        ),
+        guidance=(
+            "Default: a generalist child in its own sandbox on a branch cut from your committed "
+            "tip (commit first — uncommitted work does not travel), blocking until it concludes or "
+            "ends its turn (then it stays live for `dispatch --reply` or `dispatch --conclude`); "
+            "its committed work survives for diff_child/merge_child. `--project` runs it in "
+            "another project cut from that project's main; `--base` cuts it from another host "
+            "branch, which its lands then target. `--standalone` starts a top-level session for "
+            "the user and returns immediately. Make several dispatch calls in one turn to run "
+            "children in parallel (nesting limit: 3 deep by default). `--pins` roots /app, "
+            "/harness, /shared at past shas. A waiting child that needs approval or asks via "
+            "`ask_user --to parent` returns early; answer with `dispatch --resume <request> "
+            "--outcome approve|deny|escalate|mock|answer` (`mock` skips execution and returns "
+            "`--result`). `--reply <child> <text>` continues an idle child; `--conclude <child>` "
+            "ends it. Simulated sessions use `evaluate`. `--truncate-token-threshold`, "
+            "`--turn-compaction-floor-tokens`, and `--shape-grep-output` override App settings."
         ),
         input_schema=DispatchInput,
         argv=dispatch_argv,

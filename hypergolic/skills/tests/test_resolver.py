@@ -65,6 +65,16 @@ def test_resolve_roles_with_prompt_path_expanded():
     assert "~" not in r["prompt_path"]
 
 
+def test_resolve_roles_allows_none_output_format_and_child_fallback():
+    from hypergolic.harness.app.state import role_output_format
+
+    _app(roles=[Role(id="generalist", name="Generalist", prompt="test", output_format=None)])
+    resolved = next(r for r in resolve_roles() if r["id"] == "generalist")
+    assert resolved["output_format"] is None
+    assert role_output_format("generalist", is_child=False) is None
+    assert role_output_format("generalist", is_child=True) is CHAT_OUTPUT
+
+
 def test_resolve_session_skills_app_level(sample_app):
     sample_app.register_skill(_skill("app-sk"))
     assert "app-sk" in _session_skill_ids(_session())

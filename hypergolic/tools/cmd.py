@@ -28,7 +28,7 @@ from hypergolic.commands.registry import session_commands
 
 CMD_ID = "cmd"
 CMD_NAME = "Command"
-CMD_DESCRIPTION = "Run sandbox container commands"
+CMD_DESCRIPTION = "Sandbox container commands"
 
 
 def _chosen_container(inp: BaseModel) -> str | None:
