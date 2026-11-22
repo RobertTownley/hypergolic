@@ -11,7 +11,7 @@ from hypergolic.harness.primitives.results import InputSchema
 class LandInput(InputSchema):
     sha: str = Field(description="The pushed commit (40-hex), as the update hook saw it")
     branch: str = Field(description="Host branch the push names (`refs/heads/<branch>`)")
-    repo: Literal["app", "harness", "shared"] = Field(default="app")
+    repo: Literal["app", "harness"] = Field(default="app")
     message: str = Field(
         default="",
         description="Squash message override (`git push -o message=...`); "

@@ -102,7 +102,7 @@ LandTool = Tool(
     ),
     input_schema=LandInput,
     argv=positional(values={"repo", "branch", "sha", "message", "description", "mode"}),
-    usage="land --branch <branch> --sha <sha> [--repo app|harness|shared] [--message '...'] [--description '...'] [--mode squash|fast-forward]",
+    usage="land --branch <branch> --sha <sha> [--repo app|harness] [--message '...'] [--description '...'] [--mode squash|fast-forward]",
     run=_handle_land,
     approval=always("ALLOW"),
     requires_worktree=True,

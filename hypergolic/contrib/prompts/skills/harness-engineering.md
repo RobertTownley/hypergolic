@@ -13,7 +13,7 @@ Signatures: `/hypergolic/harness/primitives/` (Tool, Skill, Role, Workflow), `/h
 
 Where capability lives:
 - Harness tool: needs host access, credentials, or an approval gate
-- /shared script: runs in the sandbox and evolves across sessions (`activate_skill shared`)
+- Sandbox image (`ProjectSandbox`): tools, binaries, or services used inside the container
 - Skill: knowledge, costing no tokens until needed
 
 Refine built-ins in main.py with `app.override_tool()`, `app.modify_role()`, `app.override_skill()`, `app.remove_tool()`
@@ -26,5 +26,3 @@ Refine built-ins in main.py with `app.override_tool()`, `app.modify_role()`, `ap
 
 `restart` is only for hypergolic package edits; it interrupts every session.
 
-## Proposals
-Distillation sessions can't push /harness, so they file ideas in `/shared/harness/proposals/*.md`. Triage each: implement, fold into a better design, or delete if stale. Remove the file once resolved.

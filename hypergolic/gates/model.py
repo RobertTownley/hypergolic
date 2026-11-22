@@ -29,7 +29,6 @@ LandMode = Literal["squash", "fast-forward"]
 class SandboxRepo(StrEnum):
     APP = "app"
     HARNESS = "harness"
-    SHARED = "shared"
 
 
 class _Gate(BaseModel):

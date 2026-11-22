@@ -4,10 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from pathlib import Path
-
 from hypergolic.commands.registry import advisory_command
-from hypergolic.commands.shared_index import SharedScript, as_command
 from hypergolic.config.schemas import MCPServerConfig
 from hypergolic.mcptools.discovery import server_commands
 from hypergolic.contrib.tools.apropos import AproposInput, apropos_tool
@@ -35,14 +32,10 @@ def _commands() -> dict[str, Tool]:
 async def _run(
     query: str,
     monkeypatch,
-    shared: list[Tool] | None = None,
     servers: list[Tool] | None = None,
 ) -> str:
     monkeypatch.setattr(
         "hypergolic.contrib.tools.apropos.session_commands", lambda _session: _commands()
-    )
-    monkeypatch.setattr(
-        "hypergolic.contrib.tools.apropos.shared_commands", lambda _project: shared or []
     )
     monkeypatch.setattr(
         "hypergolic.contrib.tools.apropos.server_commands", lambda _path: servers or []
@@ -82,36 +75,6 @@ async def test_it_never_answers_with_itself(monkeypatch):
     out = await _run("search for a command", monkeypatch)
     assert "- apropos" not in out
 
-
-async def test_a_shared_script_is_offered_with_the_line_that_runs_it(monkeypatch):
-    """`/shared` is capability the harness never declared, so nothing else surfaces
-    it, and `--help` would be a lie: the next step is the command line itself."""
-    shared = [
-        as_command(
-            SharedScript(
-                path=Path("seed.py"),
-                summary="Seed the staging database.",
-                body="",
-                tags=["seed", "staging"],
-            )
-        )
-    ]
-    out = await _run("seed staging", monkeypatch, shared=shared)
-    assert "seed.py \u2014 Seed the staging database." in out
-    assert "\u2192  uv run /shared/seed.py" in out
-    assert "read before running" in out
-
-
-async def test_a_knowledge_hit_points_at_its_best_section(monkeypatch):
-    body = "# Tracker\nintro\n## Creating a ticket\ncreate\n## Updating a ticket\nupdate status\n"
-    shared = [
-        as_command(
-            SharedScript(path=Path("knowledge/tracker.md"), summary="Tracker", body=body, tags=[])
-        )
-    ]
-    out = await _run("update tracker", monkeypatch, shared=shared)
-    assert "sed -n 5,6p /shared/knowledge/tracker.md" in out
-    assert "Updating a ticket" in out
 
 
 async def test_an_unconnected_mcp_server_is_found_by_what_it_reaches(monkeypatch):
@@ -157,7 +120,6 @@ async def test_an_invocable_hit_includes_compact_usage(monkeypatch):
         "hypergolic.contrib.tools.apropos.session_commands",
         lambda _session: {"history": hist, "dispatch": long_cmd, "apropos": apropos_tool},
     )
-    monkeypatch.setattr("hypergolic.contrib.tools.apropos.shared_commands", lambda _p: [])
     monkeypatch.setattr("hypergolic.contrib.tools.apropos.server_commands", lambda _p: [])
     ctx = ToolContext(session=build_session(), broadcast=AsyncMock(), tool_id="apropos")
     out = (await invoke(apropos_tool, AproposInput(query="query telemetry history"), ctx)).stdout

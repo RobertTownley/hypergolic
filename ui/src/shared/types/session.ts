@@ -12,7 +12,6 @@ export type SessionStatus =
   | "awaiting_approval"
   | "awaiting_input"
   | "error"
-  | "concluding"
   | "concluded"
   | "interrupted";
 

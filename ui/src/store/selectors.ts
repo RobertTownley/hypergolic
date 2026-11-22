@@ -143,7 +143,7 @@ export const selectSandboxContentError = (state: RootState) => selectActiveWorks
 
 
 
-const TERMINAL_STATUSES: Set<SessionStatus> = new Set(["concluding", "concluded", "interrupted"]);
+const TERMINAL_STATUSES: Set<SessionStatus> = new Set(["concluded", "interrupted"]);
 
 const JUMP_PRIORITY: Record<SessionStatus, number> = {
   awaiting_approval: 1,
@@ -156,7 +156,6 @@ const JUMP_PRIORITY: Record<SessionStatus, number> = {
   retrying: 4,
   tool_use: 4,
   truncating: 4,
-  concluding: 5,
   concluded: 5,
 };
 

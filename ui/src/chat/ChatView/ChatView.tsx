@@ -61,7 +61,6 @@ export function ChatView({ sessionId }: ChatViewProps) {
   const canQuickReply =
     !streaming &&
     sessionStatus !== "concluded" &&
-    sessionStatus !== "concluding" &&
     sessionStatus !== "interrupted";
   const handleQuickReply = useCallback(
     (text: string) => {
@@ -84,7 +83,7 @@ export function ChatView({ sessionId }: ChatViewProps) {
   };
   const mergeReviewButtons = useMergeReviewButtons(sessionId, pendingApproval?.toolUseId);
   const cardShown = !!pendingApproval
-    && sessionStatus !== "concluded" && sessionStatus !== "concluding" && sessionStatus !== "interrupted";
+    && sessionStatus !== "concluded" && sessionStatus !== "interrupted";
   useApprovalDisplayed(sessionId, cardShown ? pendingApproval.toolUseId : null, "card");
   const {
     showConcludeModal,
@@ -132,12 +131,11 @@ export function ChatView({ sessionId }: ChatViewProps) {
           )}
         </ConversationLedger>
         <div className={styles.inputArea}>
-          {sessionStatus === "concluded" || sessionStatus === "concluding" ? (
+          {sessionStatus === "concluded" ? (
             <SessionConclusion
               conclusionRating={session?.conclusion_rating ?? null}
               conclusionFeedback={session?.conclusion_feedback ?? null}
               concludedAt={session?.concluded_at ?? null}
-              concluding={sessionStatus === "concluding"}
             />
           ) : sessionStatus === "interrupted" ? (
             <div className={styles.sessionNotice}>

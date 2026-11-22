@@ -96,7 +96,7 @@ export function useSessions() {
         .filter((s: Session) => s.project_id === projectId)
         .sort((a: Session, b: Session) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
       const nonTerminal = candidates.find(
-        (s: Session) => s.status !== "concluding" && s.status !== "concluded" && s.status !== "interrupted",
+        (s: Session) => s.status !== "concluded" && s.status !== "interrupted",
       );
       const pick = nonTerminal ?? candidates[0];
       if (pick) {

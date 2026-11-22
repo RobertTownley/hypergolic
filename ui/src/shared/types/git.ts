@@ -48,7 +48,7 @@ export type DiffMode = "all" | "uncommitted";
 // Which of the sandbox's host-backed repos the Source Control panel shows:
 // the project worktree (/app), the session's harness worktree (/harness),
 // or the project's persistent shared repo (/shared).
-export type RepoScope = "app" | "harness" | "shared";
+export type RepoScope = "app" | "harness";
 
 export interface GitReposResponse {
   session_id: string;

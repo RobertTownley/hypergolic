@@ -46,8 +46,8 @@ export function VersionControl() {
   const activeSessionId = useAppSelector(selectActiveSessionId);
   const activeSession = useAppSelector(selectActiveSession);
   const baseBranch = activeSession?.base_branch ?? null;
-  // "All changes" needs a base branch: the app worktree's for app scope, the
-  // harness's own for harness scope; /shared has none.
+  // "All changes" needs a base branch: the app worktree's for app scope, or
+  // the harness's own for harness scope.
   const showDiffModeToggle =
     repoScope === "harness" || (repoScope === "app" && !!baseBranch);
   const effectiveMode = showDiffModeToggle ? diffMode : "uncommitted";

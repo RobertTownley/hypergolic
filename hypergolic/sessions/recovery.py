@@ -11,9 +11,7 @@ load; this module fixes the session *statuses* so nothing stays stuck:
 - Top-level sessions become IDLE and are flagged ``resume_pending``, so
   the next WebSocket connection picks the turn back up (see
   ``sessions.resume``).
-- CONCLUDING sessions become CONCLUDED: the distillation child whose
-  done-callback would have flipped them died with the process (its own
-  in-flight status is swept to INTERRUPTED here too).
+- Legacy ``concluding`` sessions become CONCLUDED on startup.
 - CLI-origin sessions become IDLE without the resume flag: another
   process (``hypergolic run``) owns their turns, and this server has no
   business re-driving them.
@@ -134,7 +132,7 @@ def recover_in_flight_sessions() -> int:
             )
         stuck_concluding = cast(CursorResult[Any], db.execute(
             update(DBSession)
-            .where(DBSession.status == SessionStatus.CONCLUDING.value)
+            .where(DBSession.status == "concluding")
             .values(
                 status=SessionStatus.CONCLUDED.value,
                 concluded_at=datetime.now(timezone.utc),

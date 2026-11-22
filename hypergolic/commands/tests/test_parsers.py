@@ -118,9 +118,9 @@ def test_validate_coerces_enum_and_literal_case_insensitively():
 
 
 def test_review_repo_flag_reaches_the_field():
-    parsed = parser_for(ReviewTool.argv, ReviewInput)(["--repo", "shared", "my", "notes"])
+    parsed = parser_for(ReviewTool.argv, ReviewInput)(["--repo", "harness", "my", "notes"])
     assert isinstance(parsed, ReviewInput)
-    assert (parsed.repo, parsed.context) == ("shared", "my notes")
+    assert (parsed.repo, parsed.context) == ("harness", "my notes")
 
     bare = parser_for(ReviewTool.argv, ReviewInput)([])
     assert isinstance(bare, ReviewInput) and bare.repo == "app"

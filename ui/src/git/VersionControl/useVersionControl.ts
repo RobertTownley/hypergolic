@@ -63,7 +63,7 @@ export function useVersionControl(): VersionControlState {
     dispatch(loadChanges({ sessionId: activeSessionId, mode: diffMode, force: true }));
     dispatch(loadBranches({ sessionId: activeSessionId }));
     dispatch(loadFileTree({ sessionId: activeSessionId }));
-    // A /harness or /shared repo can materialize after mount (sandbox still
+    // A /harness repo can materialize after mount (sandbox still
     // starting); refresh re-checks so the toggle un-disables.
     dispatch(loadRepos({ sessionId: activeSessionId }));
   }, [dispatch, activeSessionId, diffMode]);

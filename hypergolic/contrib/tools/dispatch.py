@@ -4,7 +4,7 @@ One ``dispatch`` tool starts a session from a prompt: a child cut from the
 caller's tip (the default) or from a host branch (``base``, or another
 ``project``'s main), or a standalone session in any project; blocking
 on its conclusion or returning as soon as it starts; optionally with /app,
-/harness, /shared pinned to given refs or to a past session's recorded shas.
+and /harness pinned to given refs or to a past session's recorded shas.
 Sessions whose role declares ``dispatch_targets`` get the tool, up to
 ``App.max_dispatch_depth``, and at most ``Role.max_dispatches_per_session``
 children of a role per parent; the ``role`` enum is those target role IDs,
@@ -86,8 +86,8 @@ def build_dispatch_tool(
             "another project cut from that project's main; `--base` cuts it from another host "
             "branch, which its lands then target. `--standalone` starts a top-level session for "
             "the user and returns immediately. Make several dispatch calls in one turn to run "
-            "children in parallel (nesting limit: 3 deep by default). `--pins` roots /app, "
-            "/harness, /shared at past shas. A waiting child that needs approval or asks via "
+            "children in parallel (nesting limit: 3 deep by default). `--pins` roots /app "
+            "and /harness at past shas. A waiting child that needs approval or asks via "
             "`ask_user --to parent` returns early; answer with `dispatch --resume <request> "
             "--outcome approve|deny|escalate|mock|answer` (`mock` skips execution and returns "
             "`--result`). `--reply <child> <text>` continues an idle child; `--conclude <child>` "

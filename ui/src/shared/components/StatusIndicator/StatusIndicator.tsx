@@ -1,4 +1,4 @@
-import { BanIcon, MessageCircleQuestionIcon, CircleAlertIcon, CircleCheckIcon, CircleMinusIcon, CircleXIcon, GitBranchIcon, HistoryIcon, LoaderCircleIcon, RefreshCwIcon, ScissorsIcon, WrenchIcon, ZapIcon } from "lucide-react";
+import { BanIcon, MessageCircleQuestionIcon, CircleAlertIcon, CircleCheckIcon, CircleMinusIcon, CircleXIcon, GitBranchIcon, LoaderCircleIcon, RefreshCwIcon, ScissorsIcon, WrenchIcon, ZapIcon } from "lucide-react";
 import type { SessionStatus } from "@/types/api";
 import styles from "./StatusIndicator.module.css";
 
@@ -30,8 +30,6 @@ export function StatusIndicator({ status, hasActiveChildren }: StatusIndicatorPr
       return <MessageCircleQuestionIcon className={`${styles.awaitingApproval} ${styles.pulse}`} />;
     case "error":
       return <CircleXIcon className={styles.error} />;
-    case "concluding":
-      return <span title="Concluding: distilling learnings"><HistoryIcon className={`${styles.concluding} ${styles.pulse}`} /></span>;
     case "concluded":
       return <CircleCheckIcon className={styles.concluded} />;
     case "interrupted":

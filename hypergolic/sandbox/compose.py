@@ -18,7 +18,6 @@ from hypergolic.git.sandbox_repo import (
     GITDIR_MOUNT_ROOT,
     REPO_APP,
     REPO_HARNESS,
-    REPO_SHARED,
 )
 from hypergolic.sandbox.model.constants import (
     EGRESS_EXTERNAL_NETWORK,
@@ -30,16 +29,12 @@ from hypergolic.sandbox.model.constants import (
     HOST_OBJECTS_APP_ENV,
     HOST_REPO_APP_ENV,
     HOST_REPO_HARNESS_ENV,
-    HOST_REPO_SHARED_ENV,
     PACKAGE_ENV,
     PACKAGE_MOUNT,
     QUARANTINE_APP_ENV,
     QUARANTINE_HARNESS_ENV,
-    QUARANTINE_SHARED_ENV,
     SESSION_ENV,
     SESSION_LABEL,
-    SHARED_ENV,
-    SHARED_MOUNT,
     SQUID_IMAGE,
     TOOLS_ENV,
     TOOLS_MOUNT,
@@ -176,7 +171,7 @@ def _quarantine_bind(env: str, repo: str) -> dict[str, Any]:
 
 
 def _workspace_volumes() -> list[str | dict[str, Any]]:
-    """RW /app + /harness + /shared session clones and /quarantine push
+    """RW /app + /harness session clones and /quarantine push
     targets; RO /tools (shims+docs), package, and host repo gitdirs.
 
     Don't set working_dir: cwd is applied per-exec (`-w /app`), and overriding
@@ -187,16 +182,13 @@ def _workspace_volumes() -> list[str | dict[str, Any]]:
     return [
         f"${{{WORKSPACE_ENV}:-.}}:{WORKSPACE_MOUNT}:rw",
         f"${{{HARNESS_ENV}:-/dev/null}}:{HARNESS_MOUNT}:rw",
-        f"${{{SHARED_ENV}:-/dev/null}}:{SHARED_MOUNT}:rw",
         f"${{{TOOLS_ENV}:-/dev/null}}:{TOOLS_MOUNT}:ro",
         f"${{{PACKAGE_ENV}:-/dev/null}}:{PACKAGE_MOUNT}:ro",
         _host_repo_bind(HOST_REPO_APP_ENV, REPO_APP),
         _host_repo_bind(HOST_REPO_HARNESS_ENV, REPO_HARNESS),
-        _host_repo_bind(HOST_REPO_SHARED_ENV, REPO_SHARED),
         _host_repo_bind(HOST_OBJECTS_APP_ENV, f"{REPO_APP}-objects"),
         _quarantine_bind(QUARANTINE_APP_ENV, REPO_APP),
         _quarantine_bind(QUARANTINE_HARNESS_ENV, REPO_HARNESS),
-        _quarantine_bind(QUARANTINE_SHARED_ENV, REPO_SHARED),
         f"{GITDIR_VOLUME}:{GITDIR_MOUNT_ROOT}",
     ]
 

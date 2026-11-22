@@ -20,8 +20,8 @@ if TYPE_CHECKING:
 def gates_for(app: "App", project: "Project", repo: SandboxRepo) -> list[Gate]:
     """The ordered pipeline for a push to *repo*.
 
-    /app and /shared read the project's ``merge_gates``; /harness reads the
-    app-level pipeline only, so no project's laxity ungates config edits.
+    /app reads the project's ``merge_gates``; /harness reads the app-level
+    pipeline only, so no project's laxity ungates config edits.
     """
     if repo is SandboxRepo.HARNESS:
         declared: list[Gate] | None = app.harness_merge_gates

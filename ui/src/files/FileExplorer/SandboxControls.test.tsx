@@ -21,12 +21,12 @@ describe("SourceToggle", () => {
 describe("SandboxSelect", () => {
   const options = [
     { value: "worktree", label: "Project worktree" },
-    { value: "shared", label: "Shared scratchpad" },
+    { value: "uv-cache", label: "uv-cache" },
   ];
 
   it("shows the selected option label", () => {
-    render(<SandboxSelect options={options} value="shared" onChange={() => {}} />);
-    expect(screen.getByText("Shared scratchpad")).toBeInTheDocument();
+    render(<SandboxSelect options={options} value="uv-cache" onChange={() => {}} />);
+    expect(screen.getByText("uv-cache")).toBeInTheDocument();
   });
 
   it("shows the placeholder when nothing is selected", () => {
@@ -39,8 +39,8 @@ describe("SandboxSelect", () => {
     render(<SandboxSelect options={options} value="worktree" onChange={onChange} />);
 
     fireEvent.click(screen.getByRole("button"));
-    fireEvent.click(screen.getByRole("option", { name: "Shared scratchpad" }));
-    expect(onChange).toHaveBeenCalledWith("shared");
+    fireEvent.click(screen.getByRole("option", { name: "uv-cache" }));
+    expect(onChange).toHaveBeenCalledWith("uv-cache");
   });
 
   it("is disabled when there are no options", () => {

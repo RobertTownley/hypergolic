@@ -12,10 +12,9 @@ from pathlib import Path
 
 import hypergolic.config.settings as config
 from hypergolic.git.commands import run_git_command
-from hypergolic.git.sandbox_repo import REPO_APP, REPO_HARNESS, REPO_SHARED
-from hypergolic.sandbox.shared import shared_dir
+from hypergolic.git.sandbox_repo import REPO_APP, REPO_HARNESS
 
-REPO_SLOTS = (REPO_APP, REPO_HARNESS, REPO_SHARED)
+REPO_SLOTS = (REPO_APP, REPO_HARNESS)
 
 RepoPins = dict[str, str]
 
@@ -57,17 +56,13 @@ def resolve_repo_shas(
         or _rev_parse(Path(project_path), f"refs/heads/{base_branch}"),
         REPO_HARNESS: pins.get(REPO_HARNESS)
         or _rev_parse(config.HARNESS_DIR, "HEAD"),
-        REPO_SHARED: pins.get(REPO_SHARED)
-        or _rev_parse(shared_dir(project_id), "refs/heads/main"),
     }
 
 
 def _slot_repo(slot: str, project_id: str, project_path: str) -> Path:
     if slot == REPO_APP:
         return Path(project_path)
-    if slot == REPO_HARNESS:
-        return config.HARNESS_DIR
-    return shared_dir(project_id)
+    return config.HARNESS_DIR
 
 
 def resolve_pin_refs(

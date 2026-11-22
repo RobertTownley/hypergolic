@@ -18,7 +18,6 @@ class SessionStatus(str, Enum):
     AWAITING_APPROVAL = "awaiting_approval"
     AWAITING_INPUT = "awaiting_input"
     ERROR = "error"
-    CONCLUDING = "concluding"
     CONCLUDED = "concluded"
     INTERRUPTED = "interrupted"
 

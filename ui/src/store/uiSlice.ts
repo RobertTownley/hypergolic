@@ -47,7 +47,6 @@ export interface ConcludeDraft {
   feedback: string;
   deleteWorktree: boolean;
   deleteBranch: boolean;
-  analyzeLearnings: boolean;
 }
 
 const emptyConcludeDraft: ConcludeDraft = {
@@ -55,7 +54,6 @@ const emptyConcludeDraft: ConcludeDraft = {
   feedback: "",
   deleteWorktree: true,
   deleteBranch: true,
-  analyzeLearnings: false,
 };
 
 export const loadSystemConfig = createAsyncThunk(

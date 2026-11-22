@@ -10,8 +10,6 @@ from hypergolic.sandbox.model.constants import (
     PACKAGE_ENV,
     PACKAGE_MOUNT,
     SANDBOX_TOOL_ID,
-    SHARED_ENV,
-    SHARED_MOUNT,
     SQUID_IMAGE,
     TOOLS_ENV,
     TOOLS_MOUNT,
@@ -35,7 +33,7 @@ __all__ = [
     "EGRESS_INTERNAL_NETWORK", "EGRESS_PROXY_PORT", "EGRESS_PROXY_SERVICE", "Egress",
     "EgressMode", "HARNESS_ENV", "HARNESS_MOUNT", "Healthcheck", "HostMount", "Image",
     "Network", "PACKAGE_ENV", "PACKAGE_MOUNT", "PYTHON_VERSION", "Port", "ProjectSandbox",
-    "REQUIRED_BUILD_STEPS", "SANDBOX_TOOL_ID", "SHARED_ENV", "SHARED_MOUNT", "SQUID_IMAGE",
+    "REQUIRED_BUILD_STEPS", "SANDBOX_TOOL_ID", "SQUID_IMAGE",
     "TOOLS_ENV", "TOOLS_MOUNT", "UV_IMAGE", "Volume", "WORKSPACE_ENV", "WORKSPACE_MOUNT",
     "default_sandbox",
 ]

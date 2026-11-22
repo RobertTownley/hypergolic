@@ -169,11 +169,11 @@ async def test_activated_skills_block_names_skills_and_points_at_reload():
     _app()
     make_session(project_id="p-1", sid="s-1")
     await activation_rows.record("s-1", "git")
-    await activation_rows.record("s-1", "knowledge-base")
+    await activation_rows.record("s-1", "harness-engineering")
 
     live = await live_prompt_blocks(_session())
     block = next(b for b in live if b.source == "Activated skills")
-    assert "git, knowledge-base" in block.text
+    assert "git, harness-engineering" in block.text
     assert "activate_skill <id>" in block.text
     assert "Activated skills" not in _sources(await frozen_prompt_blocks(_session(), persist=False))
 

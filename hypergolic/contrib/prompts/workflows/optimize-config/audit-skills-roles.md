@@ -6,7 +6,7 @@ Read `/harness/main.py` for registered skills, subskills, roles, and built-in mo
 ## What to check
 - Skill structure: parent skills should be short maps for the common case, with specialized paths split into subskills
 - Descriptions: say when to activate a skill or subskill, with `apropos`-friendly search terms, without over-broad triggers
-- Prompt quality: lean, condition-first, pointing at source or `/shared/knowledge` instead of restating APIs
+- Prompt quality: lean, condition-first, pointing at source instead of restating APIs
 - Role boundaries: clear scope, non-goals, and tool/skill access for each role
 - Gaps and obsolescence: intermittent domain workflows from `discovery` that need a skill or role, and stale entries referencing defunct stacks or processes
 

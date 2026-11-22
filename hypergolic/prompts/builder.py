@@ -11,7 +11,6 @@ from hypergolic.schemas import Session
 from hypergolic.skills import activation_rows
 from hypergolic.workflows.resolver import get_session_workflow, get_workflow
 from hypergolic.sandbox.model.egress import EgressMode
-from hypergolic.sandbox.shared import KNOWLEDGE_DIR_NAME, PROPOSALS_DIR_NAME, shared_dir
 
 logger = logging.getLogger(__name__)
 
@@ -108,41 +107,6 @@ def _build_workflow_prompt_blocks(session: Session) -> list[PromptBlock]:
     return blocks
 
 
-_KNOWLEDGE_INDEX_MAX_CHARS = 6_000
-
-
-def _knowledge_index_block(project_id: str) -> PromptBlock | None:
-    readme = shared_dir(project_id) / KNOWLEDGE_DIR_NAME / "README.md"
-    try:
-        text = readme.read_text()
-    except OSError:
-        return None
-    if not text.strip():
-        return None
-    if len(text) > _KNOWLEDGE_INDEX_MAX_CHARS:
-        text = text[:_KNOWLEDGE_INDEX_MAX_CHARS] + "\n[truncated — index exceeds budget; trim it]"
-    return PromptBlock(
-        source="Knowledge base index",
-        text=f"/shared/knowledge/README.md (accumulated project+user knowledge):\n\n{text}",
-    )
-
-
-def _proposals_block(project_id: str) -> PromptBlock | None:
-    names = sorted(
-        f.name for f in (shared_dir(project_id) / PROPOSALS_DIR_NAME).glob("*.md")
-    )
-    if not names:
-        return None
-    return PromptBlock(
-        source="Harness proposals",
-        text=(
-            f"Open harness-improvement proposals in /shared/{PROPOSALS_DIR_NAME}: "
-            f"{', '.join(names)}. When one overlaps your work (or the user asks), "
-            "read it and implement, revise, or delete it "
-            "(`activate_skill harness-engineering`)."
-        ),
-    )
-
 
 def _featured_skills_block(session: Session) -> PromptBlock | None:
     from hypergolic.commands.registry import resolvable_skills
@@ -197,13 +161,6 @@ def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
                 source="User-project guidance",
                 text=project_prompt,
             ))
-
-        kb = _knowledge_index_block(project.id) if app.knowledge_index else None
-        if kb:
-            blocks.append(kb)
-        proposals = _proposals_block(project.id)
-        if proposals:
-            blocks.append(proposals)
 
     context = _session_context_block(session)
     if context:

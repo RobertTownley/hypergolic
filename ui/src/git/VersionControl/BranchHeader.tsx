@@ -36,7 +36,6 @@ export function BranchHeader({
   const repoOptions: { scope: RepoScope; label: string }[] = [
     { scope: "app", label: "App" },
     { scope: "harness", label: "Harness" },
-    { scope: "shared", label: "Shared" },
   ];
   const actions = (
     <>

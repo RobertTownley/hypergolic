@@ -1,6 +1,6 @@
 # Writing Prompts
 
-Applies to every prompt and user-facing text you author: system prompts, roles, skills, workflow states, tool descriptions and help, /shared docs, tickets, PR descriptions. Follow Google developer documentation style.
+Applies to every prompt and user-facing text you author: system prompts, roles, skills, workflow states, tool descriptions and help, tickets, PR descriptions. Follow Google developer documentation style.
 
 ## Get an edit
 When `dispatch` offers the `editor` role, dispatch one before publishing. Give it the text, where it will appear, and who reads it.
@@ -12,7 +12,7 @@ When `dispatch` offers the `editor` role, dispatch one before publishing. Give i
 - Every always-on line is paid on every message of every session. Justify each one
 - When text is needed only sometimes, move it to a skill, subskill, or `--help`
 - Cut what the agent already does or would assume: filler, "be careful", "please", defaults
-- Cut one-off cases. A single past incident belongs in /shared/knowledge or nowhere
+- Cut one-off cases. A single past incident does not belong in a permanent prompt
 - Cut formatting that carries no meaning, such as bold labels and trailing periods
 - Cut notes for maintainers and commentary about the prompt itself
 - Cut any line whose removal changes nothing

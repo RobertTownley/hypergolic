@@ -21,7 +21,6 @@ from hypergolic.git.commands import run_git_command
 #: Repo slots a workspace container may carry.
 REPO_APP = "app"
 REPO_HARNESS = "harness"
-REPO_SHARED = "shared"
 
 GITDIR_MOUNT_ROOT = "/var/git"
 

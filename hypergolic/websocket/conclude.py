@@ -12,7 +12,6 @@ from hypergolic.dispatch.conclude import (
 from hypergolic.dispatch.child_end import end_children
 from hypergolic.dispatch.lifecycle import cancel_child_dispatches
 from hypergolic.dispatch.state import DispatchResult, resolve_dispatch
-from hypergolic.dispatch.knowledge import maybe_dispatch_distillation, should_distill
 from hypergolic.enums import SessionStatus
 from hypergolic.pins.runtime import release_harness_snapshots
 from hypergolic.sandbox.manager.lifecycle import schedule_session_sandbox_cleanup
@@ -24,10 +23,6 @@ from hypergolic.websocket.turn_manager import TurnManager
 
 logger = logging.getLogger(__name__)
 
-
-async def _is_already_concluding(session_id: str) -> bool:
-    row = await session_rows.afetch(session_id)
-    return row is not None and row.status == SessionStatus.CONCLUDING.value
 
 
 async def _load_session_or_none(session_id: str):
@@ -82,12 +77,10 @@ async def _finish_conclusion(
     msg: ConcludeSessionMessage,
     ws: WebSocket,
     broadcast: BroadcastFn,
-    session_obj,
-    will_distill: bool,
 ) -> None:
     session_id = msg.session_id
-    status = SessionStatus.CONCLUDING if will_distill else SessionStatus.CONCLUDED
-    concluded_at = None if will_distill else datetime.now(timezone.utc)
+    status = SessionStatus.CONCLUDED
+    concluded_at = datetime.now(timezone.utc)
     await _write_conclusion(msg, status, concluded_at)
     await broadcast(BroadcastEvent(
         type="session_status_change",
@@ -96,19 +89,14 @@ async def _finish_conclusion(
         session_id=session_id,
     ))
     await asyncio.to_thread(release_harness_snapshots, session_id)
-    if will_distill:
-        asyncio.get_running_loop().create_task(
-            maybe_dispatch_distillation(session_obj, broadcast)
-        )
-    else:
-        schedule_session_sandbox_cleanup(session_id)
+    schedule_session_sandbox_cleanup(session_id)
     await ws.send_json({
         "type": "session_concluded",
         "session_id": session_id,
         "status": status.value,
         "conclusion_rating": msg.rating,
         "conclusion_feedback": msg.feedback,
-        "concluded_at": concluded_at.isoformat() if concluded_at else None,
+        "concluded_at": concluded_at.isoformat(),
     })
 
 
@@ -119,8 +107,6 @@ async def handle_conclude_session(
     broadcast: BroadcastFn,
 ) -> None:
     session_id = msg.session_id
-    if await _is_already_concluding(session_id):
-        return
     await tm.cancel_existing_turn(session_id)
     await cancel_child_dispatches(session_id)
     session_obj = await _load_session_or_none(session_id)
@@ -131,13 +117,8 @@ async def handle_conclude_session(
         conclusion="Session was concluded by the user.",
     ))
     await end_children(session_id, broadcast, tm.cancel_existing_turn)
-    will_distill = bool(
-        msg.analyze_learnings
-        and session_obj is not None
-        and await should_distill(session_obj)
-    )
     emit(
         "session.concluded", session_id=session_id, rating=msg.rating,
-        feedback=bool(msg.feedback), distill=will_distill,
+        feedback=bool(msg.feedback),
     )
-    await _finish_conclusion(msg, ws, broadcast, session_obj, will_distill)
+    await _finish_conclusion(msg, ws, broadcast)

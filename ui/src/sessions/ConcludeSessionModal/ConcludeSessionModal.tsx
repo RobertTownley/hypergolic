@@ -22,7 +22,6 @@ interface ConcludeSessionModalProps {
     feedback: string,
     deleteWorktree: boolean,
     deleteBranch: boolean,
-    analyzeLearnings: boolean,
   ) => void;
   sessionId: string;
   errorDetail?: string | null;
@@ -39,7 +38,7 @@ export function ConcludeSessionModal({
   // unmounts before the server can reject a conclude; on re-open it must
   // restore the rating/feedback/flags the user already picked. Cleared
   // only on a server-confirmed conclude (see uiSlice).
-  const { rating, feedback, deleteWorktree, deleteBranch, analyzeLearnings } = useAppSelector(
+  const { rating, feedback, deleteWorktree, deleteBranch } = useAppSelector(
     (s) => selectConcludeDraft(s, sessionId),
   );
   const [preview, setPreview] = useState<ConcludePreview | null>(null);
@@ -47,11 +46,6 @@ export function ConcludeSessionModal({
   const setRating = useCallback(
     (value: number) => dispatch(setConcludeDraft({ sessionId, rating: value })),
     [dispatch, sessionId],
-  );
-
-  const toggleAnalyze = useCallback(
-    () => dispatch(setConcludeDraft({ sessionId, analyzeLearnings: !analyzeLearnings })),
-    [dispatch, sessionId, analyzeLearnings],
   );
 
   useEffect(() => {
@@ -63,8 +57,8 @@ export function ConcludeSessionModal({
   }, [sessionId]);
 
   const submit = useCallback(() => {
-    onConclude(rating, feedback, deleteWorktree, deleteBranch, analyzeLearnings);
-  }, [onConclude, rating, feedback, deleteWorktree, deleteBranch, analyzeLearnings]);
+    onConclude(rating, feedback, deleteWorktree, deleteBranch);
+  }, [onConclude, rating, feedback, deleteWorktree, deleteBranch]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -77,16 +71,11 @@ export function ConcludeSessionModal({
       if (e.key >= "1" && e.key <= "5" && !(e.target instanceof HTMLTextAreaElement)) {
         e.preventDefault();
         setRating(parseInt(e.key, 10));
-        return;
-      }
-      if (e.key.toLowerCase() === "a" && !e.metaKey && !e.ctrlKey && !(e.target instanceof HTMLTextAreaElement)) {
-        e.preventDefault();
-        toggleAnalyze();
       }
     };
     document.addEventListener("keydown", handler, true);
     return () => document.removeEventListener("keydown", handler, true);
-  }, [submit, setRating, toggleAnalyze]);
+  }, [submit, setRating]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -98,12 +87,6 @@ export function ConcludeSessionModal({
       if (e.key >= "1" && e.key <= "5" && !(e.target instanceof HTMLTextAreaElement)) {
         e.preventDefault();
         e.stopPropagation();
-        return;
-      }
-      if (e.key.toLowerCase() === "a" && !e.metaKey && !e.ctrlKey && !(e.target instanceof HTMLTextAreaElement)) {
-        e.preventDefault();
-        e.stopPropagation();
-        return;
       }
     },
     [],
@@ -165,14 +148,7 @@ export function ConcludeSessionModal({
             data-testid="feedback-textarea"
           />
         </div>
-        <div className={styles.section}>
-          <label className={styles.checkboxRow}>
-            <input type="checkbox" checked={analyzeLearnings} onChange={(e) => dispatch(setConcludeDraft({ sessionId, analyzeLearnings: e.target.checked }))} data-testid="analyze-learnings-checkbox" />
-            <span className={styles.checkboxLabel}>
-              <kbd className={styles.kbd}>A</kbd>&nbsp;Analyze session learnings (runs a summarization session)
-            </span>
-          </label>
-        </div>
+
         {isWorktree && (
           <div className={styles.section}>
             <label className={styles.label}>Worktree</label>

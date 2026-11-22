@@ -181,7 +181,7 @@ describe("wsEventHandler", () => {
     it("never lands on the concluded session's own children", () => {
       withSessions([
         { id: "s1" },
-        { id: "distill", status: "idle", parent_id: "s1" },
+        { id: "child-1", status: "idle", parent_id: "s1" },
         { id: "other", status: "thinking" },
       ], "s1");
 

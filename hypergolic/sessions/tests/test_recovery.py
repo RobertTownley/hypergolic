@@ -68,7 +68,7 @@ def test_recover_skips_resume_for_cli_sessions():
 def test_recovery_sweeps_stuck_concluding():
     make_project()
     sid = make_session()
-    session_rows.update(sid, status=SessionStatus.CONCLUDING.value)
+    session_rows.update(sid, status="concluding")
 
     assert recover_in_flight_sessions() == 1
     row = session_rows.fetch_one(sid)

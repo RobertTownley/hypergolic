@@ -66,13 +66,6 @@ class ConcludeSessionMessage(BaseModel):
             "False preserves it."
         ),
     )
-    analyze_learnings: bool = Field(
-        default=False,
-        description=(
-            "Dispatch a knowledge-distillation child to analyze the "
-            "session's learnings after conclude."
-        ),
-    )
 
 
 WsClientMessage = (

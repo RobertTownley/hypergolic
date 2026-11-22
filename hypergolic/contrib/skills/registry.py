@@ -230,18 +230,10 @@ git_pr_skill = Skill(
 
 git_repos_skill = Skill(
     id="git-repos",
-    tags=["shared", "harness", "commit", "push", "persist", "repos"],
-    name="Git: /shared and /harness",
-    description="Commit and push in /shared and /harness, the sandbox's other two git repos",
+    tags=["harness", "commit", "push", "persist", "repos"],
+    name="Git: /harness",
+    description="Commit and push in /harness, the sandbox's harness config repo",
     prompt_path=contrib_path("prompts/skills/git-repos.md"),
-)
-
-shared_skill = Skill(
-    id="shared",
-    tags=["shared", "persist", "scripts", "reusable", "commit", "push"],
-    name="/shared",
-    description="Persist scripts and knowledge across sessions in /shared, and commit and push them",
-    prompt_path=contrib_path("prompts/skills/shared.md"),
 )
 
 images_skill = Skill(
@@ -266,14 +258,6 @@ git_skill = Skill(
     skills=[git_pr_skill, git_repos_skill],
 )
 
-knowledge_base_skill = Skill(
-    id="knowledge-base",
-    tags=["knowledge", "memory", "facts", "distill", "curate", "learnings",
-        "preferences", "documentation"],
-    name="Knowledge Base",
-    description="Save a fact future sessions need into the skill it belongs to, or a /shared note",
-    prompt_path=contrib_path("prompts/skills/knowledge-base.md"),
-)
 
 REVIEWER_SKILLS = [
     writing_prompts_skill,
@@ -288,8 +272,6 @@ REVIEWER_SKILLS = [
 # lands only into its parent's sandbox (git/parent_land.py), with the parent's
 # approval; it cannot move a host branch or publish on its own.
 ALL_CONTRIB_SKILLS = [
-    knowledge_base_skill,
-    shared_skill,
     images_skill,
     troubleshooting_skill,
     harness_engineering_skill,

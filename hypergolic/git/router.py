@@ -221,5 +221,5 @@ def get_git_commit_detail_endpoint(
 
 @router.get("/repos")
 def get_available_repos_endpoint(session_id: str):
-    """Which repo scopes (app/harness/shared) exist for this session."""
+    """Which repo scopes (app/harness) exist for this session."""
     return {"session_id": session_id, "repos": available_repos(session_id)}

@@ -15,7 +15,6 @@ Author the sandbox in the user's `main.py` and attach it with `project.configure
 - **Built-in mounts in every container**:
   - `/app` session workspace rw (one shared tree; gitdir in a session volume at `/var/git`)
   - `/harness` per-session harness clone rw
-  - `/shared` cross-session rw
   - `/tools` command interface ro
   - `/hypergolic` Hypergolic source ro
   - `/host-repos` host repos ro

@@ -200,7 +200,6 @@ describe("uiSlice", () => {
           feedback: "",
           deleteWorktree: true,
           deleteBranch: true,
-          analyzeLearnings: false,
         });
       });
 
@@ -212,7 +211,6 @@ describe("uiSlice", () => {
           feedback: "notes",
           deleteWorktree: true,
           deleteBranch: false,
-          analyzeLearnings: false,
         });
       });
 
@@ -236,7 +234,7 @@ describe("uiSlice", () => {
       it("should return the default draft for unknown or null session", () => {
         for (const sessionId of ["unknown", null]) {
           const draft = selectConcludeDraft({ ui: initialState }, sessionId);
-          expect(draft).toEqual({ rating: 3, feedback: "", deleteWorktree: true, deleteBranch: true, analyzeLearnings: false });
+          expect(draft).toEqual({ rating: 3, feedback: "", deleteWorktree: true, deleteBranch: true });
         }
       });
 

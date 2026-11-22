@@ -40,7 +40,7 @@ interface TestState {
   actionOutput: string | null;
   error: string | null;
   diffMode: DiffMode;
-  repoScope: "app" | "harness" | "shared";
+  repoScope: "app" | "harness";
   fileSource: FileSource;
 }
 
@@ -397,7 +397,7 @@ describe("workspaceSlice", () => {
           id: "app",
           roots: [
             { id: "worktree", label: "Project worktree", path: "/app" },
-            { id: "shared", label: "Shared scratchpad", path: "/shared" },
+            { id: "uv-cache", label: "uv-cache", path: "/root/.cache/uv" },
           ],
         },
         { id: "db", roots: [{ id: "data", label: "data", path: "/var/lib" }] },
@@ -438,9 +438,9 @@ describe("workspaceSlice", () => {
     it("setSandboxRoot resets the browse state", () => {
       let state = withContainers();
       state = workspaceReducer(state, selectSandboxFile("/app/a"));
-      state = workspaceReducer(state, setSandboxRoot("shared"));
+      state = workspaceReducer(state, setSandboxRoot("uv-cache"));
       const slot = state.bySession["s1"];
-      expect(slot.sandboxRoot).toBe("shared");
+      expect(slot.sandboxRoot).toBe("uv-cache");
       expect(slot.sandboxSelectedPath).toBeNull();
     });
 

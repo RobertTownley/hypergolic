@@ -3,8 +3,8 @@
 Unlike the host file browser (which walks the worktree on the local
 filesystem and annotates git status), this reads files *inside* a chosen
 sandbox container via ``docker compose exec``. Every location — the worktree
-at ``/app``, the shared scratchpad at ``/shared``, and any user-declared
-volume — is just a path inside a container, so browsing is one uniform
+at ``/app`` and any user-declared volume — is just a path inside a container,
+so browsing is one uniform
 "exec ``ls``/``cat`` at a path" operation.
 
 Constraints that shape this module:
@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from hypergolic.files.language import detect_language
 from hypergolic.sandbox.manager.exec import exec_in_sandbox
 from hypergolic.sandbox.manager.types import SandboxError
-from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID, SHARED_MOUNT, WORKSPACE_MOUNT
+from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID, WORKSPACE_MOUNT
 from hypergolic.sandbox.model.sandbox import ProjectSandbox
 import posixpath
 import shlex
@@ -36,7 +36,7 @@ MAX_FILE_BYTES = 1_000_000
 class SandboxRoot(BaseModel):
     """A browsable root within a container."""
 
-    id: str  # stable key the UI sends back (e.g. "worktree", "shared", volume id)
+    id: str  # stable key the UI sends back (e.g. "worktree", volume id)
     label: str
     path: str  # absolute path inside the container
 
@@ -66,7 +66,6 @@ def list_containers(session_id: str, sandbox: ProjectSandbox | None) -> SandboxC
         roots: list[SandboxRoot] = []
         if not container.skip_workspace_mount:
             roots.append(SandboxRoot(id="worktree", label="Project worktree", path=WORKSPACE_MOUNT))
-            roots.append(SandboxRoot(id="shared", label="Shared scratchpad", path=SHARED_MOUNT))
         for volume in sandbox.volumes:
             mount = volume.mounts.get(container.id)
             if mount is not None:

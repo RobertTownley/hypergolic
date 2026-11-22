@@ -5,7 +5,6 @@ interface SessionConclusionProps {
   conclusionRating: number | null;
   conclusionFeedback: string | null;
   concludedAt: string | null;
-  concluding?: boolean;
 }
 
 function RatingStars({ rating }: { rating: number }) {
@@ -40,12 +39,11 @@ export function SessionConclusion({
   conclusionRating,
   conclusionFeedback,
   concludedAt,
-  concluding,
 }: SessionConclusionProps) {
   return (
     <div className={styles.container} data-testid="session-conclusion">
       <div className={styles.header}>
-        <span className={styles.title}>{concluding ? "Concluding \u2014 distilling learnings\u2026" : "Session Concluded"}</span>
+        <span className={styles.title}>Session Concluded</span>
         {conclusionRating !== null && <RatingStars rating={conclusionRating} />}
       </div>
 

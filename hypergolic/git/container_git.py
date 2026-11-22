@@ -16,7 +16,6 @@ from hypergolic.harness.app.state import get_app
 from hypergolic.sandbox.model.constants import (
     HARNESS_MOUNT,
     SANDBOX_TOOL_ID,
-    SHARED_MOUNT,
     WORKSPACE_MOUNT,
 )
 
@@ -46,14 +45,6 @@ def _harness_session_for(cwd: Path) -> tuple[str, str] | None:
     return None if row is None else (session_id, row.project_id)
 
 
-def _shared_session_for(cwd: Path) -> tuple[str, str] | None:
-    if cwd.name != "shared" or cwd.parent.parent != config.sessions_internals_root():
-        return None
-    session_id = cwd.parent.name
-    row = session_rows.fetch(session_id)
-    return None if row is None else (session_id, row.project_id)
-
-
 def _classify(cwd: Path) -> tuple[str, str, str] | None:
     ids = _session_for_workspace(cwd)
     if ids is not None:
@@ -61,9 +52,6 @@ def _classify(cwd: Path) -> tuple[str, str, str] | None:
     ids = _harness_session_for(cwd)
     if ids is not None:
         return HARNESS_MOUNT, ids[0], ids[1]
-    ids = _shared_session_for(cwd)
-    if ids is not None:
-        return SHARED_MOUNT, ids[0], ids[1]
     return None
 
 

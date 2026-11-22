@@ -16,9 +16,6 @@ WORKSPACE_ENV = "HYPERGOLIC_WORKSPACE"
 HARNESS_MOUNT = "/harness"
 HARNESS_ENV = "HYPERGOLIC_HARNESS"
 
-SHARED_MOUNT = "/shared"
-SHARED_ENV = "HYPERGOLIC_SHARED"
-
 # Read-only mounts of host repo gitdirs: the clone/fetch sources for the
 # session's sandbox-owned repos (see docs/sandbox-lifecycle.md). Each is
 # mounted at its host-true path so the single alternates line in clones and
@@ -27,14 +24,12 @@ SHARED_ENV = "HYPERGOLIC_SHARED"
 # at GITDIR_MOUNT_ROOT -- container-only by design.
 HOST_REPO_APP_ENV = "HYPERGOLIC_HOST_REPO_APP"
 HOST_REPO_HARNESS_ENV = "HYPERGOLIC_HOST_REPO_HARNESS"
-HOST_REPO_SHARED_ENV = "HYPERGOLIC_HOST_REPO_SHARED"
 HOST_OBJECTS_APP_ENV = "HYPERGOLIC_HOST_OBJECTS_APP"
 
 # Per-session bare quarantine repos (rw): the push transport out of the
 # sandbox (see hypergolic.git.quarantine).
 QUARANTINE_APP_ENV = "HYPERGOLIC_QUARANTINE_APP"
 QUARANTINE_HARNESS_ENV = "HYPERGOLIC_QUARANTINE_HARNESS"
-QUARANTINE_SHARED_ENV = "HYPERGOLIC_QUARANTINE_SHARED"
 
 # The generated command interface: a flat bin/ of shims plus per-command docs.
 # Read-only for provenance, not privilege -- the broker resolves against its own

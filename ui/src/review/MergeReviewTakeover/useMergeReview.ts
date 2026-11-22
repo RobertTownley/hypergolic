@@ -38,9 +38,9 @@ export function useMergeReview(sessionId: string, approval: PendingApproval | nu
 
   const toolUseId = approval?.toolUseId;
   // A pending land approval reviews whichever repo was pushed: the /harness
-  // or /shared clone, or the project workspace.
+  // clone or the project workspace.
   const repo = approval?.toolInput?.repo;
-  const repoScope: RepoScope = repo === "harness" || repo === "shared" ? repo : "app";
+  const repoScope: RepoScope = repo === "harness" ? "harness" : "app";
   // A land approval reviews the exact host-side candidate span that would
   // land — never the workspace, whose state the gate does not trust.
   const args = approval?.toolInput?.arguments as

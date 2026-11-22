@@ -13,7 +13,7 @@ Split work across children and integrate what they return. You own your sandbox;
 - **Approval request**: run `dispatch --resume <request> --outcome <o> [--message TEXT]`, then wait on the child again:
   - `approve`: only an app merge into the child's base (your branch or its pin branch). The harness refuses anything else
   - `deny --message '<reason>'`: the child sees your reason, as if from a reviewer
-  - `escalate`: sends the request to the user. Use for anything touching the host: harness/shared changes, host commands, external writes
+  - `escalate`: sends the request to the user. Use for anything touching the host: harness changes, host commands, external writes
   - `mock --result '<text>' [--error]`: the call does not run; the child gets your text as its result
 - **Terminal outcome**: the child ended its turn with a terminal outcome (`done`, `failed`, `blocked`, etc.). Its committed work survives for `diff_child`/`merge_child`
 - **Non-terminal outcome**: the child paused on a non-terminal outcome (`respond`, `findings`, `needs_input`). Reply with `dispatch --reply <child> "<text>"`, or end the child

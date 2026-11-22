@@ -106,8 +106,7 @@ export function handleSessionConcluded(dispatch: AppDispatch, event: WsSessionCo
   if (state.sessions.activeSessionId !== event.session_id) return;
   const candidates = state.sessions.ids
     .map((id: string) => state.sessions.entities[id])
-    // Never land on the concluded session's own children — notably the
-    // post-conclude distillation child, which is busy but not the user's.
+    // Never land on the concluded session's own children.
     .filter((s): s is Session => !!s && s.id !== event.session_id && s.parent_id !== event.session_id);
   const next = rankJumpCandidates(candidates)[0];
   if (next) {

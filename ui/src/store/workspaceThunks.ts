@@ -31,12 +31,10 @@ export const loadGitStatus = createAsyncThunk(
       sessions: { entities: Record<string, { base_branch?: string | null }> };
     };
     // "All changes" only makes sense against a base branch: the app repo
-    // has one for worktree sessions, the harness worktree always has one,
-    // and /shared never does (agents commit straight to its main).
+    // has one for worktree sessions, and the harness worktree always has one.
     const repoScope = repoScopeOf(getState);
     const hasBase =
       repoScope === "harness" ? true :
-      repoScope === "shared" ? false :
       !!state.sessions.entities[sessionId]?.base_branch;
     const mode = hasBase ? state.workspace.diffMode : "uncommitted";
     // Stamp the scope the request was made under so the reducer can discard

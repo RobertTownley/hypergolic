@@ -7,7 +7,6 @@ from fastapi import HTTPException
 
 from hypergolic.sessions import session_rows
 from hypergolic.git.harness_repo import harness_base_branch, harness_workspace_path
-from hypergolic.sandbox.shared import session_shared_workspace, shared_dir
 
 from hypergolic.db.models import DBSession
 from hypergolic.harness.app.state import get_app
@@ -59,7 +58,7 @@ def resolve_project_sandbox(session_id: str):
     return project.resolved_sandbox
 
 
-RepoScope = Literal["app", "harness", "shared"]
+RepoScope = Literal["app", "harness"]
 
 
 def resolve_scoped_repo_and_base(
@@ -67,16 +66,11 @@ def resolve_scoped_repo_and_base(
 ) -> tuple[Path, str | None]:
     if repo == "app":
         return resolve_repo_and_base(session_id)
-    if repo == "harness":
-        path = harness_workspace_path(session_id)
-        if not (path / ".git").exists():
-            raise HTTPException(status_code=409, detail="Session has no harness clone")
-        base = harness_base_branch()
-        return path, f"origin/{base}" if base else None
-    path = session_shared_workspace(session_id)
+    path = harness_workspace_path(session_id)
     if not (path / ".git").exists():
-        raise HTTPException(status_code=409, detail="Session has no /shared clone")
-    return path, "origin/main"
+        raise HTTPException(status_code=409, detail="Session has no harness clone")
+    base = harness_base_branch()
+    return path, f"origin/{base}" if base else None
 
 
 def resolve_scoped_host_repo_and_base(
@@ -94,8 +88,6 @@ def resolve_scoped_host_repo_and_base(
         project = get_app().get_project(session_row.project_id)
     except KeyError:
         raise HTTPException(status_code=404, detail="Project not found")
-    if repo == "shared":
-        return shared_dir(project.id), "main"
     return Path(project.path), session_row.base_branch
 
 
@@ -103,5 +95,4 @@ def available_repos(session_id: str) -> dict[RepoScope, bool]:
     return {
         "app": True,
         "harness": (harness_workspace_path(session_id) / ".git").exists(),
-        "shared": (session_shared_workspace(session_id) / ".git").exists(),
     }

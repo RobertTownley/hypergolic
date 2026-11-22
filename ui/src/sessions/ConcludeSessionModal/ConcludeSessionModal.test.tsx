@@ -72,36 +72,17 @@ describe("ConcludeSessionModal", () => {
     await settlePreview();
   });
 
-  it("toggles analyze learnings with the A key, but not from the textarea", async () => {
-    renderModal();
-    const checkbox = screen.getByTestId("analyze-learnings-checkbox") as HTMLInputElement;
-    expect(checkbox.checked).toBe(false);
-
-    press("a");
-    expect(checkbox.checked).toBe(true);
-
-    press("A");
-    expect(checkbox.checked).toBe(false);
-
-    fireEvent.keyDown(screen.getByTestId("feedback-textarea"), { key: "a" });
-    expect(checkbox.checked).toBe(false);
-
-    fireEvent.keyDown(screen.getByText("Conclude Session").closest("[tabindex]")!, { key: "a", metaKey: true });
-    expect(checkbox.checked).toBe(false);
-    await settlePreview();
-  });
-
   it("concludes with defaults via Enter or the Conclude button, but not Enter in the textarea", async () => {
     renderModal();
     fireEvent.keyDown(screen.getByTestId("feedback-textarea"), { key: "Enter" });
     expect(onConclude).not.toHaveBeenCalled();
 
     press("Enter");
-    expect(onConclude).toHaveBeenCalledWith(3, "", true, true, false);
+    expect(onConclude).toHaveBeenCalledWith(3, "", true, true);
 
     onConclude.mockReset();
     fireEvent.click(screen.getByText("Conclude"));
-    expect(onConclude).toHaveBeenCalledWith(3, "", true, true, false);
+    expect(onConclude).toHaveBeenCalledWith(3, "", true, true);
     await settlePreview();
   });
 
@@ -112,7 +93,7 @@ describe("ConcludeSessionModal", () => {
       target: { value: "Great session!" },
     });
     press("Enter");
-    expect(onConclude).toHaveBeenCalledWith(5, "Great session!", true, true, false);
+    expect(onConclude).toHaveBeenCalledWith(5, "Great session!", true, true);
     await settlePreview();
   });
 
@@ -167,7 +148,7 @@ describe("ConcludeSessionModal", () => {
     fireEvent.click(wtBox);
     fireEvent.click(brBox);
     fireEvent.click(screen.getByText("Conclude"));
-    expect(onConclude).toHaveBeenCalledWith(3, "", false, false, false);
+    expect(onConclude).toHaveBeenCalledWith(3, "", false, false);
   });
 
   it("renders the unmerged-commits warning when deleting a branch with commits", async () => {

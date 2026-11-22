@@ -6,7 +6,7 @@
 .awaitingApproval { color: var(--color-accent); font-size: 13px; }
 .truncating { color: var(--color-accent); font-size: 13px; }
 .error { color: var(--color-error); font-size: 13px; }
-.concluding { color: var(--color-success); font-size: 13px; }
+
 .concluded { color: var(--color-success); font-size: 13px; }
 .interrupted { color: var(--color-accent); font-size: 13px; }
 

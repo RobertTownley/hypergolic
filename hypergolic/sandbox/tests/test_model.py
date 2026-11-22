@@ -41,10 +41,7 @@ def test_to_compose_mounts_app_and_default_label():
     # The harness (~/.hypergolic) is mounted read-only at /harness everywhere.
     assert "${HYPERGOLIC_HARNESS:-/dev/null}:/harness:rw" in api["volumes"]
     assert "${HYPERGOLIC_HARNESS:-/dev/null}:/harness:rw" in compose["services"]["db"]["volumes"]
-    # The persistent per-project shared dir is mounted RW at /shared everywhere
-    # the workspace is mounted.
-    assert "${HYPERGOLIC_SHARED:-/dev/null}:/shared:rw" in api["volumes"]
-    assert "${HYPERGOLIC_SHARED:-/dev/null}:/shared:rw" in compose["services"]["db"]["volumes"]
+
     assert api["labels"]["hypergolic.default"] == "true"
     assert "hypergolic.default" not in compose["services"]["db"]["labels"]
     assert "pgdata:/var/lib/postgresql/data" in compose["services"]["db"]["volumes"]
@@ -318,10 +315,7 @@ def test_skip_workspace_mount_omits_app_mount():
     assert app_mounts == []  # explicitly no /app mount
     # Opting out of the workspace mount also drops the /harness mount.
     assert [v for v in db["volumes"] if v.endswith(":/harness:rw")] == []
-    # ...and the /shared mount.
-    assert [v for v in db["volumes"] if v.endswith(":/shared:rw")] == []
     assert any(":/harness:rw" in v for v in api["volumes"])
-    assert any(":/shared:rw" in v for v in api["volumes"])
     assert "pgdata:/var/lib/postgresql/data" in db["volumes"]
 
 
@@ -347,7 +341,7 @@ def test_default_sandbox_returns_fresh_instances():
         ({"source": "data", "target": "/x"}, "source must be an absolute"),
         ({"source": "~/acme", "target": "acme"}, "target must be absolute"),
         ({"source": "~/acme", "target": "/app"}, "built-in mount"),
-        ({"source": "~/acme", "target": "/shared/"}, "built-in mount"),
+        ({"source": "~/acme", "target": "/harness/"}, "built-in mount"),
     ],
 )
 def test_host_mount_validation(kwargs, frag):

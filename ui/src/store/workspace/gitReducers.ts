@@ -43,7 +43,7 @@ export const gitReducers = {
     action: PayloadAction<{ sessionId: string; status: GitStatusResponse }>,
   ) {
     // Turn-end pushes always describe the app repo; don't stomp a
-    // harness/shared view the user is looking at.
+    // harness view the user is looking at.
     if (state.repoScope !== "app") return;
     const { sessionId, status } = action.payload;
     writeToSlot(state, sessionId, (slot) => {

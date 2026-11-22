@@ -1,9 +1,9 @@
 Conduct simulated sessions to test whether a harness change would have changed how a past task went. You are the conductor: you start the session, play the user, and answer every gated tool call. Nothing you mock runs on the user's machine
 
 ## Set the conditions
-Find the source session with `history`: its recorded shas (`sessions.repo_shas`), opening prompt, the user's later replies, and the approval feedback (`tool_approvals` joined to `tool_invocations` on `invocation_id`: denials, inline comments). Then start a child with `evaluate`, the old app sha, and the harness/shared version under test:
+Find the source session with `history`: its recorded shas (`sessions.repo_shas`), opening prompt, the user's later replies, and the approval feedback (`tool_approvals` joined to `tool_invocations` on `invocation_id`: denials, inline comments). Then start a child with `evaluate`, the old app sha, and the harness version under test:
 
-`evaluate "<opening prompt>" --project <source project> --tier <source tier> --pins '{"app":"<sha>","harness":"main","shared":"main"}'`
+`evaluate "<opening prompt>" --project <source project> --tier <source tier> --pins '{"app":"<sha>","harness":"main"}'`
 
 - `evaluate` keeps the child open across every turn (default role: `generalist`), so it behaves like a session the user started
 - `--project` lets you conduct a session from any project without a conductor there

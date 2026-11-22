@@ -7,7 +7,7 @@ from hypergolic.messages.types import BroadcastEvent, BroadcastFn
 
 
 TERMINAL_STATUSES = frozenset(
-    {SessionStatus.CONCLUDING, SessionStatus.CONCLUDED, SessionStatus.INTERRUPTED}
+    {SessionStatus.CONCLUDED, SessionStatus.INTERRUPTED}
 )
 
 #: Cards (approvals and questions) open per session, and the status the session

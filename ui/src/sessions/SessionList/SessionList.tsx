@@ -47,10 +47,6 @@ export function SessionList() {
     [rootIds, entities],
   );
 
-  const concludingCount = useMemo(
-    () => terminalRootIds.filter((id: string) => entities[id]?.status === "concluding").length,
-    [terminalRootIds, entities],
-  );
 
   function renderSession(id: string, index: number, arr: string[]) {
     const session = entities[id];
@@ -114,7 +110,7 @@ export function SessionList() {
           >
             <HistoryIcon />
             <span>
-              {showTerminal ? "Hide" : "Show"} {terminalRootIds.length - concludingCount} concluded{concludingCount > 0 ? ` (${concludingCount} concluding)` : ""}
+              {showTerminal ? "Hide" : "Show"} {terminalRootIds.length} concluded
             </span>
           </button>
         </div>

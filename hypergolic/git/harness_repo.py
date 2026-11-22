@@ -43,9 +43,8 @@ def harness_workspace_path(session_id: str) -> Path:
 
 
 def remove_session_workspaces(session_id: str) -> None:
-    """Delete the session's bind-source dirs (/harness and /shared files;
-    gitdirs die with the sandbox volume) and its quarantine repos.
-    Best-effort."""
+    """Delete the session's bind-source dirs (/harness files; gitdirs die
+    with the sandbox volume) and its quarantine repos. Best-effort."""
     from hypergolic.git.quarantine import delete_session_quarantines
 
     shutil.rmtree(config.session_internals_dir(session_id), ignore_errors=True)

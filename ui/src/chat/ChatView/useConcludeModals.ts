@@ -20,7 +20,7 @@ export function useConcludeModals(sessionId: string, sessionStatus: SessionStatu
 
   useEffect(() => {
     const handleConcludeEvent = () => {
-      if (sessionStatus !== "concluding" && sessionStatus !== "concluded" && sessionStatus !== "interrupted") {
+      if (sessionStatus !== "concluded" && sessionStatus !== "interrupted") {
         setShowConcludeModal(true);
       }
     };
@@ -36,7 +36,6 @@ export function useConcludeModals(sessionId: string, sessionStatus: SessionStatu
       feedback: string,
       deleteWorktree: boolean,
       deleteBranch: boolean,
-      analyzeLearnings: boolean,
     ) => {
       setShowConcludeModal(false);
       dispatch(clearConcludeError(sessionId));
@@ -48,7 +47,6 @@ export function useConcludeModals(sessionId: string, sessionStatus: SessionStatu
         feedback: feedback || null,
         delete_worktree: deleteWorktree,
         delete_branch: deleteBranch,
-        analyze_learnings: analyzeLearnings,
       });
     },
     [sessionId, ws, dispatch],

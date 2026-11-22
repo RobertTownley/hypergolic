@@ -11,7 +11,6 @@ const BUSY_STATUSES: Set<SessionStatus> = new Set([
 ]);
 
 const TERMINAL_STATUSES: Set<SessionStatus> = new Set([
-  "concluding",
   "concluded",
   "interrupted",
 ]);

@@ -44,9 +44,6 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
         truncate_token_threshold: int = DEFAULT_TRUNCATE_TOKEN_THRESHOLD,
         default_model_tier: ModelTier = ModelTier.MEDIUM,
         shape_grep_output: bool = True,
-        knowledge_distillation: bool = True,
-        knowledge_distillation_prompt: str | None = None,
-        knowledge_index: bool = True,
         harness_merge_gates: "list[Gate] | None" = None,
         max_dispatch_depth: int = 3,
         models: dict[ModelTier, TierModel] | None = None,
@@ -69,12 +66,6 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
         # Regroup grep-style (path:lineno:text) command output by file.
         # See hypergolic.tools.grep_shaping.
         self.shape_grep_output = shape_grep_output
-        self.knowledge_distillation = knowledge_distillation
-        # Template for the concluding distillation pass; "{sid}" becomes the
-        # concluded session's id. None uses DEFAULT_DISTILL_PROMPT.
-        self.knowledge_distillation_prompt = knowledge_distillation_prompt
-        # Inject /shared/knowledge/README.md into every session prompt.
-        self.knowledge_index = knowledge_index
         # Gate pipeline for landing /harness edits; app-level only, so no
         # project can become the ungated path for editing the rules.
         self.harness_merge_gates = harness_merge_gates

@@ -87,9 +87,7 @@ AST_GREP_VERSION = "0.45.1"
 
 #: Inserted into every workspace container's Dockerfile at compose-compile
 #: time (see :func:`hypergolic.sandbox.compose.compile_compose`), after the
-#: authored steps and before any ``Image.user`` — i.e. still as root. Every
-#: session prompt tells the agent to run `uv run /shared/main.py`, so uv is
-#: part of the contract no matter what base the project authored. Guarded
+#: authored steps and before any ``Image.user`` — i.e. still as root. Guarded
 #: (and a bind mount rather than a COPY) so images that manage uv themselves
 #: — e.g. a wrapper script at /usr/local/bin/uv — are left untouched.
 #: The fallback warning (rather than failing the layer) covers a USER snuck

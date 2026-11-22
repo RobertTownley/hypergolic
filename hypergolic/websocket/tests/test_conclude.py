@@ -24,7 +24,6 @@ def _make_msg(
     feedback="good",
     delete_worktree=True,
     delete_branch=True,
-    analyze_learnings=False,
 ):
     return ConcludeSessionMessage(
         session_id=session_id,
@@ -32,7 +31,6 @@ def _make_msg(
         feedback=feedback,
         delete_worktree=delete_worktree,
         delete_branch=delete_branch,
-        analyze_learnings=analyze_learnings,
     )
 
 
@@ -58,14 +56,6 @@ async def test_conclude_basic(mock_cancel, broadcast, session_rows):
     assert (row.status, row.conclusion_rating, row.conclusion_feedback) == ("concluded", 4, "good")
     assert row.concluded_at is not None
 
-
-@patch("hypergolic.websocket.conclude.cancel_child_dispatches")
-async def test_conclude_is_a_noop_while_already_concluding(mock_cancel, broadcast):
-    make_session(sid="s-1", status="concluding")
-    ws = AsyncMock()
-    await handle_conclude_session(_make_msg(), ws, TurnManager(), broadcast)
-    mock_cancel.assert_not_called()
-    ws.send_json.assert_not_called()
 
 
 @patch("hypergolic.websocket.conclude.end_children", new_callable=AsyncMock)
@@ -103,18 +93,3 @@ async def test_conclude_schedules_sandbox_cleanup(mock_cancel, mock_sched, broad
 
     mock_sched.assert_called_once_with("s-1")
 
-
-@patch("hypergolic.websocket.conclude.schedule_session_sandbox_cleanup")
-@patch("hypergolic.websocket.conclude.maybe_dispatch_distillation", new_callable=AsyncMock)
-@patch("hypergolic.websocket.conclude.should_distill", new_callable=AsyncMock, return_value=True)
-@patch("hypergolic.websocket.conclude.cancel_child_dispatches")
-async def test_distilling_conclude_defers_sandbox_cleanup(
-    mock_cancel, mock_should, mock_distill, mock_sched, broadcast,
-):
-    make_session(sid="s-1")
-    with patch("hypergolic.websocket.conclude.teardown_worktree_at_conclude", new_callable=AsyncMock):
-        await handle_conclude_session(_make_msg(analyze_learnings=True), AsyncMock(), TurnManager(), broadcast)
-
-    mock_sched.assert_not_called()
-    await asyncio.sleep(0)
-    mock_distill.assert_awaited_once()

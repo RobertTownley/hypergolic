@@ -371,8 +371,8 @@ Every line in an always-on prompt (system, user, role, project) is paid on every
 
 - **Justify always-on lines.** If guidance only applies sometimes, move it into a skill, subskill, or tool `--help`.
 - **Skip what frontier models already do.** Cut persona boilerplate ("You have deep expertise in..."), generic software engineering advice ("read the code before editing", "check for edge cases"), politeness, and decorative bold labels. If removing a line wouldn't change behavior, cut it.
-- **Don't encode one-offs.** A single past mistake belongs in `/shared/knowledge` (or nowhere), not permanently in your system prompt.
-- **Point at the source of truth.** Reference code paths, `--help`, or `/shared/knowledge` instead of restating APIs and commands that will drift.
+- **Don't encode one-offs.** A single past mistake does not belong permanently in your system prompt.
+- **Point at the source of truth.** Reference code paths or `--help` instead of restating APIs and commands that will drift.
 
 ### Write clear, scannable rules
 

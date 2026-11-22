@@ -1,6 +1,6 @@
 """Session-repo plumbing across the sandbox trust boundary.
 
-The session's three repos (/app, /harness, /shared) live in its sandbox.
+The session's repos (/app, /harness) live in its sandbox.
 Committed work becomes host-visible one way: a **checkpoint** — the container
 pushes its checkout to the session's quarantine repo under
 ``refs/hypergolic/checkpoint/<session branch>``, and the host fetches that ref
@@ -19,22 +19,17 @@ import hypergolic.config.settings as config
 from hypergolic.git.commands import async_run_git_command
 from hypergolic.git.harness_repo import harness_base_branch, harness_session_branch
 from hypergolic.git.quarantine import checkpoint_ref, fetch_quarantine_ref
-from hypergolic.git.sandbox_repo import REPO_APP, REPO_HARNESS, REPO_SHARED, hypergolic_ref
+from hypergolic.git.sandbox_repo import REPO_APP, REPO_HARNESS, hypergolic_ref
 from hypergolic.harness.project import Project
 from hypergolic.sandbox.manager.exec import exec_in_sandbox
 from hypergolic.sandbox.manager.workspace import session_container, workspace_service
 from hypergolic.sandbox.manager.types import SandboxError, SandboxUnavailableError
 from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID
-from hypergolic.sandbox.shared import shared_dir
 from hypergolic.schemas import Session
 
 logger = logging.getLogger(__name__)
 
 GIT_EXEC_TIMEOUT = 300
-
-#: /shared checkpoints share the app branch name plus this suffix (same
-#: reasoning as HARNESS_BRANCH_SUFFIX: one session, distinct ref names).
-SHARED_BRANCH_SUFFIX = "-shared"
 
 
 class SandboxGitError(Exception):
@@ -43,7 +38,7 @@ class SandboxGitError(Exception):
 
 @dataclass(frozen=True)
 class RepoSlot:
-    """One repo of a session's sandbox (app, harness, or shared)."""
+    """One repo of a session's sandbox (app or harness)."""
 
     repo: str              # sandbox_repo slot name: gitdir + mount paths
     workdir: str           # container mount of the working tree
@@ -85,23 +80,9 @@ def harness_slot(session: Session) -> RepoSlot:
     )
 
 
-def shared_slot(session: Session, project: Project) -> RepoSlot:
-    assert session.worktree_branch
-    return RepoSlot(
-        repo=REPO_SHARED,
-        workdir="/shared",
-        host_repo=shared_dir(project.id),
-        base_branch="main",
-        session_branch=f"{session.worktree_branch}{SHARED_BRANCH_SUFFIX}",
-        ref_scope="shared",
-    )
-
-
 def slot_for(session: Session, project: Project, repo: str) -> RepoSlot:
     if repo == REPO_HARNESS:
         return harness_slot(session)
-    if repo == REPO_SHARED:
-        return shared_slot(session, project)
     return app_slot(session, project)
 
 

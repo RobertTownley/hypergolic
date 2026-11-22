@@ -61,8 +61,8 @@ def test_optional_joined_tail_allows_empty():
 def test_flags_and_positional_mix():
     out = parse(git_fetch_tool, ["--pr", "1529"])
     assert out.pr == 1529
-    out = parse(ReviewTool, ["--repo", "shared", "check", "docs"])
-    assert (out.repo, out.context) == ("shared", "check docs")
+    out = parse(ReviewTool, ["--repo", "harness", "check", "docs"])
+    assert (out.repo, out.context) == ("harness", "check docs")
 
 
 def test_git_fetch_pr_flag_coerces_int():

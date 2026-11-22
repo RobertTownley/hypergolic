@@ -32,8 +32,8 @@ class Project(ToolRegistryMixin, BaseModel):
     pre_commit: str | None = None
     # Landing-gate pipeline for `git push origin HEAD:<branch>` (see
     # hypergolic.gates). None means the default: [UserApproval()] — every
-    # /app land needs the human; /shared lands ungated. The harness pipeline
-    # is configured at the App level only, never per project.
+    # /app land needs the human. The harness pipeline is configured at the
+    # App level only, never per project.
     merge_gates: list[Gate] | None = None
     on_stale_base: OnStaleBase = "land"
     land_mode: LandMode = "squash"

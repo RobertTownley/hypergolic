@@ -137,9 +137,6 @@ from hypergolic import App, ModelTier, SsoConfig
 app = App(
     truncate_token_threshold=50_000,               # Token limit before context truncation
     default_model_tier=ModelTier.MEDIUM,           # Default model tier for sessions
-    knowledge_distillation=True,                   # Background knowledge capture (see below)
-    knowledge_distillation_prompt=None,            # Custom distillation prompt; "{sid}" = session id
-    knowledge_index=True,                          # Inject /shared/knowledge/README.md into prompts
     turn_compaction_floor_tokens=5_000,            # Min turn size before per-turn compaction; 0 disables
     sso=SsoConfig(                                 # AWS SSO recovery for bedrock/mantle tiers
         auto_login=True,                           # Run `aws sso login` when the session expires
@@ -155,23 +152,6 @@ app = App(
 `--truncate-token-threshold=N`, `--turn-compaction-floor-tokens=N` and `--shape-grep-output=BOOL`. The values are stored in
 `sessions.app_overrides`, so a resumed session keeps them. A session with overrides runs on a copy of
 the App, so a harness reload during that session does not reach it.
-
-### Knowledge distillation
-
-Each project's `/shared/knowledge/` directory is a persistent knowledge base:
-its index (`knowledge/README.md`) is injected into every session's system
-prompt, and deeper topic files are read on demand. When a top-level session
-concludes, Hypergolic dispatches a background researcher session (same model
-tier) that explores the session's history and distills durable learnings — user
-corrections and preferences, decisions, gotchas — into the base, curating as
-it goes (see the `knowledge-base` skill). Set `knowledge_distillation=False`
-to disable the background pass; the seeded knowledge base and prompt
-injection remain. `knowledge_distillation_prompt` replaces the pass's
-instructions (start from `hypergolic.dispatch.knowledge.DEFAULT_DISTILL_PROMPT`;
-`{sid}` is replaced with the concluded session's id), and
-`knowledge_index=False` stops injecting the index. Both are per-harness
-settings, so a session pinned to an older harness keeps that harness's
-behaviour.
 
 ### Agent working hours
 

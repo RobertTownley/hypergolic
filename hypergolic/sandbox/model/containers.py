@@ -8,7 +8,6 @@ from pydantic import BaseModel, Field, model_validator
 from hypergolic.sandbox.model.constants import (
     HARNESS_MOUNT,
     PACKAGE_MOUNT,
-    SHARED_MOUNT,
     TOOLS_MOUNT,
     WORKSPACE_MOUNT,
 )
@@ -118,7 +117,7 @@ class HostMount(BaseModel):
             )
         if not self.target.startswith("/"):
             raise ValueError(f"HostMount target must be absolute (got '{self.target}')")
-        reserved = {WORKSPACE_MOUNT, HARNESS_MOUNT, SHARED_MOUNT, TOOLS_MOUNT, PACKAGE_MOUNT}
+        reserved = {WORKSPACE_MOUNT, HARNESS_MOUNT, TOOLS_MOUNT, PACKAGE_MOUNT}
         if self.target.rstrip("/") in reserved:
             raise ValueError(f"HostMount target '{self.target}' collides with a built-in mount")
         return self

@@ -78,14 +78,13 @@ class DBSession(Base):
     )
     # 'cli' for headless `hypergolic run` sessions; NULL for UI-driven ones.
     origin: Mapped[str | None] = mapped_column(String, nullable=True, default=None)
-    # Explicit per-slot sha pins ({app|harness|shared: sha}) and the resolved
+    # Explicit per-slot sha pins ({app|harness: sha}) and the resolved
     # sha of every slot at creation; the latter makes the session replayable.
     repo_pins: Mapped[dict[str, str] | None] = mapped_column(JSON, nullable=True, default=None)
     repo_shas: Mapped[dict[str, str | None] | None] = mapped_column(JSON, nullable=True, default=None)
     app_overrides: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True, default=None)
     # Frozen at the first turn ([{source, text}]): any byte of system-prompt
-    # drift invalidates the whole cached prefix, and sessions edit the very
-    # files (knowledge index, proposals) the prompt injects.
+    # drift invalidates the whole cached prefix.
     prompt_blocks: Mapped[list[dict[str, str]] | None] = mapped_column(JSON, nullable=True, default=None)
 
 

@@ -17,13 +17,11 @@ from hypergolic.git.quarantine import quarantine_mount
 from hypergolic.git.sandbox_repo import (
     REPO_APP,
     REPO_HARNESS,
-    REPO_SHARED,
     clone_script,
     heal_script,
     repo_opens,
 )
 from hypergolic.git.harness_repo import harness_base_branch
-from hypergolic.sandbox.shared import shared_dir
 from hypergolic.harness.app.state import get_app
 from hypergolic.harness.project import Project
 from hypergolic.sandbox.manager.exec import exec_in_sandbox
@@ -38,7 +36,6 @@ from hypergolic.sandbox.manager.workspace import host_git_identity, workspace_se
 from hypergolic.sandbox.model.constants import (
     HARNESS_MOUNT,
     SANDBOX_TOOL_ID,
-    SHARED_MOUNT,
     WORKSPACE_MOUNT,
 )
 from hypergolic.schemas import Session
@@ -91,7 +88,6 @@ async def provision_sandbox(session: Session, project: Project) -> list[RepoStep
     steps = [
         await _ensure_app_repo(session, project),
         await _ensure_harness_repo(session, project),
-        await _ensure_shared_repo(session, project),
     ]
     record_report(session.id, steps)
     for step in steps:
@@ -213,16 +209,6 @@ async def _ensure_harness_repo(session: Session, project: Project) -> RepoStep:
         fix="check the harness gitdir mount; a /harness-less session still works",
     )
 
-
-async def _ensure_shared_repo(session: Session, project: Project) -> RepoStep:
-    gitdir = shared_dir(project.id) / ".git"
-    if not gitdir.is_dir():
-        return RepoStep(REPO_SHARED, "skip", None, "project shared repo has no gitdir")
-    return await _ensure_aux_repo(
-        session, project, repo=REPO_SHARED, workdir=SHARED_MOUNT,
-        gitdir=gitdir, branch="main",
-        fix="check the project shared repo under ~/.hypergolic_internals/projects",
-    )
 
 
 async def _ensure_aux_repo(

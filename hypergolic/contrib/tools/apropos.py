@@ -11,8 +11,6 @@ from __future__ import annotations
 from pydantic import Field
 
 from hypergolic.commands.search import Match, search, terms
-from hypergolic.commands.sections import best_section
-from hypergolic.commands.shared_index import SHARED_ORIGIN, shared_commands
 from hypergolic.harness.primitives.approval import always
 from hypergolic.harness.primitives.results import CommandExample, CommandResult, InputSchema
 from hypergolic.harness.primitives.tool import HOST, Tool, ToolContext
@@ -50,22 +48,10 @@ def _brief_usage(usage: str) -> str:
     return first if len(first) <= _BRIEF_USAGE else first[: _BRIEF_USAGE - 1] + "\u2026"
 
 
-def _pointer(match: Match) -> str:
-    command = match.command
-    if not command.usage.startswith("cat "):
-        return command.usage
-    section = best_section(command.guidance, match.hits)
-    if section is None:
-        return command.usage
-    return f"sed -n {section.start},{section.end}p /shared/{command.id}  (\u00a7 {section.title})"
-
-
 def _entry(match: Match) -> str:
     command = match.command
     if command.origin == MCP_SERVER_ORIGIN:
         return f"{command.id} (MCP server) \u2014 {_brief(command.description)}  \u2192  {command.usage}"
-    if command.origin == SHARED_ORIGIN:
-        return f"{command.id} \u2014 {_brief(command.description)}  \u2192  {_pointer(match)}"
     if not command.invocable:
         return f"{command.id} (docs only) \u2014 {_brief(command.description)}"
     usage = _brief_usage(command.usage) if command.usage else ""
@@ -84,13 +70,11 @@ def _retry(query: str) -> str:
 
 def _next_steps(matches: list[Match]) -> list[str]:
     steps = []
-    local = [m for m in matches if m.command.origin not in (SHARED_ORIGIN, MCP_SERVER_ORIGIN)]
+    local = [m for m in matches if m.command.origin != MCP_SERVER_ORIGIN]
     if any(m.command.invocable for m in local):
         steps.append("`<name> --help` for usage.")
     if any(not m.command.invocable for m in local):
         steps.append("`activate_skill <name>` for docs-only hits.")
-    if any(m.command.origin == SHARED_ORIGIN and not m.command.usage.startswith("cat ") for m in matches):
-        steps.append("/shared scripts are unreviewed: read before running.")
     return steps
 
 
@@ -111,10 +95,6 @@ async def run_apropos(inp: AproposInput, ctx: ToolContext) -> CommandResult:
     commands = session_commands(ctx.session)
     # Never answer with itself: its own tags name every discovery word there is.
     searchable = [c for c in commands.values() if c.id != apropos_tool.id]
-    # Plus what earlier sessions left in /shared. That directory is capability the
-    # harness never declared, so nothing else can surface it, and a script a past
-    # session wrote for this project is often a better answer than any command.
-    searchable += shared_commands(ctx.session.project_id)
     # Plus configured MCP servers, which have no commands until activated.
     searchable += server_commands(ctx.session.project_path)
     matches = search(searchable, inp.query, limit=inp.limit)
@@ -135,11 +115,9 @@ apropos_tool = Tool(
         "Search every command by what you are trying to do — tags, guidance and "
         "examples. Run it before concluding a capability is missing"
     ),
-    tags=["discover", "search", "capability", "which-command", "help", "man", "whatis",
-          "shared", "scripts"],
+    tags=["discover", "search", "capability", "which-command", "help", "man", "whatis"],
     guidance=(
         "Query with 2-4 words of task language: `apropos 'open pull request'`. "
-        "A knowledge file hit points at its best section; read that, not the file. "
         "A miss prints no list: retry with other words, then `cat /tools/index.md`. "
         "System binaries are not indexed: `compgen -c | grep -i <word>`."
     ),
