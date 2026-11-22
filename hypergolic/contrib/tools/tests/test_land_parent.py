@@ -52,6 +52,7 @@ def env(monkeypatch):
         advance_branch=AsyncMock(return_value=(True, CANDIDATE)),
         resolve_branch=AsyncMock(return_value=PARENT_TIP),
         rebase=AsyncMock(return_value=(REBASED, "")),
+        is_ancestor=AsyncMock(return_value=True),
         git=AsyncMock(return_value=_ok()),
     )
     app = MagicMock()
@@ -63,7 +64,7 @@ def env(monkeypatch):
         "land_parent": lambda s, b: parent if b in {"main", "main-PARENT"} else None,
         "fetch_quarantine_ref": AsyncMock(return_value=_ok()),
         "async_run_git_command": m.git,
-        "is_ancestor": AsyncMock(return_value=True),
+        "is_ancestor": m.is_ancestor,
         "derive_message": AsyncMock(return_value="msg"),
         "build_candidate": AsyncMock(return_value=CANDIDATE),
         "rebase_candidate": m.rebase,
@@ -154,3 +155,27 @@ async def test_unreachable_parent_sandbox_rejects(env):
 
     assert result.exit_code == 1
     assert "sandbox not running" in result.stderr
+
+
+async def test_stale_parent_tip_auto_rebases_cleanly(env):
+    env.is_ancestor.return_value = False
+
+    result = await _push(env, "main")
+
+    assert result.exit_code == 0, result.stderr
+    assert f"main moved since you last fetched; rebased cleanly onto {PARENT_TIP[:8]}" in result.stdout
+    assert "main-PARENT" not in result.stdout
+    assert env.rebase.await_args.kwargs["new_tip"] == PARENT_TIP
+    assert env.advance_parent.await_args.kwargs == {"old_sha": PARENT_TIP, "new_commit": REBASED}
+
+
+async def test_stale_parent_tip_conflict_rejects_with_pull_hint(env):
+    env.is_ancestor.return_value = False
+    env.rebase.return_value = (None, "conflicts in shared.py")
+
+    result = await _push(env, "main")
+
+    assert result.exit_code == 1
+    assert "conflicts in shared.py" in result.stderr
+    assert "`git pull`" in result.stderr
+    env.pipeline.assert_not_awaited()

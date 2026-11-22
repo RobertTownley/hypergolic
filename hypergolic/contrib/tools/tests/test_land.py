@@ -179,13 +179,69 @@ async def test_fast_forward_mode_rejects_a_base_that_moves_during_gates(env):
     env.rebase.assert_not_awaited()
 
 
-async def test_stale_fetch_rejects_with_pull_guidance(env):
+async def test_stale_fetch_auto_rebases_cleanly_with_notice(env):
+    env.is_ancestor.return_value = False
+    guaranteed_output.drain(env.session.id)
+
+    result = await _land(env)
+
+    assert result.exit_code == 0, _out(result)
+    assert f"main moved since you last fetched; rebased cleanly onto {BASE[:8]}" in result.stdout
+    assert f"merged into main as {REBASED[:8]}" in result.stdout
+    assert any("rebased cleanly onto" in t for t in guaranteed_output.drain(env.session.id))
+    env.build_candidate.assert_not_awaited()
+    env.rebase.assert_awaited_once_with(HOST, candidate=PUSHED, new_tip=BASE, message="add a\n\nadd b")
+    assert env.pipeline.await_args.args[1].candidate == REBASED
+    assert env.advance.await_args.kwargs == {
+        "base_branch": "main", "old_base_sha": BASE, "new_commit": REBASED, "cwd": HOST,
+    }
+
+
+async def test_stale_fetch_auto_rebase_conflict_rejects_with_reason_and_pull_hint(env):
+    env.is_ancestor.return_value = False
+    env.rebase.return_value = (None, "conflicts in a.txt, b.txt")
+
+    result = await _land(env)
+
+    assert result.exit_code == 1
+    out = _out(result)
+    assert "conflicts in a.txt, b.txt" in out
+    assert "git pull origin main" in out
+    env.pipeline.assert_not_awaited()
+
+
+async def test_stale_fetch_rejects_when_on_stale_base_is_reject(env):
+    env.project.on_stale_base = "reject"
     env.is_ancestor.return_value = False
 
     result = await _land(env)
 
     assert result.exit_code == 1
     assert "git pull origin main" in _out(result)
+    env.rebase.assert_not_awaited()
+    env.pipeline.assert_not_awaited()
+
+
+async def test_stale_fetch_rejects_in_fast_forward_mode(env):
+    env.is_ancestor.return_value = False
+
+    result = await _land(env, mode="fast-forward")
+
+    assert result.exit_code == 1
+    assert "git pull origin main" in _out(result)
+    env.rebase.assert_not_awaited()
+    env.pipeline.assert_not_awaited()
+
+
+async def test_already_contained_commit_rejects_as_nothing_to_land(env):
+    env.is_ancestor.side_effect = [False, True]
+
+    result = await _land(env)
+
+    assert result.exit_code == 1
+    assert "nothing to land" in _out(result)
+    assert "already contains" in _out(result)
+    env.rebase.assert_not_awaited()
     env.pipeline.assert_not_awaited()
 
 
@@ -341,15 +397,28 @@ async def test_new_branch_without_shared_history_rejects(env):
     assert result.exit_code == 1 and "share no history" in _out(result)
 
 
-async def test_existing_branch_needs_fast_forward(env):
+async def test_existing_branch_auto_rebases_when_diverged(env):
     env.branches["feat/x"] = NEW_TIP
     env.is_ancestor.return_value = False
 
     result = await _land(env, branch="feat/x")
 
+    assert result.exit_code == 0, _out(result)
+    assert f"feat/x moved since you last fetched; rebased cleanly onto {NEW_TIP[:8]}" in result.stdout
+    env.rebase.assert_awaited_once_with(HOST, candidate=PUSHED, new_tip=NEW_TIP, message="add a\n\nadd b")
+
+
+async def test_existing_branch_conflict_includes_branch_pull_hint(env):
+    env.branches["feat/x"] = NEW_TIP
+    env.is_ancestor.return_value = False
+    env.rebase.return_value = (None, "conflicts in x.py")
+
+    result = await _land(env, branch="feat/x")
+
     assert result.exit_code == 1
-    assert "git pull origin feat/x" in _out(result)
-    env.is_ancestor.assert_awaited_once_with(HOST, NEW_TIP, PUSHED)
+    out = _out(result)
+    assert "conflicts in x.py" in out
+    assert "git pull origin feat/x" in out
 
 
 async def test_github_branch_roots_a_tracking_branch(env):

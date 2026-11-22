@@ -53,46 +53,75 @@ async def land(inp: LandInput, ctx: ToolContext, slot, parent=None) -> GateVerdi
     base_sha = target.sha
     if inp.sha == base_sha:
         raise LandRejected(f"nothing to land: the push matches `{inp.branch}`'s tip")
-    if not await is_ancestor(host, base_sha, inp.sha):
-        raise LandRejected(
-            f"`{inp.branch}` has moved since you last fetched. "
-            f"Run `{dest.pull_hint}`, resolve, commit, and push again."
-        )
 
     mode: LandMode = inp.mode or project.land_mode
-    if mode == "fast-forward":
-        candidate = inp.sha
-        message = inp.message.strip() or await tip_message(host, base_sha, inp.sha)
-    else:
-        message = inp.message.strip() or await derive_message(host, base_sha, inp.sha)
-        candidate = await build_candidate(host, sha=inp.sha, base_sha=base_sha, message=message)
+    on_stale: OnStaleBase = (
+        "reject" if mode == "fast-forward"
+        else "land" if repo is SandboxRepo.HARNESS
+        else project.on_stale_base
+    )
+    candidate, message, notices = await _prepare_candidate(
+        host, inp=inp, base_sha=base_sha, mode=mode, on_stale=on_stale, pull_hint=dest.pull_hint,
+    )
     candidate_ref = f"{checkpoint}-candidate-{inp.sha[:8]}"
     try:
         return await _gate_and_advance(
-            ctx, slot, repo, dest, base_sha, candidate, candidate_ref, message, inp.sha, mode,
-            shown=inp.branch, description=inp.description.strip(),
+            ctx, slot, repo, dest, base_sha, candidate, candidate_ref, message, inp.sha,
+            mode, on_stale, shown=inp.branch, description=inp.description.strip(),
+            initial_lines=notices,
         )
     finally:
         await async_run_git_command("update-ref", "-d", candidate_ref, cwd=host)
 
 
+async def _prepare_candidate(
+    host, *, inp: LandInput, base_sha: str, mode: LandMode,
+    on_stale: OnStaleBase, pull_hint: str,
+) -> tuple[str, str, list[str]]:
+    if await is_ancestor(host, base_sha, inp.sha):
+        if mode == "fast-forward":
+            message = inp.message.strip() or await tip_message(host, base_sha, inp.sha)
+            return inp.sha, message, []
+        message = inp.message.strip() or await derive_message(host, base_sha, inp.sha)
+        candidate = await build_candidate(host, sha=inp.sha, base_sha=base_sha, message=message)
+        return candidate, message, []
+
+    if await is_ancestor(host, inp.sha, base_sha):
+        raise LandRejected(
+            f"nothing to land: `{inp.branch}` already contains this commit"
+        )
+    if on_stale == "reject":
+        raise LandRejected(
+            f"`{inp.branch}` has moved since you last fetched. "
+            f"Run `{pull_hint}`, resolve, commit, and push again."
+        )
+    message = inp.message.strip() or await derive_message(host, base_sha, inp.sha)
+    rebased, reason = await rebase_candidate(
+        host, candidate=inp.sha, new_tip=base_sha, message=message,
+    )
+    if rebased is None:
+        raise LandRejected(
+            f"`{inp.branch}` has moved since you last fetched and auto-rebase "
+            f"onto {base_sha[:8]} failed ({reason}). "
+            f"Run `{pull_hint}`, resolve, commit, and push again."
+        )
+    notice = f"{inp.branch} moved since you last fetched; rebased cleanly onto {base_sha[:8]}"
+    return rebased, message, [notice]
+
+
 async def _gate_and_advance(
     ctx: ToolContext, slot, repo: SandboxRepo, dest: Dest,
     base_sha: str, candidate: str, candidate_ref: str, message: str,
-    pushed_sha: str, mode: LandMode, *, shown: str, description: str = "",
+    pushed_sha: str, mode: LandMode, on_stale: OnStaleBase, *,
+    shown: str, description: str = "", initial_lines: list[str] | None = None,
 ) -> GateVerdict:
     """*shown* is the branch the push named: every line the pusher reads uses it,
     so a child pushing ``main`` never sees its parent's real branch name."""
     session, project = ctx.session, get_app().find_project(ctx.session.project_id)
     assert project is not None
     host = slot.host_repo
-    on_stale: OnStaleBase = (
-        "reject" if mode == "fast-forward"
-        else "land" if repo is SandboxRepo.HARNESS
-        else project.on_stale_base
-    )
     gates = gates_for(get_app(), project, repo)
-    lines: list[str] = []
+    lines: list[str] = list(initial_lines or ())
     if dest.blocker and (blocked := await dest.blocker(base_sha, candidate)):
         raise LandRejected(blocked)
 
@@ -121,7 +150,8 @@ async def _gate_and_advance(
         if new_tip is None or new_tip == base_sha:
             raise LandRejected(detail)
         base_sha, candidate = await _restack(
-            on_stale, host, candidate=candidate, new_tip=new_tip, message=message,
+            on_stale, host, candidate=candidate, new_tip=new_tip,
+            message=message, pull_hint=dest.pull_hint,
         )
         if on_stale == "land":
             gates = []  # already green; land the rebased candidate directly
@@ -135,16 +165,20 @@ async def _gate_and_advance(
 
 
 async def _restack(
-    on_stale: OnStaleBase, host, *, candidate: str, new_tip: str, message: str,
+    on_stale: OnStaleBase, host, *, candidate: str, new_tip: str,
+    message: str, pull_hint: str,
 ) -> tuple[str, str]:
     if on_stale == "reject":
         raise LandRejected(
             "the base moved while gates ran (this repo requires an "
-            "up-to-date base). Run `git pull`, then push again."
+            f"up-to-date base). Run `{pull_hint}`, then push again."
         )
     rebased, reason = await rebase_candidate(
         host, candidate=candidate, new_tip=new_tip, message=message,
     )
     if rebased is None:
-        raise LandRejected(f"{reason}. Run `git pull`, resolve, and push again.")
+        raise LandRejected(
+            f"the base moved while gates ran and auto-rebase failed ({reason}). "
+            f"Run `{pull_hint}`, resolve, and push again."
+        )
     return new_tip, rebased

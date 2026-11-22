@@ -62,21 +62,41 @@ async def build_candidate(
     return await _git(host_repo, "commit-tree", tree, "-p", base_sha, "-m", message)
 
 
+MAX_CONFLICT_PATHS = 5
+
+
+def _merge_tree_error(returncode: int, stdout: str, stderr: str) -> str:
+    if returncode == 1:
+        paths = [line.strip() for line in stdout.splitlines()[1:] if line.strip()]
+        if paths:
+            shown = ", ".join(paths[:MAX_CONFLICT_PATHS])
+            extra = (
+                f" (+{len(paths) - MAX_CONFLICT_PATHS} more)"
+                if len(paths) > MAX_CONFLICT_PATHS
+                else ""
+            )
+            return f"conflicts in {shown}{extra}"
+        return "merge conflicts"
+    detail = stderr.strip().removeprefix("fatal:").strip()
+    return detail or "merge failed"
+
+
 async def rebase_candidate(
     host_repo: Path, *, candidate: str, new_tip: str, message: str,
 ) -> tuple[str | None, str]:
     """Re-parent *candidate* onto a moved base via a textual three-way merge.
 
     Returns ``(new_candidate, "")`` on a clean merge, ``(None, reason)`` on
-    conflicts — the pushing agent must fetch and merge for real.
+    conflicts or merge errors — the pushing agent must fetch and merge for real.
     """
     result = await async_run_git_command(
-        "merge-tree", "--write-tree", new_tip, candidate, cwd=host_repo,
+        "merge-tree", "--write-tree", "--name-only", "--no-messages",
+        new_tip, candidate, cwd=host_repo,
     )
     if result.returncode != 0:
-        return None, (
-            "the base moved while gates ran and the merge onto its new tip "
-            "has conflicts"
-        )
+        return None, _merge_tree_error(result.returncode, result.stdout, result.stderr)
     tree = result.stdout.split()[0]
+    base_tree = await _git(host_repo, "rev-parse", "--verify", f"{new_tip}^{{tree}}")
+    if tree == base_tree:
+        raise CandidateError("nothing to land: changes are already on the target branch")
     return await _git(host_repo, "commit-tree", tree, "-p", new_tip, "-m", message), ""
