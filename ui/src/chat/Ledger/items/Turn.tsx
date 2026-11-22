@@ -1,16 +1,18 @@
-import { memo, useState } from "react";
-import { ChevronRightIcon } from "lucide-react";
+import { memo, useMemo, useState } from "react";
+import { ChevronRightIcon, LightbulbIcon } from "lucide-react";
 import { Chip, MessageMeta } from "@/shared/components";
 import { useAppSelector } from "@/store";
 import { selectLedgerMode } from "@/store/uiSlice";
 import { RoleOutput } from "@/chat/RoleOutput";
 import { useOptionalLedgerContext } from "../LedgerContext";
+import { estimateTokens, formatTokenCount } from "../callPreview";
 import { formatTimestamp } from "@/utils/formatTimestamp";
 import type { LedgerCall } from "../ledgerModel";
-import type { ContentBlock, UsageInfo } from "@/types/api";
+import type { ContentBlock, GitDelta, UsageInfo } from "@/types/api";
 import { Artifacts } from "./Artifacts";
 import { CallCard } from "./CallCard";
 import { CallRow } from "./CallRow";
+import { GitDeltaStrip } from "./GitDeltaStrip";
 import { SubagentCard } from "./SubagentCard";
 import { TraceCard } from "./TraceCard";
 import { Think } from "./Think";
@@ -37,13 +39,14 @@ interface TurnProps {
   usage?: UsageInfo | null;
   inputDelta?: number | null;
   artifacts?: ContentBlock[];
+  gitDelta?: GitDelta;
 }
 
 /**
- * One assistant turn. Reasoning, prose and calls are facets of a single
- * message, so they share one row, one meta line and one truncation state.
- * Prose always renders in full — it is the story. Calls are evidence: folded
- * to one line each until the turn is expanded or a row is inspected.
+ * One assistant turn. Reasoning, prose, git changes and calls are facets of a
+ * single message, so they share one row, one meta line and one truncation state.
+ * In summary mode finished thinking collapses to a quiet "thought" pill that
+ * opens in the docked Inspector; trace mode keeps thinking inline.
  */
 export const Turn = memo(function Turn({
   messageId,
@@ -57,14 +60,22 @@ export const Turn = memo(function Turn({
   usage,
   inputDelta,
   artifacts,
+  gitDelta,
 }: TurnProps) {
   const timestamp = createdAt ? formatTimestamp(createdAt) : null;
-  // Every turn opens as rows, the latest too: a turn that changed form when the
-  // next one landed would move the page above where the reader is.
   const [expanded, setExpanded] = useState(false);
   const trace = useAppSelector(selectLedgerMode) === "trace";
   const foldable = !trace && calls.some((c) => c.form !== "subagent");
   const ledger = useOptionalLedgerContext();
+
+  const thinkingTokens = useMemo(
+    () => thinking.reduce((sum, t) => sum + estimateTokens(t), 0),
+    [thinking],
+  );
+  const thinkingId = `thinking-${messageId ?? String(sequence ?? "turn")}`;
+  const diffId = `diff-${messageId ?? String(sequence ?? "turn")}`;
+  const thinkingOpen = ledger?.inspected?.kind === "thinking" && ledger.inspected.id === thinkingId;
+  const diffOpen = ledger?.inspected?.kind === "diff" && ledger.inspected.id === diffId;
 
   return (
     <div
@@ -83,9 +94,22 @@ export const Turn = memo(function Turn({
           <ChevronRightIcon />
         </button>
       )}
-      {thinking.map((t, i) => (
+      {trace && thinking.map((t, i) => (
         <Think key={`think-${i}`} text={t} />
       ))}
+      {!trace && thinking.length > 0 && (
+        <div className={styles.turnPills}>
+          <button
+            type="button"
+            className={cx(styles.thoughtPill, thinkingOpen && styles.thoughtPillOpen)}
+            aria-pressed={thinkingOpen}
+            onClick={() => ledger?.toggleInspectThinking(thinkingId, thinking, sequence)}
+          >
+            <LightbulbIcon className={styles.thoughtPillIcon} />
+            <span>thought · {formatTokenCount(thinkingTokens)}</span>
+          </button>
+        </div>
+      )}
       {text.length > 0 && (
         <div data-agent-prose className={cx(styles.prose, isError && styles.errorProse)}>
           {text.map((t, i) => (
@@ -97,6 +121,13 @@ export const Turn = memo(function Turn({
             />
           ))}
         </div>
+      )}
+      {gitDelta && gitDelta.repos.length > 0 && (
+        <GitDeltaStrip
+          delta={gitDelta}
+          open={diffOpen}
+          onClick={() => ledger?.toggleInspectDiff(diffId, gitDelta, sequence)}
+        />
       )}
       {calls.length > 0 && (
         <div className={styles.stack}>

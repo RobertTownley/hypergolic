@@ -30,6 +30,7 @@ function Detail({ item }: { item: LedgerItem }) {
         usage={item.usage}
         inputDelta={item.inputDelta}
         artifacts={item.artifacts}
+        gitDelta={item.gitDelta}
       />
     );
   }

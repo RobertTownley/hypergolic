@@ -2,10 +2,9 @@ import { memo, type ReactNode, type RefObject } from "react";
 import { ArrowDownIcon } from "lucide-react";
 import { useAppSelector } from "@/store";
 import { selectLedgerItems } from "./conversationView";
-import type { ViewItem } from "./quietRuns";
+import type { LedgerItem } from "./ledgerModel";
 import { Say } from "./items/Say";
 import { Turn } from "./items/Turn";
-import { Fold } from "./items/Fold";
 import { Summary } from "./items/Summary";
 import { Transition } from "./items/Transition";
 import { Activation } from "./items/Activation";
@@ -60,13 +59,10 @@ export function ConversationLedger({
  * across streaming deltas: a token arriving must not re-render the finished
  * transcript.
  */
-const Transcript = memo(function Transcript({ items }: { items: ViewItem[] }) {
+const Transcript = memo(function Transcript({ items }: { items: LedgerItem[] }) {
   return (
     <>
       {items.map((item) => {
-        if (item.kind === "fold") {
-          return <Fold key={item.key} item={item} />;
-        }
         if (item.kind === "summary") {
           return <Summary key={item.key} item={item} />;
         }
@@ -107,6 +103,7 @@ const Transcript = memo(function Transcript({ items }: { items: ViewItem[] }) {
             usage={item.usage}
             inputDelta={item.inputDelta}
             artifacts={item.artifacts}
+            gitDelta={item.gitDelta}
           />
         );
       })}

@@ -1,18 +1,19 @@
 import { memo } from "react";
 import { Chip, Base64Image } from "@/shared/components";
 import { useInspectorSync, useLedgerContext } from "../LedgerContext";
-import { formatBytes } from "../callPreview";
+import { formatTokenCount, HEAVY_OUTPUT_TOKENS, outputTokensOf } from "../callPreview";
 import { StatusChip } from "./StatusChip";
 import { Stderr, ROW_STDERR_LINES } from "./Stderr";
 import type { LedgerCall } from "../ledgerModel";
 import { cx } from "@/utils/cx";
 import styles from "./items.module.css";
 
-/** A call folded to one line: the invocation, its size, how it ended. */
+/** A call folded to one line: the invocation, its output tokens, how it ended. */
 export const CallRow = memo(function CallRow({ call }: { call: LedgerCall }) {
   const { toggleInspect, inspected } = useLedgerContext();
   useInspectorSync(call);
-  const open = inspected?.id === call.id;
+  const open = inspected?.kind === "call" && inspected.id === call.id;
+  const tokens = outputTokensOf(call.output, call.meta);
 
   const row = (
     <button
@@ -24,9 +25,9 @@ export const CallRow = memo(function CallRow({ call }: { call: LedgerCall }) {
       <span className={styles.sigil}>{call.form === "command" ? "$" : "▸"}</span>
       {call.form !== "command" && <Chip tone="tool">{call.label}</Chip>}
       <span className={styles.headline}>{call.headline}</span>
-      {call.output.lines > 0 && (
-        <span className={styles.rowMeta}>
-          {`${call.output.lines.toLocaleString()} lines · ${formatBytes(call.output.chars)}`}
+      {tokens.count > 0 && (
+        <span className={cx(styles.rowMeta, tokens.count >= HEAVY_OUTPUT_TOKENS && styles.rowMetaHeavy)}>
+          {formatTokenCount(tokens.count, tokens.exact)}
         </span>
       )}
       <StatusChip call={call} />

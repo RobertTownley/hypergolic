@@ -102,13 +102,29 @@
   flex-direction: column;
 }
 
+.diffSection {
+  flex: 0 1 45%;
+  min-height: 120px;
+}
+
 .inputSection {
   flex: none;
-  max-height: 50%;
+  max-height: 40%;
 }
 
 .outputSection {
   flex: 1 1 auto;
+}
+
+.thinkingBlock {
+  font-size: var(--font-base);
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+
+.thinkingBlock + .thinkingBlock {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-secondary);
 }
 
 .inspectorSection + .inspectorSection {

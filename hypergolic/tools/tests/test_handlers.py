@@ -1,5 +1,5 @@
 import pytest
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, patch, MagicMock
 
 from anthropic.types import ToolUseBlock, TextBlock
@@ -300,3 +300,38 @@ async def test_the_running_call_hands_its_invocation_to_the_tool(invocation_rows
 
     await _process(_tool_use_block(), {"t1": _tool(call_tool=run)})
     assert seen == list(invocation_rows.by_id)
+
+
+async def test_handle_tool_use_attaches_output_tokens_and_git_delta():
+    msg = MagicMock(content=[_tool_use_block(name="cmd", tid="tu-cmd", inp={"msg": "hello world"})])
+    delta = {"repos": [{"repo": "app", "files": [{"path": "a.py", "status": "M", "added": 2, "deleted": 1}]}]}
+
+    with (
+        patch("hypergolic.tools.handlers.snapshot_sandbox_repos", new=AsyncMock(return_value={})) as snap,
+        patch("hypergolic.tools.handlers.diff_sandbox_repos", new=AsyncMock(return_value=delta)) as diff,
+    ):
+        res = await handle_tool_use(msg, [_tool(tid="cmd")], _session(), _noop_broadcast)
+
+    snap.assert_awaited_once()
+    diff.assert_awaited_once()
+    content = list(res.message["content"])
+    meta = cast(dict[str, Any], content[0])["meta"]
+    assert meta["output_tokens"] > 0
+    assert meta["git_delta"] == delta
+
+
+async def test_handle_tool_use_skips_git_delta_for_non_sandbox_turns():
+    msg = MagicMock(content=[_tool_use_block(name="t1", tid="tu-1", inp={"msg": "ok"})])
+
+    with (
+        patch("hypergolic.tools.handlers.snapshot_sandbox_repos", new=AsyncMock()) as snap,
+        patch("hypergolic.tools.handlers.diff_sandbox_repos", new=AsyncMock()) as diff,
+    ):
+        res = await handle_tool_use(msg, [_tool(tid="t1")], _session(), _noop_broadcast)
+
+    snap.assert_not_awaited()
+    diff.assert_not_awaited()
+    content = list(res.message["content"])
+    meta = cast(dict[str, Any], content[0])["meta"]
+    assert meta["output_tokens"] > 0
+    assert "git_delta" not in meta

@@ -1,4 +1,5 @@
-import type { ContentBlock } from "@/types/api";
+import { formatTokens } from "@/shared/formatTokens";
+import type { ContentBlock, ToolResultMeta } from "@/types/api";
 
 /** Tools whose input is a shell command line, rendered as a `$` line. */
 const SHELL_TOOLS = new Set(["cmd", "host_cmd"]);
@@ -216,8 +217,27 @@ export function firstLines(text: string, count: number): string {
   return lines.length <= count ? text : lines.slice(0, count).join("\n");
 }
 
-export function formatBytes(chars: number): string {
-  if (chars < 1024) return `${chars} B`;
-  if (chars < 1024 * 1024) return `${(chars / 1024).toFixed(1)} KB`;
-  return `${(chars / (1024 * 1024)).toFixed(1)} MB`;
+const TOKEN_CHUNK_RE = /[A-Za-z_]{1,4}|[0-9]{1,3}|[^\sA-Za-z0-9_]|\n/g;
+
+/** Lightweight BPE-like token estimate for inputs, live streams, and legacy calls. */
+export function estimateTokens(text: string): number {
+  if (!text) return 0;
+  return text.match(TOKEN_CHUNK_RE)?.length ?? 0;
 }
+
+export function formatTokenCount(tokens: number, exact = false): string {
+  return `${exact ? "" : "~"}${formatTokens(tokens)} tok`;
+}
+
+export function outputTokensOf(
+  output: Pick<CallOutput, "text">,
+  meta?: ToolResultMeta,
+): { count: number; exact: boolean } {
+  if (meta?.output_tokens !== undefined) {
+    return { count: meta.output_tokens, exact: true };
+  }
+  return { count: estimateTokens(output.text), exact: false };
+}
+
+/** Outputs past this threshold are visually highlighted as heavy context additions. */
+export const HEAVY_OUTPUT_TOKENS = 4_000;

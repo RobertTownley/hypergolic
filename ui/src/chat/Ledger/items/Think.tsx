@@ -1,75 +1,107 @@
-import { useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import { LightbulbIcon } from "lucide-react";
 import { Chip, ScrollBox } from "@/shared/components";
-import { MarkdownContent, ThrottledMarkdown } from "@/chat/MarkdownContent";
+import { MarkdownContent } from "@/chat/MarkdownContent";
+import { estimateTokens, formatTokenCount } from "../callPreview";
+import { Elapsed } from "./Elapsed";
 import { cx } from "@/utils/cx";
 import styles from "./items.module.css";
 
-const OPEN_LINES = 28;
-const LEAD_CHARS = 200;
+interface ThinkProps {
+  text: string;
+  live?: boolean;
+  startedAt?: number;
+}
 
-const flatten = (text: string) => text.trim().replace(/\s+/g, " ");
-
-/** The opening sentence, standing in for the whole block on one line. */
-function lead(text: string): string {
-  const flat = flatten(text);
-  const sentence = new RegExp(`^.{0,${LEAD_CHARS}}?[.!?](?=\\s|$)`).exec(flat)?.[0];
-  return sentence ?? (flat.length > LEAD_CHARS ? `${flat.slice(0, LEAD_CHARS)}…` : flat);
+/** Concluding sentence — usually the actual decision rather than opening throat-clearing. */
+function conclusion(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  const sentences = flat.match(/[^.!?]+[.!?]?/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
+  const last = sentences[sentences.length - 1] ?? flat;
+  return last.length > 140 ? `${last.slice(0, 140)}…` : last;
 }
 
 /**
- * The latest finished sentence of a block still streaming. It changes once per
- * sentence, not per token, so the line reads as a calm ticker, not a blur.
+ * Reasoning block.
+ * - While live: renders a calm 3-line frosted-top tail viewport with elapsed
+ *   time and streaming token estimate so waiting feels grounded without jumping
+ *   layout height. Click to expand full height.
+ * - Finished (shown in trace mode): compact 1-line summary that expands inline.
  */
-export function latest(text: string): string {
-  const flat = flatten(text);
-  const done = flat.match(/[^.!?]*[.!?](?=\s|$)/g);
-  const sentence = done?.[done.length - 1]?.trim();
-  if (!sentence) return "";
-  return sentence.length > LEAD_CHARS ? `${sentence.slice(0, LEAD_CHARS)}…` : sentence;
-}
+export const Think = memo(function Think({ text, live = false, startedAt }: ThinkProps) {
+  const [expanded, setExpanded] = useState(false);
+  const tailRef = useRef<HTMLDivElement>(null);
 
-interface ThinkProps {
-  text: string;
-  /**
-   * Deltas still arriving. Live reasoning stays one line — the latest sentence —
-   * so a block that starts, grows and ends never changes the page height.
-   */
-  live?: boolean;
-}
+  useLayoutEffect(() => {
+    if (live && !expanded && tailRef.current) {
+      tailRef.current.scrollTop = tailRef.current.scrollHeight;
+    }
+  }, [live, expanded, text]);
 
-export function Think({ text, live = false }: ThinkProps) {
-  const [open, setOpen] = useState(false);
+  if (!text.trim() && !live) return null;
 
-  if (live && !open) {
+  const tokenLabel = formatTokenCount(estimateTokens(text));
+
+  if (live) {
     return (
-      <button type="button" className={styles.thinkLine} onClick={() => setOpen(true)}>
-        <LightbulbIcon className={styles.thinkIcon} />
-        <span className={styles.thinkLead}>{latest(text) || "thinking"}</span>
-        <span className={styles.dots}>●●●</span>
-      </button>
+      <div className={styles.thinkLive}>
+        <button
+          type="button"
+          className={styles.thinkHead}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((e) => !e)}
+        >
+          <LightbulbIcon className={styles.thinkIcon} />
+          <span>Thinking</span>
+          {startedAt !== undefined && <Elapsed since={startedAt} />}
+          {text.trim() && <span className={styles.thinkTok}>{tokenLabel}</span>}
+          <span className={styles.dots}>●●●</span>
+        </button>
+        {text.trim() && (
+          expanded ? (
+            <ScrollBox lines={18} className={styles.thinkBody}>
+              <MarkdownContent text={text} />
+            </ScrollBox>
+          ) : (
+            <div ref={tailRef} className={styles.thinkTail}>
+              {text}
+            </div>
+          )
+        )}
+      </div>
     );
   }
 
-  if (!open) {
+  if (!expanded) {
     return (
-      <button type="button" className={styles.thinkLine} onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className={styles.thinkLine}
+        aria-expanded={false}
+        onClick={() => setExpanded(true)}
+      >
         <LightbulbIcon className={styles.thinkIcon} />
-        <span className={styles.thinkLead}>{lead(text)}</span>
-        <Chip>{`${text.length.toLocaleString()} chars`}</Chip>
+        <span className={styles.thinkLead}>{conclusion(text)}</span>
+        <Chip>{tokenLabel}</Chip>
       </button>
     );
   }
 
   return (
     <div className={styles.think}>
-      <button type="button" className={styles.thinkHead} onClick={() => setOpen(false)}>
+      <button
+        type="button"
+        className={styles.thinkHead}
+        aria-expanded={true}
+        onClick={() => setExpanded(false)}
+      >
         <LightbulbIcon className={styles.thinkIcon} />
-        <span>thinking</span>
+        <span>Thought</span>
+        <Chip>{tokenLabel}</Chip>
       </button>
-      <ScrollBox lines={OPEN_LINES} className={cx(styles.thinkBody, styles.plain)}>
-        {live ? <ThrottledMarkdown text={text} /> : <MarkdownContent text={text} />}
+      <ScrollBox lines={28} className={cx(styles.thinkBody, styles.plain)}>
+        <MarkdownContent text={text} />
       </ScrollBox>
     </div>
   );
-}
+});

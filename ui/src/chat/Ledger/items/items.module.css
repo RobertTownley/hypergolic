@@ -108,6 +108,77 @@
   font-size: var(--font-base);
 }
 
+.thinkLive {
+  border-left: 2px solid color-mix(in srgb, var(--color-warning) 55%, var(--color-border));
+  padding-left: var(--space-4);
+  margin: var(--space-1) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.thinkTok {
+  font-family: var(--font-mono);
+  font-size: var(--font-xs);
+  color: var(--color-text-tertiary);
+}
+
+/* Fixed 3-line frosted-top tail viewport: stays calm while streaming, never
+   jumps layout height, and fades older lines out cleanly at the top edge. */
+.thinkTail {
+  max-width: 82ch;
+  max-height: 4.65em;
+  overflow: hidden;
+  font-size: var(--font-sm);
+  line-height: 1.55;
+  font-style: italic;
+  color: var(--color-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.7) 35%, #000 72%);
+  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.7) 35%, #000 72%);
+}
+
+.turnPills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.thoughtPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px var(--space-3);
+  border: 1px solid var(--color-border-secondary);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--font-xs);
+  cursor: pointer;
+  transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+
+.thoughtPill:hover {
+  color: var(--color-text-secondary);
+  border-color: var(--color-border-hover);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.thoughtPillOpen {
+  color: var(--color-text);
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+
+.thoughtPillIcon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
 .thinkBody {
   max-width: 82ch;
   font-size: var(--font-base);
@@ -244,6 +315,10 @@
   flex-shrink: 0;
   font-size: var(--font-xs);
   color: var(--color-text-tertiary);
+}
+
+.rowMetaHeavy {
+  color: var(--color-warning);
 }
 
 .headline {
@@ -529,41 +604,242 @@
   border: 1px dashed var(--color-border);
 }
 
-/* ----------------------------------------------------------------- fold */
+/* ------------------------------------------------------------ git delta */
 
-.fold {
+.gitDeltaStrip {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  align-items: flex-start;
+  gap: var(--space-2);
   width: 100%;
-  padding: var(--space-1) var(--space-3);
-  border: 1px dashed var(--color-border-secondary);
+  padding: 5px var(--space-3);
+  border: 1px solid var(--color-border-secondary);
+  border-left: 2px solid color-mix(in srgb, var(--color-success) 65%, transparent);
   border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text-tertiary);
+  background: color-mix(in srgb, var(--color-success) 4%, var(--color-bg-surface));
+  color: var(--color-text-secondary);
   font-family: var(--font-mono);
-  font-size: var(--font-sm);
+  font-size: var(--font-xs);
   text-align: left;
   cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
 }
 
-.fold:hover {
-  background: rgba(255, 255, 255, 0.03);
+.gitDeltaStrip:hover {
+  border-color: var(--color-border-hover);
+  border-left-color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 7%, var(--color-bg-surface));
+}
+
+.gitDeltaOpen {
+  border-color: var(--color-primary);
+  border-left-color: var(--color-primary);
+}
+
+.gitDeltaIcon {
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  color: var(--color-success);
+}
+
+.gitDeltaRepos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-3);
+  min-width: 0;
+  flex: 1;
+}
+
+.gitDeltaRepo {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+  min-width: 0;
+}
+
+.gitDeltaFile {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.gitDeltaPath {
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gitDeltaMore {
+  color: var(--color-text-tertiary);
+}
+
+.gitDeltaCommit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-primary-light);
+}
+
+.gitCommitIcon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.diffAdd {
+  color: var(--color-success);
+}
+
+.diffDel {
+  color: var(--color-error);
+}
+
+.diffStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.diffRepo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.diffRepoHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--font-xs);
+}
+
+.diffRepoStats {
+  color: var(--color-text-tertiary);
+}
+
+.diffCommits {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--font-xs);
+}
+
+.diffCommitRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-primary-light);
+}
+
+.diffCommitSha {
+  color: var(--color-text-tertiary);
+}
+
+.diffCommitSubject {
   color: var(--color-text);
 }
 
-.foldCaret {
-  font-size: 11px;
-  transition: transform 0.15s;
+.diffFileList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--font-xs);
 }
 
-.foldOpen .foldCaret {
-  transform: rotate(90deg);
+.diffFileRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
 }
 
-.foldMeta {
-  margin-left: auto;
+.diffStatus {
+  width: 1ch;
   flex-shrink: 0;
+  font-weight: 600;
+  color: var(--color-warning);
+}
+
+.diffFilePath {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diffFileNums {
+  flex-shrink: 0;
+  display: inline-flex;
+  gap: 4px;
+  color: var(--color-text-tertiary);
+}
+
+.diffPre {
+  margin: 0;
+  padding: var(--space-2) 0;
+  border: 1px solid var(--color-border-secondary);
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.28);
+  font-family: var(--font-mono);
+  font-size: var(--font-xs);
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.diffLine {
+  display: block;
+  padding: 0 var(--space-3);
+  color: var(--color-text-secondary);
+  white-space: pre;
+}
+
+.diffAddLine {
+  background: color-mix(in srgb, var(--color-success) 13%, transparent);
+  color: var(--color-text);
+}
+
+.diffDelLine {
+  background: color-mix(in srgb, var(--color-error) 13%, transparent);
+  color: var(--color-text);
+}
+
+.diffHunkLine {
+  color: var(--color-info);
+  background: color-mix(in srgb, var(--color-info) 8%, transparent);
+}
+
+.diffFileLine {
+  color: var(--color-text);
+  font-weight: 600;
+  border-top: 1px solid var(--color-border-secondary);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.diffFileLine:first-child {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.diffMetaLine {
+  color: var(--color-text-tertiary);
+}
+
+.diffTruncated {
+  font-family: var(--font-mono);
   font-size: var(--font-xs);
   color: var(--color-text-tertiary);
 }

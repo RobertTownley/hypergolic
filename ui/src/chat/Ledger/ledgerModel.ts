@@ -1,4 +1,4 @@
-import { contextOf, type Message, type ContentBlock, type ToolInvocation, type ToolResultMeta, type UsageInfo } from "@/types/api";
+import { contextOf, type GitDelta, type Message, type ContentBlock, type ToolInvocation, type ToolResultMeta, type UsageInfo } from "@/types/api";
 import { formOf, inputText, outputOf, headlineOf, previewOf, proseShimOf, skillActivationOf, type CallForm, type CallOutput } from "./callPreview";
 
 type CallStatus = "pending" | "ok" | "error";
@@ -52,6 +52,7 @@ export type LedgerItem =
        * (not yet known), turns without usage, or across compaction. */
       inputDelta?: number | null;
       artifacts?: ContentBlock[];
+      gitDelta?: GitDelta;
     }
   | {
       kind: "summary";
@@ -202,7 +203,9 @@ export function buildLedger(messages: Message[]): LedgerItem[] {
         else items.push(transitionOf(c, `transition-${message.id}-${c.id}`));
       }
 
-      if (rest.length > 0 || text.length > 0 || thinking.length > 0) {
+      const gitDelta = calls.reduce<GitDelta | undefined>((acc, c) => c.meta?.git_delta ?? acc, undefined);
+
+      if (rest.length > 0 || text.length > 0 || thinking.length > 0 || gitDelta) {
         const turn: Extract<LedgerItem, { kind: "turn" }> = {
           kind: "turn",
           key: `turn-${message.id}`,
@@ -216,6 +219,7 @@ export function buildLedger(messages: Message[]): LedgerItem[] {
           sequence: answered ? [sequence, sequence + 1] : sequence,
           usage: message.usage,
           inputDelta: null,
+          gitDelta,
         };
         items.push(turn);
         // Only usage-bearing turns take part in the accounting; a usage-less

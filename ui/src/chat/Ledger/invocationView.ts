@@ -1,5 +1,5 @@
 import type { InvocationStatus, ToolInvocation } from "@/types/api";
-import { formatBytes } from "./callPreview";
+import { estimateTokens, formatTokenCount } from "./callPreview";
 
 export interface ParamChip {
   key: string;
@@ -17,13 +17,8 @@ function asText(v: unknown): string {
   return typeof v === "string" ? v : JSON.stringify(v);
 }
 
-export function lineCount(text: string): number {
-  return text ? text.replace(/\n$/, "").split("\n").length : 0;
-}
-
 export function sizeOf(text: string): string {
-  const lines = lineCount(text);
-  return lines > 1 ? `${formatBytes(text.length)} · ${lines} lines` : formatBytes(text.length);
+  return formatTokenCount(estimateTokens(text));
 }
 
 function chipOf(key: string, value: unknown): ParamChip {

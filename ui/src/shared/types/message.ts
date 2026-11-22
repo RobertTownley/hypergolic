@@ -52,12 +52,39 @@ export interface ToolInvocation {
   denial_reason: string | null;
 }
 
+export interface GitDeltaFile {
+  path: string;
+  status: string;
+  added: number;
+  deleted: number;
+  binary?: boolean;
+}
+
+interface GitDeltaCommit {
+  sha: string;
+  subject: string;
+}
+
+export interface GitDeltaRepo {
+  repo: string;
+  files: GitDeltaFile[];
+  commits?: GitDeltaCommit[];
+  diff?: string;
+  diff_truncated?: boolean;
+}
+
+export interface GitDelta {
+  repos: GitDeltaRepo[];
+}
+
 /** See ToolResult.meta in hypergolic/harness/primitives.py. */
 export interface ToolResultMeta {
   workflow_id?: string;
   workflow_name?: string;
   workflow_state_id?: string;
   workflow_state_name?: string;
+  output_tokens?: number;
+  git_delta?: GitDelta;
 }
 
 export interface Message {

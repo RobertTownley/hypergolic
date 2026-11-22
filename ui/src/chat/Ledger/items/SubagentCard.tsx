@@ -2,7 +2,7 @@ import { memo } from "react";
 import { Chip, ScrollBox } from "@/shared/components";
 import { MarkdownContent } from "@/chat/MarkdownContent";
 import { useInspectorSync, useLedgerContext } from "../LedgerContext";
-import { formatBytes } from "../callPreview";
+import { formatTokenCount, outputTokensOf } from "../callPreview";
 import type { LedgerCall } from "../ledgerModel";
 import { cx } from "@/utils/cx";
 import styles from "./items.module.css";
@@ -15,7 +15,8 @@ const REPORT_LINES = 14;
  */
 export const SubagentCard = memo(function SubagentCard({ call }: { call: LedgerCall }) {
   const { inspect, toggleInspect, inspected } = useLedgerContext();
-  const open = inspected?.id === call.id;
+  const open = inspected?.kind === "call" && inspected.id === call.id;
+  const tokens = outputTokensOf(call.output, call.meta);
   const pending = call.status === "pending";
   useInspectorSync(call);
 
@@ -45,7 +46,7 @@ export const SubagentCard = memo(function SubagentCard({ call }: { call: LedgerC
             </div>
           </ScrollBox>
           <div className={styles.foot}>
-            <span>{`${call.output.lines.toLocaleString()} lines · ${formatBytes(call.output.chars)}`}</span>
+            <span>{formatTokenCount(tokens.count, tokens.exact)}</span>
             <span className={styles.footSpacer} />
             <button type="button" className={styles.linkButton} onClick={() => inspect(call)}>
               open ↗

@@ -5,6 +5,7 @@ import { Provider } from "react-redux";
 import messagesReducer, { upsertInvocation } from "@/store/messagesSlice";
 import uiReducer, { setLedgerMode, type LedgerMode } from "@/store/uiSlice";
 import type { ToolInvocation } from "@/types/api";
+import { Inspector } from "../Inspector";
 import { LedgerProvider } from "../LedgerContext";
 import { Turn } from "./Turn";
 import type { LedgerCall } from "../ledgerModel";
@@ -40,6 +41,7 @@ const renderTurn = (props: Partial<Parameters<typeof Turn>[0]> = {}, store = mak
     <Provider store={store}>
       <LedgerProvider viewportRef={{ current: null }} live>
         <Turn thinking={[]} text={["Done."]} calls={[call()]} {...props} />
+        <Inspector />
       </LedgerProvider>
     </Provider>,
   );
@@ -144,5 +146,61 @@ describe("Turn", () => {
     });
     expect(screen.getByText("Looks good.")).toBeTruthy();
     expect(screen.queryByLabelText("Expand calls")).toBeNull();
+  });
+
+  it("tucks finished thinking into a thought pill that opens in the Inspector in summary mode", () => {
+    renderTurn({
+      messageId: "m1",
+      sequence: 3,
+      thinking: ["First check the ledger. Then remove quiet folding."],
+    });
+    expect(screen.queryByText(/First check the ledger/)).toBeNull();
+    const pill = screen.getByRole("button", { name: /thought · ~\d+ tok/ });
+    fireEvent.click(pill);
+    const panel = screen.getByRole("complementary", { name: "Thinking detail" });
+    expect(panel.textContent).toContain("First check the ledger. Then remove quiet folding.");
+    expect(panel.textContent).toContain("Thought #3");
+  });
+
+  it("keeps finished thinking inline in trace mode", () => {
+    renderTurn(
+      { thinking: ["Trace mode keeps thinking inline."] },
+      makeStore("trace"),
+    );
+    expect(screen.queryByRole("button", { name: /thought ·/ })).toBeNull();
+    expect(screen.getByText("Trace mode keeps thinking inline.")).toBeTruthy();
+  });
+
+  it("renders a git-delta strip for /app and /harness and opens the diff inspector", () => {
+    renderTurn({
+      messageId: "m2",
+      sequence: 4,
+      gitDelta: {
+        repos: [
+          {
+            repo: "app",
+            files: [{ path: "ui/src/chat/Ledger/items/Turn.tsx", status: "M", added: 18, deleted: 6 }],
+            diff: "diff --git a/Turn.tsx b/Turn.tsx\n+added line\n-removed line",
+          },
+          {
+            repo: "harness",
+            files: [{ path: "config.py", status: "A", added: 5, deleted: 0 }],
+            commits: [{ sha: "a1b2c3d", subject: "tune harness" }],
+          },
+        ],
+      },
+    });
+    const strip = screen.getByRole("button", { name: /Turn\.tsx/ });
+    expect(strip.textContent).toContain("+18");
+    expect(strip.textContent).toContain("-6");
+    expect(strip.textContent).toContain("harness");
+    expect(strip.textContent).toContain("tune harness");
+
+    fireEvent.click(strip);
+    const panel = screen.getByRole("complementary", { name: "Changes detail" });
+    expect(panel.textContent).toContain("/app");
+    expect(panel.textContent).toContain("/harness");
+    expect(panel.textContent).toContain("+added line");
+    expect(panel.textContent).toContain("a1b2c3d");
   });
 });

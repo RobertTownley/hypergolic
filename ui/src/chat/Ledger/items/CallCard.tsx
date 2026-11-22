@@ -2,7 +2,7 @@ import { memo } from "react";
 import { useAppSelector } from "@/store";
 import { Chip, Base64Image } from "@/shared/components";
 import { useInspectorSync, useLedgerContext } from "../LedgerContext";
-import { firstLines, formatBytes, splitStderr } from "../callPreview";
+import { firstLines, formatTokenCount, HEAVY_OUTPUT_TOKENS, outputTokensOf, splitStderr } from "../callPreview";
 import { renderAnsi } from "../ansi";
 import { StatusChip } from "./StatusChip";
 import { Stderr, CARD_STDERR_LINES } from "./Stderr";
@@ -14,8 +14,7 @@ import styles from "./items.module.css";
 const OUTPUT_LINES = 12;
 /** Failures get more room: the reason is usually a few lines into the trace. */
 const ERROR_OUTPUT_LINES = 20;
-/** Output past this is worth flagging — cheap to print, expensive to read. */
-const BLOATED_LINES = 200;
+
 
 function lastLines(text: string, count: number): string {
   const lines = text.replace(/\n$/, "").split("\n");
@@ -37,9 +36,10 @@ export const CallCard = memo(function CallCard({ call }: { call: LedgerCall }) {
   const visibleLines = call.status === "error" ? ERROR_OUTPUT_LINES : OUTPUT_LINES;
   const stdoutLines = stdout ? stdout.split("\n").length : 0;
   const clipped = stdoutLines > visibleLines;
-  const bloated = output.lines > BLOATED_LINES;
-  const hasFooter = clipped || output.lines > 0;
-  const open = inspected?.id === call.id;
+  const tokens = outputTokensOf(output, call.meta);
+  const bloated = tokens.count >= HEAVY_OUTPUT_TOKENS;
+  const hasFooter = clipped || tokens.count > 0;
+  const open = inspected?.kind === "call" && inspected.id === call.id;
 
   return (
     <div className={cx(styles.card, styles[call.status], open && styles.inspected)}>
@@ -93,10 +93,10 @@ export const CallCard = memo(function CallCard({ call }: { call: LedgerCall }) {
           {hasFooter && (
             <div className={styles.foot}>
               <span>
-                {clipped ? `${visibleLines} of ${output.lines.toLocaleString()} lines` : `${output.lines} lines`}
-                {` · ${formatBytes(output.chars)}`}
+                {clipped ? `${visibleLines} of ${output.lines.toLocaleString()} lines · ` : ""}
+                {formatTokenCount(tokens.count, tokens.exact)}
               </span>
-              {bloated && <Chip tone="warning">bloated output</Chip>}
+              {bloated && <Chip tone="warning">heavy output</Chip>}
               <span className={styles.footSpacer} />
               <button type="button" className={styles.linkButton} onClick={() => inspect(call)}>
                 open ↗

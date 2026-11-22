@@ -63,14 +63,16 @@ describe("CallCard", () => {
     expect(screen.getByText("exit 0")).toBeTruthy();
   });
 
-  it("clips long output at the head and says what was left out", () => {
-    renderCard(call({ output: { text: lines(400), lines: 400, chars: 4000, images: [] } }));
+  it("clips long output at the head and flags heavy token outputs", () => {
+    renderCard(call({
+      output: { text: lines(400), lines: 400, chars: 4000, images: [] },
+      meta: { output_tokens: 4500 },
+    }));
     const pre = document.querySelector("pre")!;
     expect(pre.textContent?.startsWith("line 0")).toBe(true);
     expect(pre.textContent).not.toContain("line 399");
-    expect(screen.getByText(/of 400 lines/)).toBeTruthy();
-    // Output this size is a signal to the agent, not just a display problem.
-    expect(screen.getByText("bloated output")).toBeTruthy();
+    expect(screen.getByText(/of 400 lines · 4\.5k tok/)).toBeTruthy();
+    expect(screen.getByText("heavy output")).toBeTruthy();
   });
 
   it("gives a failure more room before clipping", () => {

@@ -34,7 +34,7 @@ describe("invocation view", () => {
       params: { action: "publish", branch: "main", body, draft: null, labels: [] },
     }));
     expect(chips.map((c) => c.key)).toEqual(["action", "branch", "body"]);
-    expect(chips[2]).toMatchObject({ blob: true, value: "671 B · 61 lines" });
+    expect(chips[2]).toMatchObject({ blob: true, value: expect.stringMatching(/^~\d+ tok$/) });
   });
 
   it("reads timing and approval off the row", () => {

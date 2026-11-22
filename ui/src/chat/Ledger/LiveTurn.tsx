@@ -43,7 +43,10 @@ export const LiveTurn = memo(function LiveTurn({ blocks }: { blocks: StreamingBl
     <div className={items.turn}>
       {blocks.map((block, i) => {
         if (block.type === "thinking") {
-          return <Think key={i} text={block.thinking ?? ""} live={i === last} />;
+          const active = i === last;
+          return active ? (
+            <Think key={i} text={block.thinking ?? ""} live startedAt={block.startedAt} />
+          ) : null;
         }
         if (block.type === "text") {
           return (

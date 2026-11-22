@@ -23,21 +23,35 @@ function formatSequence(sequence: number | [number, number]): string {
   return `#${sequence}`;
 }
 
-/**
- * With an inputDelta the label reads as a ledger: total context, then what
- * this turn added — the input its results fed forward and its own output.
- */
-function formatUsage(usage: UsageInfo, inputDelta?: number | null): string | null {
+function formatUsage(usage: UsageInfo, inputDelta?: number | null): { text: string; title: string } | null {
   const context = contextOf(usage);
   if (context <= 0 && usage.output_tokens <= 0) return null;
-  const out = formatTokens(usage.output_tokens);
-  if (inputDelta == null) return `${formatTokens(context)} \u2192 ${out} tok`;
-  return `${formatTokens(context)} \u2192 ${formatTokens(inputDelta)} in, ${out} out tok`;
+
+  const cacheWrite = usage.cache_creation_input_tokens ?? 0;
+  const cacheRead = usage.cache_read_input_tokens ?? 0;
+
+  const parts: string[] = [];
+  if (usage.output_tokens > 0) parts.push(`${formatTokens(usage.output_tokens)} out`);
+  if (usage.input_tokens > 0) parts.push(`${formatTokens(usage.input_tokens)} in`);
+  if (cacheWrite > 0) parts.push(`${formatTokens(cacheWrite)} cache w`);
+  if (cacheRead > 0) parts.push(`${formatTokens(cacheRead)} cache r`);
+  if (inputDelta != null && inputDelta > 0) parts.push(`+${formatTokens(inputDelta)} ctx`);
+
+  const detail = [
+    `Context: ${context.toLocaleString()} tok`,
+    `Output: ${usage.output_tokens.toLocaleString()}`,
+    `Uncached in: ${usage.input_tokens.toLocaleString()}`,
+    ...(cacheWrite > 0 ? [`Cache write: ${cacheWrite.toLocaleString()}`] : []),
+    ...(cacheRead > 0 ? [`Cache read: ${cacheRead.toLocaleString()}`] : []),
+    ...(inputDelta != null ? [`Next-turn delta: +${inputDelta.toLocaleString()}`] : []),
+  ].join(" · ");
+
+  return { text: parts.join(" · "), title: detail };
 }
 
 export function MessageMeta({ sequence, usage, inputDelta, timestamp }: MessageMetaProps) {
-  const usageLabel = usage ? formatUsage(usage, inputDelta) : null;
-  const hasLeft = sequence !== undefined || usageLabel !== null;
+  const usageInfo = usage ? formatUsage(usage, inputDelta) : null;
+  const hasLeft = sequence !== undefined || usageInfo !== null;
   const hasRight = timestamp != null && timestamp !== "";
 
   if (!hasLeft && !hasRight) return null;
@@ -47,7 +61,11 @@ export function MessageMeta({ sequence, usage, inputDelta, timestamp }: MessageM
       {hasLeft && (
         <span className={styles.left} data-testid="message-meta-left">
           {sequence !== undefined && <span>{formatSequence(sequence)}</span>}
-          {usageLabel !== null && <span>{usageLabel}</span>}
+          {usageInfo !== null && (
+            <span className={styles.usage} title={usageInfo.title}>
+              {usageInfo.text}
+            </span>
+          )}
         </span>
       )}
       {hasRight && (

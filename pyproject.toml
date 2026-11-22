@@ -33,6 +33,7 @@ dependencies = [
     "rich==15.0.0",
     "ruff==0.16.8",
     "sqlalchemy==2.0.54",
+    "tiktoken==0.14.0",
     "truststore==0.10.5",
     "ty==0.0.82",
     "typer==0.27.3",

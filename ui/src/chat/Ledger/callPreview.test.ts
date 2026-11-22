@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formOf, inputText, outputOf, headlineOf, previewOf, firstLines, formatBytes, proseShimOf, partialCommand, splitStderr, skillActivationOf } from "./callPreview";
+import { formOf, inputText, outputOf, headlineOf, previewOf, firstLines, estimateTokens, formatTokenCount, outputTokensOf, proseShimOf, partialCommand, splitStderr, skillActivationOf } from "./callPreview";
 import type { ContentBlock } from "@/types/api";
 
 describe("inputText", () => {
@@ -162,10 +162,13 @@ describe("previews", () => {
     expect(firstLines("1\n2", 5)).toBe("1\n2");
   });
 
-  it("formats sizes", () => {
-    expect(formatBytes(512)).toBe("512 B");
-    expect(formatBytes(2048)).toBe("2.0 KB");
-    expect(formatBytes(3 * 1024 * 1024)).toBe("3.0 MB");
+  it("estimates and formats token counts, preferring exact server metadata", () => {
+    expect(estimateTokens("")).toBe(0);
+    expect(estimateTokens("hello world")).toBeGreaterThan(0);
+    expect(formatTokenCount(512, true)).toBe("512 tok");
+    expect(formatTokenCount(2048, false)).toBe("~2.0k tok");
+    expect(outputTokensOf({ text: "hello" }, { output_tokens: 42 })).toEqual({ count: 42, exact: true });
+    expect(outputTokensOf({ text: "hello world" })).toEqual({ count: estimateTokens("hello world"), exact: false });
   });
 });
 

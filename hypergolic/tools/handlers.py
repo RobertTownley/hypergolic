@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from anthropic.types import MessageParam, ToolResultBlockParam, ToolUseBlock
 from anthropic.types.message import Message
@@ -28,8 +28,11 @@ from hypergolic.tools.approval_view import ResolvedView
 from hypergolic.tools.eval_conduct import conduct_decision, is_conducted_call
 from hypergolic.tools.guaranteed_output import append_pending
 from hypergolic.tools.output_shaping import shape_tool_output
+from hypergolic.tools.tokens import count_result_tokens
 from hypergolic.tools.truncation import result_block, truncate_tool_output
 from hypergolic.tools.approval_view import shell_presentation
+from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID
+from hypergolic.sandbox.tool.git_delta import diff_sandbox_repos, snapshot_sandbox_repos
 from hypergolic.telemetry.tracing import tracer
 from hypergolic.git.worktree_lifecycle import WorktreeUnavailableError, wait_for_ready
 
@@ -221,6 +224,13 @@ async def _run_single_tool(
     return result_block(content.id, output)
 
 
+def _merge_block_meta(block: ToolResultBlockParam, extra: dict[str, Any]) -> None:
+    raw = cast("dict[str, Any]", block)
+    meta = dict(raw.get("meta") or {})
+    meta.update(extra)
+    raw["meta"] = meta
+
+
 async def handle_tool_use(
     agent_message: Message,
     tools: list[Tool],
@@ -236,10 +246,25 @@ async def handle_tool_use(
         if isinstance(block, ToolUseBlock)
     ]
 
+    sandbox_indices = [
+        i for i, block in enumerate(tool_use_blocks) if block.name == SANDBOX_TOOL_ID
+    ]
+    before_repos = await snapshot_sandbox_repos(session.id) if sandbox_indices else None
+
     tool_result_blocks: list[ToolResultBlockParam] = list(await asyncio.gather(*[
         _process_single_tool(block, tool_map, session, broadcast, approval_callback)
         for block in tool_use_blocks
     ]))
+
+    for block in tool_result_blocks:
+        tok = count_result_tokens(block.get("content"))
+        if tok > 0:
+            _merge_block_meta(block, {"output_tokens": tok})
+
+    if sandbox_indices:
+        delta = await diff_sandbox_repos(session.id, before_repos)
+        if delta is not None:
+            _merge_block_meta(tool_result_blocks[sandbox_indices[-1]], {"git_delta": delta})
 
     return ToolUseResult(
         message={"role": "user", "content": tool_result_blocks},

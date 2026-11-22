@@ -27,7 +27,7 @@ describe("MessageMeta", () => {
     expect(left.textContent).toBe("#7");
   });
 
-  it("renders effective context \u2192 output alongside sequence", () => {
+  it("renders real token buckets (out, in, cache w, cache r) alongside sequence", () => {
     render(
       <MessageMeta
         sequence={2}
@@ -41,10 +41,10 @@ describe("MessageMeta", () => {
     );
     const left = screen.getByTestId("message-meta-left");
     expect(left.textContent).toContain("#2");
-    expect(left.textContent).toContain("41.5k \u2192 350 tok");
+    expect(left.textContent).toContain("350 out · 2 in · 500 cache w · 41.0k cache r");
   });
 
-  it("renders a ledger label when inputDelta is provided", () => {
+  it("includes context delta when inputDelta is positive", () => {
     render(
       <MessageMeta
         usage={{ input_tokens: 4000, output_tokens: 80 }}
@@ -52,7 +52,7 @@ describe("MessageMeta", () => {
       />,
     );
     expect(screen.getByTestId("message-meta-left").textContent).toBe(
-      "4.0k \u2192 2.0k in, 80 out tok",
+      "80 out · 4.0k in · +2.0k ctx",
     );
   });
 

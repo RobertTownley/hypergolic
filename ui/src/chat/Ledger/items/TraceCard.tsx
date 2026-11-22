@@ -3,7 +3,7 @@ import { useAppSelector } from "@/store";
 import { Base64Image, Chip } from "@/shared/components";
 import type { ToolInvocation } from "@/types/api";
 import { useInspectorSync, useLedgerContext } from "../LedgerContext";
-import { formatBytes, splitStderr } from "../callPreview";
+import { estimateTokens, formatTokenCount, outputTokensOf, splitStderr } from "../callPreview";
 import { renderAnsi } from "../ansi";
 import type { LedgerCall } from "../ledgerModel";
 import {
@@ -97,7 +97,7 @@ function InvocationDetail({ inv }: { inv: ToolInvocation }) {
         <>
           <SectionHead
             label="result"
-            meta={truncated ? `first ${formatBytes(output.length)} of ${formatBytes(total)}` : sizeOf(output)}
+            meta={truncated ? `${sizeOf(output)} (truncated)` : sizeOf(output)}
             text={output}
             extra={inv.exit_code != null && inv.exit_code !== 0 ? <span>exit {inv.exit_code}</span> : undefined}
           />
@@ -146,7 +146,7 @@ function InvocationRow({ inv }: { inv: ToolInvocation }) {
           {approval}
         </span>
         <span className={styles.num}>{ms != null ? `${formatDuration(ms)}${isLive(inv.status) ? "…" : ""}` : ""}</span>
-        <span className={styles.num}>{size > 0 ? formatBytes(size) : ""}</span>
+        <span className={styles.num}>{size > 0 ? formatTokenCount(estimateTokens(inv.stdout + inv.stderr)) : ""}</span>
       </div>
       {inv.status === "denied" && inv.denial_reason && <span className={styles.reason}>{inv.denial_reason}</span>}
       {open && <InvocationDetail inv={inv} />}
@@ -214,7 +214,10 @@ export const TraceCard = memo(function TraceCard({ call }: { call: LedgerCall })
         <div className={styles.sec}>
           <SectionHead
             label="output"
-            meta={sizeOf(stdout)}
+            meta={(() => {
+              const t = outputTokensOf(call.output, call.meta);
+              return formatTokenCount(t.count, t.exact);
+            })()}
             text={stdout}
             onInspect={() => inspect(call)}
             extra={pending ? <Chip tone="info">streaming</Chip> : undefined}
