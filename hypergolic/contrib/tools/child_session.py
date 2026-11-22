@@ -185,16 +185,19 @@ def _result(result) -> ToolResult:
         return ToolResult.text(result.conclusion)
     child_id = result.child_session_id
     tool = approval_delegate.tool_for(result.conducted)
-    if result.outcome == "ended_turn" and result.conducted:
-        return ToolResult.text(
-            f"Child session {child_id} ended its turn. Its message:\n\n{result.reply_text or ''}\n\n"
-            f"Reply as the user with `{tool} --reply {child_id} <text>`, or stop here."
-        )
     if result.outcome == "ended_turn":
+        body = result.conclusion or result.reply_text or ""
+        outcome_name = (result.output or {}).get("outcome")
+        if result.conducted:
+            tag = f" ({outcome_name})" if outcome_name else ""
+            return ToolResult.text(
+                f"Child session {child_id} ended its turn{tag}.\n\n{body}\n\n"
+                f"Reply as the user with `{tool} --reply {child_id} <text>`, or end it with `{tool} --conclude {child_id}`."
+            )
+        tag = f" with outcome `{outcome_name}`" if outcome_name else ""
         return ToolResult.text(
-            f"Child session {child_id} ended its turn without concluding; it may be asking you "
-            f"something or may not have finished. Its message:\n\n{result.reply_text or ''}\n\n"
-            f"It is still live: answer with `{tool} --reply {child_id} <text>`, or end it with "
+            f"Child session {child_id} paused{tag}.\n\n{body}\n\n"
+            f"Reply with `{tool} --reply {child_id} <text>`, or end it with "
             f"`{tool} --conclude {child_id} [--keep-branch]`."
         )
     if result.outcome == "failure" and result.conducted:
@@ -245,12 +248,12 @@ class StartInput(InputSchema, AppOverrides):
     )
     message: str = Field(default="", description="With resume: your reason or note to the child")
     reply: str | None = Field(
-        default=None, description="A child of yours that ended its turn without concluding: send `prompt` to it as the user",
+        default=None, description="A live child of yours paused on a non-terminal outcome: send `prompt` to it as the user",
     )
     result: str | None = Field(default=None, description="With outcome=mock: the tool result the child gets")
     result_is_error: bool = Field(default=False, description="With outcome=mock: the result is a failure")
     conclude: str | None = Field(
-        default=None, description="Conclude this child of yours that is not running (it need not call conclude)",
+        default=None, description="End a live child of yours that is not currently running",
     )
     keep_branch: bool = Field(
         default=False, description="With conclude: keep the child's branch for diff_child/merge_child",

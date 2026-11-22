@@ -5,10 +5,10 @@ Find the source session with `history`: its recorded shas (`sessions.repo_shas`)
 
 `evaluate "<opening prompt>" --project <source project> --tier <source tier> --pins '{"app":"<sha>","harness":"main","shared":"main"}'`
 
-- `evaluate` leaves out the child rules prompt, so the child is a generalist (the default) and acts like a session the user started
+- `evaluate` keeps the child open across every turn (default role: `generalist`), so it behaves like a session the user started
 - `--project` lets you conduct a session from any project without a conductor there
 - Pass a role only when the source session had one. `evaluate` accepts any registered role, including ones you can't `dispatch` (e.g. `reviewer`)
-- To replay a dispatched child (e.g. a reviewer), use its parent's opening message to it as the prompt. It won't get the child rules prompt the original had
+- To replay a dispatched child (e.g. a reviewer), pass its role and use its parent's opening message as the prompt
 - A harness pin needs the user's approval
 - To test an App setting without a harness commit, add its flag, e.g. `--truncate-token-threshold=90000` (see `evaluate --help`)
 - To test a role prompt change without a harness commit, write the whole new prompt to a file in your worktree and pass its relative path, e.g. `--role-prompt eval/reviewer.md`; it replaces the child role's prompt

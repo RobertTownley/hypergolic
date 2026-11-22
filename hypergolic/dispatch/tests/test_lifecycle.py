@@ -343,17 +343,18 @@ async def test_schema_driven_failed_outcome_reports_failure_and_finalizes():
 async def test_schema_driven_non_terminal_outcome_keeps_child_live():
     import json
     from unittest.mock import MagicMock
-    from hypergolic.output import TASK_OUTPUT
+    from hypergolic.contrib.tools.child_session import _result
+    from hypergolic.output import EDITOR_OUTPUT
 
     _clear()
     try:
         future = asyncio.get_running_loop().create_future()
         _pending_dispatches["child-ask"] = future
-        payload = json.dumps({"outcome": "needs_input", "question": "Which key?", "options": ["Esc", "Enter"]})
+        payload = json.dumps({"outcome": "needs_input", "question": "Where does this copy appear?"})
         with (
-            patch("hypergolic.dispatch.lifecycle.load_session", return_value=MagicMock(role="worker")),
+            patch("hypergolic.dispatch.lifecycle.load_session", return_value=MagicMock(role="editor")),
             patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value=None),
-            patch("hypergolic.dispatch.lifecycle.role_output_format", return_value=TASK_OUTPUT),
+            patch("hypergolic.dispatch.lifecycle.role_output_format", return_value=EDITOR_OUTPUT),
             patch("hypergolic.dispatch.lifecycle._teardown_for_auto_conclude") as teardown,
             patch("hypergolic.dispatch.lifecycle.set_session_status_and_broadcast") as set_status,
         ):
@@ -361,7 +362,13 @@ async def test_schema_driven_non_terminal_outcome_keeps_child_live():
 
         dr = future.result()
         assert dr.outcome == "ended_turn"
-        assert dr.output == {"outcome": "needs_input", "question": "Which key?", "options": ["Esc", "Enter"]}
+        assert dr.output == {"outcome": "needs_input", "question": "Where does this copy appear?"}
+        dr.child_session_id = "child-ask"
+        tool_res = _result(dr)
+        text = tool_res.content[0]["text"]
+        assert "paused with outcome `needs_input`" in text
+        assert "Where does this copy appear?" in text
+        assert '{"outcome"' not in text
         teardown.assert_not_called()
         set_status.assert_not_called()
     finally:

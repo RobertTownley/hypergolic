@@ -136,15 +136,17 @@ def test_builtin_presets_lifecycle_flags():
     assert CHAT_OUTPUT.outcomes["done"].terminal is True
     assert CHAT_OUTPUT.outcomes["blocked"].failed is True
 
+    assert set(TASK_OUTPUT.outcomes) == {"done", "failed"}
     assert TASK_OUTPUT.outcomes["done"].terminal is True
     assert TASK_OUTPUT.outcomes["done"].failed is False
-    assert TASK_OUTPUT.outcomes["needs_input"].terminal is False
     assert TASK_OUTPUT.outcomes["failed"].terminal is True
     assert TASK_OUTPUT.outcomes["failed"].failed is True
 
+    assert set(RESEARCH_OUTPUT.outcomes) == {"findings", "blocked"}
     assert RESEARCH_OUTPUT.outcomes["findings"].terminal is True
-    assert RESEARCH_OUTPUT.outcomes["needs_input"].terminal is False
+    assert RESEARCH_OUTPUT.outcomes["blocked"].terminal is True
     assert RESEARCH_OUTPUT.outcomes["blocked"].failed is True
+    assert "suggested_question" in RESEARCH_OUTPUT.outcomes["blocked"].fields
 
     assert EDITOR_OUTPUT.outcomes["findings"].terminal is False
     assert EDITOR_OUTPUT.outcomes["needs_input"].terminal is False

@@ -46,20 +46,10 @@ TASK_OUTPUT = OutputFormat(
             terminal=True,
             tone="success",
             label="Done",
-            description="Task is complete and committed",
+            description="Branch is committed, reviewed, and integration-ready",
             fields={
                 "summary": ui.markdown("What was accomplished"),
                 "files": ui.file_list("Changed files", label="Files", optional=True),
-            },
-        ),
-        "needs_input": Outcome(
-            terminal=False,
-            tone="warning",
-            label="Needs input",
-            description="Clarification or decision needed before continuing",
-            fields={
-                "question": ui.callout("Question or missing requirement", tone="info"),
-                "options": ui.chips("Suggested choices", optional=True),
             },
         ),
         "failed": Outcome(
@@ -67,9 +57,9 @@ TASK_OUTPUT = OutputFormat(
             failed=True,
             tone="danger",
             label="Failed",
-            description="Task cannot be completed",
+            description="Blocked by missing requirements or unfixable tooling",
             fields={
-                "reason": ui.callout("Why the task failed or what is missing", tone="danger"),
+                "reason": ui.callout("Structured list of what is missing or why the task failed", tone="danger"),
             },
         ),
     },
@@ -142,16 +132,6 @@ RESEARCH_OUTPUT = OutputFormat(
                 "references": ui.file_list("Key files, line numbers, or sources cited", label="References", optional=True),
             },
         ),
-        "needs_input": Outcome(
-            terminal=False,
-            tone="warning",
-            label="Needs input",
-            description="Clarification needed to continue investigating",
-            fields={
-                "question": ui.callout("Specific question to clarify the investigation", tone="info"),
-                "options": ui.chips("Suggested directions", optional=True),
-            },
-        ),
         "blocked": Outcome(
             terminal=True,
             failed=True,
@@ -159,7 +139,11 @@ RESEARCH_OUTPUT = OutputFormat(
             label="Blocked",
             description="Cannot find a definitive answer from available sources",
             fields={
-                "reason": ui.callout("What could not be determined and the specific question to ask the user", tone="danger"),
+                "reason": ui.callout("What could not be determined from available sources", tone="danger"),
+                "suggested_question": ui.text(
+                    "Specific, documentable question the caller should ask the user",
+                    label="Suggested question",
+                ),
             },
         ),
     },
@@ -201,7 +185,7 @@ EDITOR_OUTPUT = OutputFormat(
             label="No issues",
             description="No meaningful issues remain",
             fields={
-                "summary": ui.markdown("Confirmation that no meaningful issues remain"),
+                "summary": ui.markdown("Confirmation that no meaningful issues remain (e.g. 'No meaningful issues')"),
             },
         ),
     },

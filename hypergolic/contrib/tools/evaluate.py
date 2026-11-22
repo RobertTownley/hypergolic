@@ -1,9 +1,9 @@
 """``evaluate``: start and drive conducted (simulated) child sessions.
 
 Shares ``dispatch``'s code in :mod:`~hypergolic.contrib.tools.child_session`;
-differs in that the child gets no child rules prompt, every end of turn
-returns to the conductor, its gated calls come to the conductor, it may take
-any registered role, and ``role_prompt`` can replace that role's prompt.
+differs in that every end of turn returns to the conductor (keeping the child
+open across turns), its gated calls come to the conductor, it may take any
+registered role, and ``role_prompt`` can replace that role's prompt.
 The ID avoids the shell's ``eval`` builtin.
 """
 from __future__ import annotations
@@ -69,8 +69,8 @@ def build_evaluate_tool(role_ids: Iterable[str], receiver_can_read_files: bool =
         tags=["eval", "simulation", "replay", "conduct", "benchmark", "pins"],
         name="Evaluate",
         description=(
-            "Conduct a simulated session: a child like `dispatch`'s, but with no child rules prompt, "
-            "so it acts like a session the user started. You play its user and every system outside "
+            "Conduct a simulated session: a child like `dispatch`'s that stays open across turns, "
+            "acting like a session the user started. You play its user and every system outside "
             "its sandbox. Each end of turn returns to you; answer with `evaluate --reply <child> <text>`. "
             "Its gated calls and questions return the same way; answer with "
             "`evaluate --resume <request> --outcome approve|deny|escalate|mock|answer` "
