@@ -256,7 +256,7 @@ git_skill = Skill(
     id="git",
     tags=["land", "merge", "pull-request", "pr", "branch", "commit", "version-control", "finish", "done"],
     name="Git",
-    description="Land finished work on the user's machine. Activate when a task is done",
+    description="Land finished work (approval-gated; don't ask)",
     featured=True,
     prompt_path=contrib_path("prompts/skills/git.md"),
     # `git` itself is universal (contrib/tools/registry.py); restating it here
