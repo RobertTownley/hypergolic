@@ -5,19 +5,19 @@ import logging
 import re
 from typing import Any
 
-import tiktoken
-
 logger = logging.getLogger(__name__)
 
 _ENCODING_NAME = "cl100k_base"
-# BPE-like pre-tokenization fallback used only when tiktoken's vocab cannot be
-# fetched (e.g. egress-restricted test containers).
+# BPE-like pre-tokenization fallback used when tiktoken is not yet synced into
+# an editable environment or its vocab cannot be fetched offline.
 _FALLBACK_RE = re.compile(r"[A-Za-z_]{1,4}|[0-9]{1,3}|[^\sA-Za-z0-9_]|\n")
 
 
 @lru_cache(maxsize=1)
-def _encoding() -> tiktoken.Encoding | None:
+def _encoding() -> Any | None:
     try:
+        import tiktoken
+
         return tiktoken.get_encoding(_ENCODING_NAME)
     except Exception:
         logger.debug("tiktoken %s unavailable; using fallback estimator", _ENCODING_NAME, exc_info=True)
