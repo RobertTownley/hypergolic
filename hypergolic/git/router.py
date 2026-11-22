@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
@@ -50,7 +50,7 @@ def _error_detail(e: GitCommandError) -> str:
 
 
 @contextmanager
-def _git_errors_as_422() -> Iterator[None]:
+def _git_errors_as_422() -> Generator[None]:
     try:
         yield
     except GitCommandError as e:

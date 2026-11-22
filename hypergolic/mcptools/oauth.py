@@ -94,14 +94,13 @@ class _OAuthHTTPServer(HTTPServer):
 
 
 class _OAuthCallbackHandler(BaseHTTPRequestHandler):
-    server: _OAuthHTTPServer  # type: ignore[assignment]
-
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         if parsed.path != "/oauth/callback":
             self.send_response(404)
             self.end_headers()
             return
+        assert isinstance(self.server, _OAuthHTTPServer)
         rnd = self.server.round
         params = parse_qs(parsed.query)
         state = params.get("state", [None])[0]

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import TYPE_CHECKING, Iterator
+from collections.abc import Generator
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from hypergolic.harness.app.core import App
@@ -55,7 +56,7 @@ def live_app() -> App | None:
 
 
 @contextmanager
-def app_context(app: App) -> Iterator[App]:
+def app_context(app: App) -> Generator[App]:
     token = _context_app.set(app)
     try:
         yield app

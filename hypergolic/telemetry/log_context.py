@@ -9,7 +9,7 @@ slow span and its log lines.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -19,7 +19,7 @@ _fields: ContextVar[dict[str, str]] = ContextVar("hypergolic_log_context", defau
 
 
 @contextmanager
-def log_context(**fields: str) -> Iterator[None]:
+def log_context(**fields: str) -> Generator[None]:
     token = _fields.set({**_fields.get(), **fields})
     try:
         yield

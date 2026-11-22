@@ -32,7 +32,7 @@ class StrictOAuthClientProvider(OAuthClientProvider):
                 data = {k: v for k, v in data.items() if k != "client_id"}
             return data, headers
 
-        self.context.prepare_token_auth = prepare_token_auth  # ty: ignore[invalid-assignment]
+        self.context.prepare_token_auth = prepare_token_auth
 
 
 class BrowserOAuthClientProvider(StrictOAuthClientProvider):

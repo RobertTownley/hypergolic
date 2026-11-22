@@ -24,7 +24,7 @@ TRUNCATION = "hypergolic.messages.truncation"
 
 
 def _msgs(*messages: Any) -> list[MessageParam]:
-    return cast(list[MessageParam], list(messages))
+    return list(messages)
 
 
 def _text(text: str, role: str = "user") -> Any:

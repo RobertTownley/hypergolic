@@ -34,4 +34,4 @@ def nested(
         query = query.where(parent.tool_use_id.in_(tool_use_ids))
     with get_db() as db:
         rows = db.execute(query)
-        return [(tool_use_id, row, decided_by, reason) for tool_use_id, row, decided_by, reason in rows]
+        return [(tool_use_id, row, decided_by, reason) for tool_use_id, row, decided_by, reason in rows if tool_use_id is not None]

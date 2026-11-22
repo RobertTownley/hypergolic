@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from importlib.metadata import version as pkg_version
 
@@ -55,7 +55,7 @@ BACKEND_WAIT_S = 600.0
 @contextmanager
 def root_span(
     name: str, *, links: Sequence[trace.Link] = (), **attributes: str,
-) -> Iterator[trace.Span]:
+) -> Generator[trace.Span]:
     """Start a new trace, linked to (not nested under) the current span.
 
     For work that outlives or is independent of whatever scheduled it — a

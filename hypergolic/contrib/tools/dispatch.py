@@ -55,7 +55,7 @@ def build_dispatch_tool(
     )
 
     class DispatchInput(StartInput):
-        role: DispatchRoleEnum | None = None  # type: ignore[valid-type]
+        role: DispatchRoleEnum | None = None  # ty: ignore[incompatible-mutable-override]
         child: bool = Field(
             default=True,
             description="True: child cut from your committed tip, reviewable via diff_child/merge_child. False: standalone top-level session",

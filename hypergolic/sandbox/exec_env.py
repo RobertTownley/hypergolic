@@ -27,7 +27,7 @@ from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass
 from time import time
-from typing import Iterator
+from collections.abc import Generator
 
 from opentelemetry import context as otel_context
 
@@ -190,7 +190,7 @@ def lookup_exec(exec_id: str | None) -> ExecRecord | None:
 
 
 @contextmanager
-def timeout_suspended(exec_id: str | None) -> Iterator[None]:
+def timeout_suspended(exec_id: str | None) -> Generator[None]:
     """Stop the exec's countdown for the lifetime of one broker invocation.
 
     A human reading a diff may take many minutes and there is no defensible

@@ -73,7 +73,7 @@ def _sessions(projects: set[str]) -> Callable[[Session], _SessionMap]:
             .where(DBSandbox.compose_project.in_(projects))
             .order_by(DBSandbox.updated_at),
         )
-        return {cp: (sid, str(getattr(st, "value", st)), up) for cp, sid, st, up in rows}
+        return {cp: (sid, str(getattr(st, "value", st)), up) for cp, sid, st, up in rows if cp is not None}
     return q
 
 

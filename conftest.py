@@ -51,7 +51,7 @@ subprocess.Popen.__init__ = _forbid_docker_popen
 from tests.helpers.pg import ensure_test_database  # noqa: E402
 ensure_test_database()
 
-from collections.abc import Iterator  # noqa: E402
+from collections.abc import Generator  # noqa: E402
 from contextlib import contextmanager  # noqa: E402
 from unittest.mock import patch  # noqa: E402
 
@@ -246,7 +246,7 @@ def _no_host_harness_repo():
 
 
 @contextmanager
-def _client_without_startup() -> Iterator[TestClient]:
+def _client_without_startup() -> Generator[TestClient]:
     with (
         patch("hypergolic.api._startup_steps", AsyncMock()),
         patch("hypergolic.api.run_startup_maintenance", AsyncMock()),

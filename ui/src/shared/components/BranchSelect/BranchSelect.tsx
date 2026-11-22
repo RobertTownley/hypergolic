@@ -34,6 +34,13 @@ export function BranchSelect({
   const newInputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
+  function closeDropdown() {
+    setOpen(false);
+    setCreatingNew(false);
+    setNewName("");
+    setFilter("");
+  }
+
   useEffect(() => {
     if (creatingNew) newInputRef.current?.focus();
   }, [creatingNew]);
@@ -48,13 +55,6 @@ export function BranchSelect({
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, [open]);
-
-  function closeDropdown() {
-    setOpen(false);
-    setCreatingNew(false);
-    setNewName("");
-    setFilter("");
-  }
 
   function submitNew() {
     const name = newName.trim();

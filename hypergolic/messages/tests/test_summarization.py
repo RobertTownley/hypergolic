@@ -1,6 +1,6 @@
 """Tests for hypergolic.messages.summarization."""
 
-from typing import Any, cast
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx2
@@ -23,7 +23,7 @@ from tests._factories import build_assistant_message
 
 
 def _msgs(*messages: Any) -> list[MessageParam]:
-    return cast(list[MessageParam], list(messages))
+    return list(messages)
 
 
 def _make_response(content_blocks) -> Message:

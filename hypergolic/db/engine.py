@@ -1,7 +1,7 @@
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from typing import cast, Iterator, TypeVar
+from typing import TypeVar
 
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 from sqlalchemy import create_engine, Engine
@@ -88,7 +88,7 @@ def get_async_engine() -> AsyncEngine:
 
 
 @contextmanager
-def get_db() -> Iterator[Session]:
+def get_db() -> Generator[Session]:
     with Session(get_engine(), expire_on_commit=False) as session:
         with session.begin():
             yield session
@@ -113,4 +113,4 @@ async def run_db(fn: Callable[[Session], _T]) -> _T:
     pool.
     """
     async with AsyncSession(get_async_engine(), expire_on_commit=False) as session:
-        return cast(_T, await session.run_sync(_run_sync_in_session, fn))
+        return await session.run_sync(_run_sync_in_session, fn)

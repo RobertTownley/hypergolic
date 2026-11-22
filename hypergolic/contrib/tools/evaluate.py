@@ -44,7 +44,7 @@ def build_evaluate_tool(role_ids: Iterable[str], receiver_can_read_files: bool =
     )
 
     class EvaluateInput(StartInput):
-        role: EvaluateRoleEnum | None = None  # type: ignore[valid-type]
+        role: EvaluateRoleEnum | None = None  # ty: ignore[incompatible-mutable-override]
         role_prompt: str | None = Field(
             default=None, description="Path to a file whose text replaces the child role's prompt",
         )

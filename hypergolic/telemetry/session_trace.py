@@ -10,7 +10,7 @@ can open a session's start trace from the session id alone.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -61,7 +61,7 @@ def session_link(session_id: str) -> Link:
 
 
 @contextmanager
-def session_start_span(session_id: str, **attributes: str) -> Iterator[Span]:
+def session_start_span(session_id: str, **attributes: str) -> Generator[Span]:
     """Root span of the session's start trace; the caller's span becomes a link."""
     from hypergolic.telemetry.tracing import tracer
 
