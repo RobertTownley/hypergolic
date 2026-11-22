@@ -120,7 +120,7 @@ creating_skills_skill = Skill(
     id="creating-skills",
     tags=["skill", "create-skill", "author", "register", "subskill"],
     name="Creating Skills",
-    description="Create, register, override, nest, or feature a skill",
+    description="Create, register, override, or nest a skill",
     prompt_path=contrib_path("prompts/skills/creating-skills.md"),
     skills=[writing_skill_prompts_skill],
 )
@@ -131,7 +131,6 @@ harness_engineering_skill = Skill(
         "self-improvement"],
     name="Harness Engineering",
     description="Activate before changing your Hypergolic instance: tools, skills, roles, workflows, prompts, sandboxes, projects",
-    featured=True,
     prompt_path=contrib_path("prompts/skills/harness-engineering.md"),
     tools=HARNESS_ENGINEER_TOOLS,
     skills=[
@@ -249,7 +248,6 @@ git_skill = Skill(
     tags=["land", "merge", "pull-request", "pr", "branch", "commit", "version-control", "finish", "done"],
     name="Git",
     description="Land finished work (approval-gated; don't ask)",
-    featured=True,
     prompt_path=contrib_path("prompts/skills/git.md"),
     # `git` itself is universal (contrib/tools/registry.py); restating it here
     # would give a generalist session a second source for the id, and the skill

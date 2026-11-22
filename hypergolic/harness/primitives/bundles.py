@@ -34,8 +34,6 @@ class Skill(ToolRegistryMixin, BaseModel):
     description: str
     #: Task vocabulary for `apropos`, carried onto the skill's advisory command.
     tags: list[str] = Field(default_factory=list)
-    #: Named in every session's system prompt; only honored on top-level skills.
-    featured: bool = False
     prompt_path: str | None = None
     prompt: str | None = None
     prompt_fn: Callable[..., str] | None = None

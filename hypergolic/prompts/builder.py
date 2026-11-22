@@ -107,24 +107,6 @@ def _build_workflow_prompt_blocks(session: Session) -> list[PromptBlock]:
     return blocks
 
 
-
-def _featured_skills_block(session: Session) -> PromptBlock | None:
-    from hypergolic.commands.registry import resolvable_skills
-    from hypergolic.skills.reachability import parent_of
-
-    lines = [
-        f"- {skill.id} \u2014 {skill.description}"
-        for skill, origin in resolvable_skills(session)
-        if skill.featured and parent_of(origin) is None
-    ]
-    if not lines:
-        return None
-    return PromptBlock(
-        source="Featured Skills",
-        text="# Featured Skills\n" + "\n".join(lines) + "\n",
-    )
-
-
 def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
     blocks: list[PromptBlock] = []
     app = get_app()
@@ -134,10 +116,6 @@ def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
     base_prompt = app.resolve_system_prompt(base_content or DEFAULT_SYSTEM_PROMPT)
     if base_prompt is not None:
         blocks.append(PromptBlock(source="Base prompt", text=base_prompt))
-
-    featured = _featured_skills_block(session)
-    if featured:
-        blocks.append(featured)
 
     for text in app.resolve_appended_prompts():
         if text.strip():

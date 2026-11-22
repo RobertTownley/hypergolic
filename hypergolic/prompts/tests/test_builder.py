@@ -17,7 +17,7 @@ from hypergolic.prompts.store import load_prompt_blocks, save_prompt_blocks
 from hypergolic.schemas import Session
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
-from hypergolic.harness.primitives.bundles import Role, Skill, Workflow, WorkflowState
+from hypergolic.harness.primitives.bundles import Role, Workflow, WorkflowState
 from hypergolic.harness.project import Project
 from tests._factories import build_session
 from tests.conftest import make_session
@@ -77,25 +77,6 @@ def _sources(blocks: list[PromptBlock]) -> list[str]:
 def test_prompt_block_to_text_block():
     block = PromptBlock(source="test", text="hello world")
     assert block.to_text_block() == {"type": "text", "text": "hello world"}
-
-
-async def test_featured_top_level_skills_follow_the_base_prompt():
-    sub = Skill(id="deep", name="Deep", description="Depth", featured=True)
-    app = _app()
-    app.register_skills([
-        Skill(id="land", name="Land", description="Land work", featured=True, skills=[sub]),
-        Skill(id="quiet", name="Quiet", description="Not featured"),
-    ])
-    blocks = await _blocks()
-    sources = _sources(blocks)
-    assert sources.index("Featured Skills") == sources.index("Base prompt") + 1
-    text = next(b.text for b in blocks if b.source == "Featured Skills")
-    assert text == "# Featured Skills\n- land \u2014 Land work\n"
-
-
-async def test_no_featured_skills_means_no_block():
-    _app()
-    assert "Featured Skills" not in _sources(await _blocks())
 
 
 @pytest.mark.parametrize(
