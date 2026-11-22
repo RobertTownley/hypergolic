@@ -6,7 +6,7 @@
   flex-direction: column;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
-  padding-top: var(--space-5);
+  padding-top: var(--space-6);
   animation: fadeIn 0.2s ease;
   /* Offscreen turns skip layout entirely; a long session stays cheap. */
   content-visibility: auto;
@@ -123,9 +123,12 @@
   color: var(--color-text-tertiary);
 }
 
-/* Fixed 3-line frosted-top tail viewport: stays calm while streaming, never
-   jumps layout height, and fades older lines out cleanly at the top edge. */
+/* Fixed 3-line bottom-anchored tail viewport: flex-end keeps incoming lines
+   pinned without scrolling, so the top-edge mask stays locked to the viewport. */
 .thinkTail {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   max-width: 82ch;
   max-height: 4.65em;
   overflow: hidden;
@@ -133,10 +136,17 @@
   line-height: 1.55;
   font-style: italic;
   color: var(--color-text-secondary);
+}
+
+.thinkTailFaded {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.78) 34%, #000 62%);
+  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.78) 34%, #000 62%);
+}
+
+.thinkTailInner {
+  flex-shrink: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.7) 35%, #000 72%);
-  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.7) 35%, #000 72%);
 }
 
 .turnPills {
@@ -547,7 +557,7 @@
   position: relative;
   display: flex;
   gap: var(--space-3);
-  padding: var(--space-5) var(--space-5) var(--space-4);
+  padding: var(--space-7) var(--space-5) var(--space-4);
   border-radius: var(--radius-xl);
   animation: fadeIn 0.2s ease;
 }
@@ -569,13 +579,16 @@
 /* The user's own words sit apart from the machine's column. */
 .user {
   align-self: flex-end;
+  min-width: 136px;
   max-width: min(76ch, 100%);
   background: var(--color-bottle);
   border: 1px solid var(--color-bottle-border);
+  --meta-color: color-mix(in srgb, var(--color-primary-light) 45%, var(--color-text-muted));
 }
 
 .interrupt {
   align-self: flex-end;
+  min-width: 136px;
   max-width: min(76ch, 100%);
   background: color-mix(in srgb, var(--color-warning) 7%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-warning) 22%, transparent);
@@ -851,11 +864,51 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
-  border: 1px dashed var(--color-hover);
+  border: 1px dashed color-mix(in srgb, var(--color-primary) 22%, var(--color-border));
   border-radius: var(--radius-md);
   background: var(--color-primary-subtle);
   color: var(--color-text-secondary);
   font-size: var(--font-sm);
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-1);
+  padding: 6px var(--space-3);
+  border: 1px solid var(--color-border-secondary);
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--font-xs);
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+
+.fold:hover {
+  border-color: var(--color-border-hover);
+  background: rgba(0, 0, 0, 0.34);
+  color: var(--color-text);
+}
+
+.foldCaret {
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+
+.foldOpen .foldCaret {
+  transform: rotate(90deg);
+}
+
+.foldMeta {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
 }
 
 .summaryOpen {

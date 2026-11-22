@@ -24,19 +24,29 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  width: 100%;
-  padding: 6px var(--space-4);
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
+  padding: 0 var(--space-4) 0 0;
   font-family: var(--font-mono);
-  font-size: var(--font-base);
-  text-align: left;
-  cursor: pointer;
+  transition: background 0.12s;
 }
 
 .head:hover {
   background: rgba(255, 255, 255, 0.025);
+}
+
+.headToggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 6px 0 6px var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-base);
+  text-align: left;
+  cursor: pointer;
 }
 
 .sigil {
@@ -57,7 +67,7 @@
 }
 
 .headRight {
-  margin-left: auto;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -105,6 +115,10 @@
 }
 
 .link:hover {
+  color: var(--color-primary-light);
+}
+
+.linkActive {
   color: var(--color-primary-light);
 }
 

@@ -1,4 +1,4 @@
-import { Fragment, memo, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useAppSelector } from "@/store";
 import { Base64Image, Chip } from "@/shared/components";
 import type { ToolInvocation } from "@/types/api";
@@ -16,8 +16,25 @@ import itemStyles from "./items.module.css";
 
 const EMPTY: ToolInvocation[] = [];
 
-function copy(text: string) {
-  void navigator.clipboard?.writeText(text);
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(false), 1200);
+    return () => window.clearTimeout(id);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      className={cx(styles.link, copied && styles.linkActive)}
+      onClick={() => {
+        void navigator.clipboard?.writeText(text);
+        setCopied(true);
+      }}
+    >
+      {copied ? "copied" : "copy"}
+    </button>
+  );
 }
 
 function Box({ pinned, className, children }: { pinned: boolean; className?: string; children: ReactNode }) {
@@ -28,12 +45,12 @@ function Box({ pinned, className, children }: { pinned: boolean; className?: str
   return <pre ref={ref} className={cx(styles.box, className)}>{children}</pre>;
 }
 
-function SectionHead({ label, meta, text, onInspect, extra }: {
+function SectionHead({ label, meta, text, extra, actions }: {
   label: string;
   meta?: string;
   text?: string;
-  onInspect?: () => void;
   extra?: ReactNode;
+  actions?: ReactNode;
 }) {
   return (
     <div className={styles.secHead}>
@@ -41,12 +58,8 @@ function SectionHead({ label, meta, text, onInspect, extra }: {
       {meta && <span>{meta}</span>}
       {extra}
       <span className={styles.secRight}>
-        {text !== undefined && (
-          <button type="button" className={styles.link} onClick={() => copy(text)}>copy</button>
-        )}
-        {onInspect && (
-          <button type="button" className={styles.link} onClick={onInspect}>inspector ↗</button>
-        )}
+        {actions}
+        {text !== undefined && <CopyButton text={text} />}
       </span>
     </div>
   );
@@ -71,7 +84,7 @@ function InvocationDetail({ inv }: { inv: ToolInvocation }) {
           <button type="button" className={cx(styles.tab, raw && styles.on)} onClick={() => setRaw(true)}>raw</button>
         </span>
         <span className={styles.secRight}>
-          <button type="button" className={styles.link} onClick={() => copy(JSON.stringify(inv.params, null, 2))}>copy</button>
+          <CopyButton text={JSON.stringify(inv.params, null, 2)} />
         </span>
       </div>
       {raw ? (
@@ -168,40 +181,51 @@ function Invocations({ invocations }: { invocations: ToolInvocation[] }) {
 }
 
 export const TraceCard = memo(function TraceCard({ call }: { call: LedgerCall }) {
-  const { inspect, toggleInspect, inspected } = useLedgerContext();
+  const { toggleInspect, inspected } = useLedgerContext();
   useInspectorSync(call);
+  const [wrapOutput, setWrapOutput] = useState(true);
   const pending = call.status === "pending";
   const liveOutput = useAppSelector((s) => (pending ? s.messages.liveToolOutputByToolUseId[call.id] : undefined));
   const liveInvocations = useAppSelector((s) => (pending ? s.messages.liveInvocationsByToolUseId[call.id] : undefined));
   const invocations = call.invocations.length ? call.invocations : liveInvocations ?? EMPTY;
   const awaiting = invocations.some((i) => i.status === "awaiting_approval");
-  const open = inspected?.id === call.id;
+  const open = inspected?.kind === "call" && inspected.id === call.id;
 
   const { output } = call;
   const stdout = pending ? liveOutput ?? "" : output.stderr ? splitStderr(output.text).stdout : output.text;
-  const label = call.form === "command" ? "command" : "input";
 
   return (
     <div
       className={cx(styles.card, call.status === "error" && styles.error, pending && styles.pending, open && styles.inspected)}
       data-testid="trace-card"
     >
-      <button type="button" className={styles.head} aria-pressed={open} onClick={() => toggleInspect(call)}>
-        <span className={styles.sigil}>{call.form === "command" ? "$" : "▸"}</span>
-        <span className={styles.tool}>{call.label}</span>
-        {awaiting ? <Chip tone="warning">awaiting approval</Chip> : <StatusChip call={call} />}
+      <div className={styles.head}>
+        <button type="button" className={styles.headToggle} aria-pressed={open} onClick={() => toggleInspect(call)}>
+          <span className={styles.sigil}>{call.form === "command" ? "$" : "▸"}</span>
+          <span className={styles.tool}>{call.label}</span>
+          {awaiting ? <Chip tone="warning">awaiting approval</Chip> : <StatusChip call={call} />}
+        </button>
         <span className={styles.headRight}>
-          {invocations.length > 0 && <span>{`${invocations.length} invocation${invocations.length === 1 ? "" : "s"}`}</span>}
+          {call.input && <span>{sizeOf(call.input)}</span>}
+          {call.input && <CopyButton text={call.input} />}
+          <button
+            type="button"
+            className={cx(styles.link, open && styles.linkActive)}
+            onClick={() => toggleInspect(call)}
+          >
+            inspector ↗
+          </button>
         </span>
-      </button>
-
-      <div className={styles.sec}>
-        <SectionHead label={label} meta={sizeOf(call.input)} text={call.input} onInspect={() => inspect(call)} />
-        <Box pinned={pending && !!call.writing} className={styles.wrap}>
-          {call.input}
-          {pending && call.writing && <span className={styles.cursor} />}
-        </Box>
       </div>
+
+      {(call.input || (pending && call.writing)) && (
+        <div className={styles.sec}>
+          <Box pinned={pending && !!call.writing} className={styles.wrap}>
+            {call.input}
+            {pending && call.writing && <span className={styles.cursor} />}
+          </Box>
+        </div>
+      )}
 
       {invocations.length > 0 && <Invocations invocations={invocations} />}
 
@@ -219,10 +243,19 @@ export const TraceCard = memo(function TraceCard({ call }: { call: LedgerCall })
               return formatTokenCount(t.count, t.exact);
             })()}
             text={stdout}
-            onInspect={() => inspect(call)}
             extra={pending ? <Chip tone="info">streaming</Chip> : undefined}
+            actions={
+              <button
+                type="button"
+                className={cx(styles.link, wrapOutput && styles.linkActive)}
+                aria-pressed={wrapOutput}
+                onClick={() => setWrapOutput((w) => !w)}
+              >
+                wrap
+              </button>
+            }
           />
-          <Box pinned={pending}>
+          <Box pinned={pending} className={cx(wrapOutput && styles.wrap)}>
             {renderAnsi(stdout)}
             {pending && <span className={styles.cursor} />}
           </Box>

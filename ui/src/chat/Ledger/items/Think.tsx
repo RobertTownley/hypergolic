@@ -30,12 +30,16 @@ function conclusion(text: string): string {
  */
 export const Think = memo(function Think({ text, live = false, startedAt }: ThinkProps) {
   const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
   const tailRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    if (live && !expanded && tailRef.current) {
-      tailRef.current.scrollTop = tailRef.current.scrollHeight;
-    }
+    if (!live || expanded) return;
+    const outer = tailRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return;
+    setOverflowing(inner.offsetHeight > outer.clientHeight + 1);
   }, [live, expanded, text]);
 
   if (!text.trim() && !live) return null;
@@ -63,8 +67,10 @@ export const Think = memo(function Think({ text, live = false, startedAt }: Thin
               <MarkdownContent text={text} />
             </ScrollBox>
           ) : (
-            <div ref={tailRef} className={styles.thinkTail}>
-              {text}
+            <div ref={tailRef} className={cx(styles.thinkTail, overflowing && styles.thinkTailFaded)}>
+              <div ref={innerRef} className={styles.thinkTailInner}>
+                {text.trimEnd()}
+              </div>
             </div>
           )
         )}

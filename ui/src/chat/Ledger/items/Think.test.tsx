@@ -37,4 +37,17 @@ describe("Think", () => {
     expect(screen.getByTestId("md").textContent).toBe(long);
     expect(box(container)).not.toBeNull();
   });
+
+  it("applies top fade only when live preview overflows and trims trailing newlines", () => {
+    const { container, rerender } = render(<Think text={"First line\n\n"} live />);
+    const tail = container.querySelector<HTMLElement>("[class*='thinkTail']")!;
+    const inner = container.querySelector<HTMLElement>("[class*='thinkTailInner']")!;
+    expect(inner.textContent).toBe("First line");
+    expect(tail.className).not.toContain("thinkTailFaded");
+
+    Object.defineProperty(tail, "clientHeight", { value: 56, configurable: true });
+    Object.defineProperty(inner, "offsetHeight", { value: 180, configurable: true });
+    rerender(<Think text={long} live />);
+    expect(tail.className).toContain("thinkTailFaded");
+  });
 });

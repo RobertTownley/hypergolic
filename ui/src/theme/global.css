@@ -1,4 +1,6 @@
 :root {
+  color-scheme: dark;
+
   /* Colors — primary (patina) */
   --rgb-primary: 51 166 160;
   --color-primary: rgb(var(--rgb-primary));
@@ -134,9 +136,14 @@ html, body, #root {
 
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
