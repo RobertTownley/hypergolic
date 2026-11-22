@@ -42,4 +42,4 @@ async def spill_long_output(result: ToolResult, run: Run, name: str) -> ToolResu
     except Exception:  # noqa: BLE001
         return result
     content = [{**first, "text": _cut(text, path)}, *result.content[1:]]
-    return ToolResult(content=content, is_error=result.is_error, meta=result.meta)
+    return result.model_copy(update={"content": content})

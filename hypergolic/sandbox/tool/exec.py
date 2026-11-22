@@ -42,6 +42,9 @@ def _format_result(result: ExecResult, stdout: str, images: list[dict]) -> ToolR
     return ToolResult(
         content=[{"type": "text", "text": text}, *images],
         is_error=result.returncode != 0,
+        exit_code=result.returncode,
+        stdout_size=len(stdout),
+        stderr_size=len(result.stderr),
     )
 
 
@@ -170,4 +173,10 @@ def _format_timeout(e: SandboxTimeout, timeout: int) -> ToolResult:
         "\n\n".join([note + " Output up to that point:"] + parts)
         if parts else note + " It produced no output."
     )
-    return ToolResult.text(text, is_error=True)
+    return ToolResult(
+        content=[{"type": "text", "text": text}],
+        is_error=True,
+        exit_code=124,
+        stdout_size=len(e.stdout),
+        stderr_size=len(e.stderr),
+    )

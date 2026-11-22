@@ -66,8 +66,8 @@ class Invocation:
             started_at=self.started_at, finished_at=self.finished_at,
             stdout=self.stdout if self.is_nested else None,
             stderr=self.stderr if self.is_nested else None,
-            stdout_size=self.stdout_size if self.is_nested else None,
-            stderr_size=self.stderr_size if self.is_nested else None,
+            stdout_size=self.stdout_size,
+            stderr_size=self.stderr_size,
         )
 
     def wire(self) -> dict[str, Any]:

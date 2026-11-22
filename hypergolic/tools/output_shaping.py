@@ -42,4 +42,4 @@ def shape_tool_output(result: ToolResult) -> ToolResult:
     ]
     if content == result.content:
         return result
-    return ToolResult(content=content, is_error=result.is_error, meta=result.meta)
+    return result.model_copy(update={"content": content})

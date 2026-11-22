@@ -81,3 +81,29 @@ def test_first_text():
     ])
     with pytest.raises(TypeError, match="Expected text block, got 'image'"):
         image.first_text()
+
+
+def test_execution_metrics_preserved_across_transforms():
+    from hypergolic.invocations.recorder import Invocation
+    from hypergolic.sandbox.manager.types import ExecResult
+    from hypergolic.sandbox.tool.exec import _format_result
+    from hypergolic.tools.output_shaping import shape_tool_output
+    from hypergolic.tools.truncation import truncate_tool_output
+
+    res = _format_result(ExecResult(stdout="hello", stderr="warn", returncode=2), "hello", [])
+    assert (res.exit_code, res.stdout_size, res.stderr_size) == (2, 5, 4)
+
+    for transformed in (
+        res.append_text("extra"),
+        shape_tool_output(res),
+        truncate_tool_output(res, limit=3),
+    ):
+        assert (transformed.exit_code, transformed.stdout_size, transformed.stderr_size) == (2, 5, 4)
+
+    inv = Invocation(
+        session_id="s1", tool_name="cmd", params={"command": "false"},
+        tool_use_id="tu1", exit_code=2, stdout_size=5, stderr_size=4,
+    )
+    row = inv.row()
+    assert (row.exit_code, row.stdout_size, row.stderr_size) == (2, 5, 4)
+    assert row.stdout is None and row.stderr is None

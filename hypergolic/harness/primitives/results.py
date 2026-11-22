@@ -30,6 +30,9 @@ class ToolResult(BaseModel):
     content: list[dict] = Field(default_factory=list)
     is_error: bool = False
     meta: dict | None = None
+    exit_code: int | None = None
+    stdout_size: int | None = None
+    stderr_size: int | None = None
 
     @classmethod
     def text(cls, text: str, *, is_error: bool = False, meta: dict | None = None) -> "ToolResult":
@@ -38,11 +41,7 @@ class ToolResult(BaseModel):
 
     def append_text(self, text: str) -> "ToolResult":
         """Return a new ToolResult with an additional text block appended."""
-        return ToolResult(
-            content=[*self.content, {"type": "text", "text": text}],
-            is_error=self.is_error,
-            meta=self.meta,
-        )
+        return self.model_copy(update={"content": [*self.content, {"type": "text", "text": text}]})
 
     def iter_text_blocks(self) -> Iterator[TextBlockParam]:
         """Yield only the TextBlockParam entries from content, properly typed."""

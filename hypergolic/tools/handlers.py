@@ -97,7 +97,7 @@ async def _process_single_tool(
         raise
     failed = bool(block.get("is_error"))
     status = recorder.DENIED if inv.status == recorder.DENIED else recorder.ERROR if failed else recorder.OK
-    await recorder.finish(inv, status)
+    await recorder.finish(inv, status, inv.exit_code)
     return block
 
 
@@ -206,6 +206,9 @@ async def _run_single_tool(
         approved_annotations = response.annotations
 
     output = await _execute_tool(tool, parsed_input, ctx)
+    inv.exit_code = output.exit_code
+    inv.stdout_size = output.stdout_size if output.stdout_size is not None else output.total_text_chars()
+    inv.stderr_size = output.stderr_size or 0
     if validation.message:
         output = output.append_text(validation.message)
 

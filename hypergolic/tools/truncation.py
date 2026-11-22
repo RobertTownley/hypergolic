@@ -56,4 +56,4 @@ def truncate_tool_output(output: ToolResult, limit: int = MAX_TOOL_OUTPUT_CHARS)
 
     logger.warning("Tool output truncated: %s chars -> %s char limit", total_chars, limit)
 
-    return ToolResult(content=truncated_content, is_error=output.is_error, meta=output.meta)
+    return output.model_copy(update={"content": truncated_content})
