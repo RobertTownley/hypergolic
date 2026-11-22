@@ -18,13 +18,12 @@ class Review(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     outcome: Literal["approve", "request_changes"]
-    summary: str
     blocking: list[Finding] = []
     suggestions: list[Finding] = []
 
     def render(self) -> str:
         verdict = self.outcome.replace("_", " ").upper()
-        parts = [f"## Verdict: {verdict}", "", "## Summary", self.summary]
+        parts = [f"## Verdict: {verdict}"]
         for title, findings in (("Request changes", self.blocking), ("Suggestions", self.suggestions)):
             if findings:
                 parts += ["", f"## {title}", *(f"- `{f.location}`: {f.issue}" for f in findings)]

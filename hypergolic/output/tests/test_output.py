@@ -98,17 +98,28 @@ def test_all_ui_primitives_produce_strict_json_schema_and_ui_spec():
 
 
 def test_multi_outcome_schema_requires_only_shared_required_fields():
-    schema = REVIEW_OUTPUT.to_json_schema()
-    assert schema["required"] == ["outcome", "summary"]
-    assert schema["properties"]["outcome"]["enum"] == ["approve", "request_changes"]
-    assert "when outcome is request_changes" in schema["properties"]["blocking"]["description"]
-    assert "when outcome is" not in schema["properties"]["summary"]["description"]
+    review_schema = REVIEW_OUTPUT.to_json_schema()
+    assert review_schema["required"] == ["outcome"]
+    assert review_schema["properties"]["outcome"]["enum"] == ["approve", "request_changes"]
+    assert "summary" not in review_schema["properties"]
+    assert "when outcome is request_changes" in review_schema["properties"]["blocking"]["description"]
+    assert "when outcome is" not in review_schema["properties"]["suggestions"]["description"]
+
+    fmt = OutputFormat(
+        outcomes={
+            "pass": Outcome(fields={"note": ui.markdown("Shared note")}),
+            "fail": Outcome(fields={"note": ui.markdown("Shared note"), "reason": ui.text("Why")}),
+        }
+    )
+    schema = fmt.to_json_schema()
+    assert schema["required"] == ["outcome", "note"]
+    assert "when outcome is fail" in schema["properties"]["reason"]["description"]
+    assert "when outcome is" not in schema["properties"]["note"]["description"]
 
 
 def test_parse_validates_branch_required_fields():
     ok = REVIEW_OUTPUT.parse(json.dumps({
         "outcome": "approve",
-        "summary": "Looks solid",
         "suggestions": [{"location": "a.py:1", "issue": "rename"}],
     }))
     assert ok is not None
@@ -122,13 +133,12 @@ def test_parse_validates_branch_required_fields():
     # request_changes requires blocking
     missing_blocking = REVIEW_OUTPUT.parse(json.dumps({
         "outcome": "request_changes",
-        "summary": "Needs work",
     }))
     assert missing_blocking is None
 
     # invalid outcome / non-json
     assert REVIEW_OUTPUT.parse("plain text") is None
-    assert REVIEW_OUTPUT.parse(json.dumps({"outcome": "unknown", "summary": "x"})) is None
+    assert REVIEW_OUTPUT.parse(json.dumps({"outcome": "unknown"})) is None
 
 
 def test_builtin_presets_lifecycle_flags():

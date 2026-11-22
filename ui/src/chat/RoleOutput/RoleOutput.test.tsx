@@ -40,7 +40,6 @@ const REVIEW_SPEC: RoleOutputSpec = {
       terminal: true,
       tone: "danger",
       fields: [
-        { name: "summary", component: "markdown" },
         {
           name: "blocking",
           component: "list",
@@ -135,7 +134,6 @@ describe("RoleOutput rendering", () => {
         spec={REVIEW_SPEC}
         text={JSON.stringify({
           outcome: "request_changes",
-          summary: "Modal Enter handler needs a focused-button guard",
           blocking: [{ location: "Modal.tsx:42", issue: "Enter triggers override while Cancel is focused" }],
           suggestions: [{ location: "Modal.tsx:10", issue: "Extract keydown hook" }],
         })}

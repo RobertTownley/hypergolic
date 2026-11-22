@@ -81,7 +81,6 @@ REVIEW_OUTPUT = OutputFormat(
             label="Approve",
             description="Change is sound; non-blocking nits go in suggestions",
             fields={
-                "summary": ui.markdown("One sentence on what the change does and what you checked"),
                 "suggestions": ui.list_of(
                     FINDING_RECORD,
                     "Non-blocking improvements",
@@ -98,7 +97,6 @@ REVIEW_OUTPUT = OutputFormat(
             label="Request changes",
             description="Change has blocking issues that must be fixed before landing",
             fields={
-                "summary": ui.markdown("One sentence on what the change does"),
                 "blocking": ui.list_of(
                     FINDING_RECORD,
                     "Each issue that blocks landing",

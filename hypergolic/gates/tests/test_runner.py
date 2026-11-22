@@ -85,7 +85,7 @@ def stub_prompt():
 
 def _review(outcome: str, **findings: list[Finding]) -> str:
     return Review.model_validate({
-        "outcome": outcome, "summary": "adds retries",
+        "outcome": outcome,
         "blocking": findings.get("blocking", []), "suggestions": findings.get("suggestions", []),
     }).model_dump_json()
 
@@ -126,7 +126,7 @@ async def test_agentic_review_auto_concluded_verdict_read_from_reply_text():
     with patch("hypergolic.dispatch.runner.dispatch", new=AsyncMock(return_value=result)):
         verdict = await run_pipeline([AgenticReview()], req)
     assert verdict.ok
-    assert "adds retries" in verdict.lines[1]
+    assert "## Verdict: APPROVE" in verdict.lines[1]
 
 
 async def test_agentic_review_prompt_carries_diff_and_focus():
