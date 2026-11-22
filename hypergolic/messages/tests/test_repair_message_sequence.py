@@ -10,17 +10,17 @@ from hypergolic.messages.repair import repair_message_sequence
 
 def _user(text: str) -> MessageParam:
     block: TextBlockParam = {"type": "text", "text": text}
-    return MessageParam(role="user", content=[block])
+    return {"role": "user", "content": [block]}
 
 
 def _assistant(text: str) -> MessageParam:
     block: TextBlockParam = {"type": "text", "text": text}
-    return MessageParam(role="assistant", content=[block])
+    return {"role": "assistant", "content": [block]}
 
 
 def _assistant_tool_use(tool_id: str) -> MessageParam:
     block: ToolUseBlockParam = {"type": "tool_use", "id": tool_id, "name": "test", "input": {}}
-    return MessageParam(role="assistant", content=[block])
+    return {"role": "assistant", "content": [block]}
 
 
 def _content_list(msg: MessageParam) -> list[Any]:
@@ -103,7 +103,7 @@ def test_no_context_when_no_ids_provided(caplog: Any):
 
 
 def test_string_content_converted_to_blocks():
-    msg = MessageParam(role="user", content="hello")
+    msg: MessageParam = {"role": "user", "content": "hello"}
     msgs = [msg, _user("world")]
     result = repair_message_sequence(msgs)
     assert len(result) == 1
@@ -120,12 +120,12 @@ def test_none_message_ids_handled():
 
 
 def _tool_result(tool_id: str) -> MessageParam:
-    return MessageParam(
-        role="user",
-        content=cast(
-            Any,
-            [{"type": "tool_result", "tool_use_id": tool_id, "content": [{"type": "text", "text": "ok"}]}],
-        ),
+    return cast(
+        MessageParam,
+        {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": tool_id, "content": [{"type": "text", "text": "ok"}]}],
+        },
     )
 
 
@@ -150,7 +150,7 @@ def test_user_message_with_partial_tool_results_gets_missing_prepended():
     ]
     msgs = [
         _user("start"),
-        MessageParam(role="assistant", content=cast(Any, tool_uses)),
+        cast(MessageParam, {"role": "assistant", "content": tool_uses}),
         _tool_result("tid-1"),
     ]
     result = repair_message_sequence(msgs)
@@ -168,7 +168,7 @@ def test_user_message_with_complete_tool_results_untouched():
 
 
 def test_empty_content_message_stubbed(caplog):
-    msgs = [_user("start"), MessageParam(role="assistant", content=cast(Any, []))]
+    msgs = [_user("start"), cast(MessageParam, {"role": "assistant", "content": []})]
     with caplog.at_level("WARNING"):
         result = repair_message_sequence(msgs)
     assert _content_list(result[1]) == [{"type": "text", "text": "(empty message)"}]
@@ -176,6 +176,6 @@ def test_empty_content_message_stubbed(caplog):
 
 
 def test_empty_string_content_stubbed():
-    msgs = [_user("start"), MessageParam(role="assistant", content="")]
+    msgs: list[MessageParam] = [_user("start"), {"role": "assistant", "content": ""}]
     result = repair_message_sequence(msgs)
     assert _content_list(result[1]) == [{"type": "text", "text": "(empty message)"}]

@@ -81,7 +81,7 @@ def _make_error_tool_results(tool_use_ids: list[str]) -> MessageParam:
         }
         for tid in tool_use_ids
     ]
-    return MessageParam(role="user", content=results)
+    return {"role": "user", "content": results}
 
 
 def _to_block_list(content: Any) -> list[Any]:
@@ -118,7 +118,7 @@ def _strip_orphan_tool_results(messages: list[MessageParam]) -> list[MessagePara
             continue
         if not kept:
             kept = [{"type": "text", "text": FORGOTTEN_STUB}]
-        cleaned.append(MessageParam(role=msg["role"], content=cast(Any, kept)))
+        cleaned.append(cast(MessageParam, {"role": msg["role"], "content": kept}))
     return cleaned
 
 
@@ -134,9 +134,12 @@ def _stub_empty_content(messages: list[MessageParam]) -> list[MessageParam]:
         ]
         if not blocks:
             logger.warning("Repairing empty-content %s message", msg["role"])
-            msg = MessageParam(
-                role=msg["role"],
-                content=[{"type": "text", "text": "(empty message)"}],
+            msg = cast(
+                MessageParam,
+                {
+                    "role": msg["role"],
+                    "content": [{"type": "text", "text": "(empty message)"}],
+                },
             )
         out.append(msg)
     return out
@@ -192,7 +195,7 @@ def repair_message_sequence(
                     _ctx(i),
                 )
                 merged = _to_block_list(repaired[-1].get("content", [])) + _to_block_list(msg.get("content", []))
-                repaired[-1] = MessageParam(role="assistant", content=merged)
+                repaired[-1] = {"role": "assistant", "content": merged}
                 continue
 
         if repaired and msg["role"] == "user" and repaired[-1]["role"] == "assistant":
@@ -215,7 +218,7 @@ def repair_message_sequence(
                         _ctx(i),
                     )
                     synthetic = _to_block_list(_make_error_tool_results(missing).get("content", []))
-                    msg = MessageParam(role="user", content=cast(Any, synthetic + blocks))
+                    msg = cast(MessageParam, {"role": "user", "content": synthetic + blocks})
 
         if repaired and msg["role"] == "user" and repaired[-1]["role"] == "user":
             logger.warning(
@@ -223,7 +226,7 @@ def repair_message_sequence(
                 _ctx(i),
             )
             merged = _to_block_list(repaired[-1].get("content", [])) + _to_block_list(msg.get("content", []))
-            repaired[-1] = MessageParam(role="user", content=merged)
+            repaired[-1] = {"role": "user", "content": merged}
             continue
 
         repaired.append(msg)

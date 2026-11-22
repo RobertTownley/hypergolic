@@ -41,9 +41,9 @@ from hypergolic import App, ModelTier, TierModel
 
 app = App(
     models={
-        ModelTier.HIGH: TierModel(id="claude-opus-4-8"),
+        ModelTier.HIGH: TierModel(id="claude-opus-5-5"),
         ModelTier.EXTRA_HIGH: TierModel(
-            id="us.anthropic.claude-fable-5",
+            id="us.anthropic.claude-fable-5-2",
             provider="bedrock",
             aws_profile="your-sso-profile",
             aws_region="us-east-1",

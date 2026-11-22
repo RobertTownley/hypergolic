@@ -239,5 +239,5 @@ async def handle_tool_use(
     ]))
 
     return ToolUseResult(
-        message=MessageParam(role="user", content=tool_result_blocks),
+        message={"role": "user", "content": tool_result_blocks},
     )

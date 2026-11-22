@@ -66,10 +66,10 @@ class WorkingHours(BaseModel):
 
 
 DEFAULT_MODELS: dict[ModelTier, TierModel] = {
-    ModelTier.LOW: TierModel(id="claude-haiku-4-5"),
-    ModelTier.MEDIUM: TierModel(id="claude-sonnet-4-6"),
-    ModelTier.HIGH: TierModel(id="claude-opus-4-8"),
-    ModelTier.EXTRA_HIGH: TierModel(id="claude-fable-5"),
+    ModelTier.LOW: TierModel(id="claude-haiku-5-5"),
+    ModelTier.MEDIUM: TierModel(id="claude-sonnet-5-5"),
+    ModelTier.HIGH: TierModel(id="claude-opus-5-5"),
+    ModelTier.EXTRA_HIGH: TierModel(id="claude-fable-5-2"),
 }
 
 DEFAULT_PRICING: dict[ModelTier, Pricing] = {

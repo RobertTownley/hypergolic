@@ -104,10 +104,10 @@ async def truncate_with_summary(
 
     await asyncio.to_thread(mark_messages_truncated, session.id)
 
-    summary_message = MessageParam(
-        role="user",
-        content=[TextBlockParam(type="text", text=summary_text)],
-    )
+    summary_message: MessageParam = {
+        "role": "user",
+        "content": [TextBlockParam(type="text", text=summary_text)],
+    }
     await persist_messages(session_id=session.id, messages=[summary_message])
 
     logger.info("Conversation truncated for session %s", session.id)

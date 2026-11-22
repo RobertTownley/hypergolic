@@ -105,9 +105,9 @@ def test_tier_headers_reach_client_and_split_cache(fresh_client_cache):
 
 def test_tier_to_model_id_defaults():
     # Defaults are the standard Anthropic model IDs, regardless of provider.
-    assert tier_to_model_id(ModelTier.LOW) == "claude-haiku-4-5"
-    assert tier_to_model_id(ModelTier.MEDIUM) == "claude-sonnet-4-6"
-    assert tier_to_model_id(ModelTier.HIGH) == "claude-opus-4-8"
+    assert tier_to_model_id(ModelTier.LOW) == "claude-haiku-5-5"
+    assert tier_to_model_id(ModelTier.MEDIUM) == "claude-sonnet-5-5"
+    assert tier_to_model_id(ModelTier.HIGH) == "claude-opus-5-5"
 
 
 def _app_with(**models: TierModel):
@@ -117,11 +117,11 @@ def _app_with(**models: TierModel):
 def test_tier_to_model_id_app_override():
     with _app_with(
         LOW=TierModel(id="custom-low"),
-        HIGH=TierModel(id="us.anthropic.claude-opus-4-8-v1:0", provider="bedrock"),
+        HIGH=TierModel(id="us.anthropic.claude-opus-5-5-v1:0", provider="bedrock"),
     ):
         assert tier_to_model_id(ModelTier.LOW) == "custom-low"
-        assert tier_to_model_id(ModelTier.MEDIUM) == "claude-sonnet-4-6"
-        assert tier_to_model_id(ModelTier.HIGH) == "us.anthropic.claude-opus-4-8-v1:0"
+        assert tier_to_model_id(ModelTier.MEDIUM) == "claude-sonnet-5-5"
+        assert tier_to_model_id(ModelTier.HIGH) == "us.anthropic.claude-opus-5-5-v1:0"
 
 
 async def test_generate_text_returns_text():
@@ -154,7 +154,7 @@ async def test_generate_text_returns_none_on_blank_output(content):
 
 
 @pytest.mark.parametrize(
-    "tier,model", [(ModelTier.HIGH, "claude-opus-4-8"), (ModelTier.MEDIUM, "claude-sonnet-4-6")]
+    "tier,model", [(ModelTier.HIGH, "claude-opus-5-5"), (ModelTier.MEDIUM, "claude-sonnet-5-5")]
 )
 async def test_generate_text_sets_model_for_tier(tier, model):
     create = AsyncMock(return_value=_response())
@@ -223,10 +223,7 @@ def test_provider_for_tier_override():
 
 async def test_aws_request_signing_runs_off_event_loop():
     # botocore credential resolution inside signing can hit disk and the
-    # network; it must not run on the event loop thread (see
-    # _offload_request_signing).
-
-
+    # network; it must not run on the event loop thread.
     client = _create_aws_client(
         "bedrock",
         {"default_headers": None},
@@ -240,7 +237,7 @@ async def test_aws_request_signing_runs_off_event_loop():
         return {"Authorization": "sig"}
 
     request = httpx2.Request("POST", "https://bedrock.example.com", content=b"{}")
-    with patch("anthropic.lib.bedrock._auth.get_auth_headers", fake_get_auth_headers):
+    with patch("anthropic.lib.bedrock._client.get_auth_headers", fake_get_auth_headers):
         await client._prepare_request(request)
 
     assert seen["thread"] != threading.get_ident()

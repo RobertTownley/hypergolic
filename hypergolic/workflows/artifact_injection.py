@@ -59,10 +59,10 @@ async def inject_artifacts_as_user_message(
         return False
 
     text = build_artifacts_message_text(artifacts)
-    message = MessageParam(
-        role="user",
-        content=[TextBlockParam(type="text", text=text)],
-    )
+    message: MessageParam = {
+        "role": "user",
+        "content": [TextBlockParam(type="text", text=text)],
+    }
     await persist_messages(session_id=session.id, messages=[message])
 
     await broadcast(

@@ -3,7 +3,7 @@ import json
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import Literal, cast
 
 from anthropic.types import MessageParam
 
@@ -83,9 +83,12 @@ def _is_interior(row: DBMessage) -> bool:
 
 def _retained(label: str, row: DBMessage) -> MessageParam:
     marker = {"type": "text", "text": f"[Retained: {label}]"}
-    return MessageParam(
-        role=cast(Literal["user", "assistant"], row.role),
-        content=cast(Any, [marker, *row.content]),
+    return cast(
+        MessageParam,
+        {
+            "role": cast(Literal["user", "assistant"], row.role),
+            "content": [marker, *row.content],
+        },
     )
 
 
@@ -101,10 +104,13 @@ def _slice_turn(rows: list[DBMessage]) -> TurnSlice | None:
     if not interior:
         return None
     interior.reverse()
-    messages = [
-        MessageParam(
-            role=cast(Literal["user", "assistant"], r.role),
-            content=cast(Any, r.content),
+    messages: list[MessageParam] = [
+        cast(
+            MessageParam,
+            {
+                "role": cast(Literal["user", "assistant"], r.role),
+                "content": r.content,
+            },
         )
         for r in interior
     ]

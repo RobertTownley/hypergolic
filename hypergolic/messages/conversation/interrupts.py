@@ -52,7 +52,7 @@ def _build_interrupt_tool_results(response: Message) -> MessageParam | None:
         )
         for b in tool_blocks
     ]
-    return MessageParam(role="user", content=result_blocks)
+    return {"role": "user", "content": result_blocks}
 
 
 async def persist_interrupt_tool_results(session_id: str, response: Message) -> None:

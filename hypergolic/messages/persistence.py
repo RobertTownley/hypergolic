@@ -71,12 +71,15 @@ def _project_survivors(
         content = strip_excluded_fields(row.content)
         if dropped_span and messages and messages[-1]["role"] == row.role == "user":
             merged = [*cast(list[Any], messages[-1]["content"]), *content]
-            messages[-1] = MessageParam(role="user", content=cast(Any, merged))
+            messages[-1] = cast(MessageParam, {"role": "user", "content": merged})
         else:
             messages.append(
-                MessageParam(
-                    role=cast(Literal["user", "assistant", "system"], row.role),
-                    content=content,
+                cast(
+                    MessageParam,
+                    {
+                        "role": cast(Literal["user", "assistant", "system"], row.role),
+                        "content": content,
+                    },
                 )
             )
             message_ids.append(row.id)

@@ -63,27 +63,6 @@ def _client_config(tier: ModelTier) -> ClientConfig:
     return {"default_headers": tier_model(tier).headers}
 
 
-def _offload_request_signing(
-    client: AsyncAnthropicBedrock | AsyncAnthropicBedrockMantle,
-) -> None:
-    """Move per-request AWS SigV4 signing off the event loop.
-
-    The SDK's async ``_prepare_request`` signs synchronously via botocore:
-    resolving SSO credentials there reads the token cache from disk and — when
-    the cached role credentials are stale — makes blocking network calls
-    (token refresh, GetRoleCredentials). On the shared event loop that stalls
-    every session, so run the SDK's own signing coroutine on a worker thread.
-    """
-    inner = client._prepare_request
-
-    async def _prepare_request(request: httpx2.Request) -> None:
-        # Create the coroutine inside the worker so a cancellation before
-        # the thread starts can't leave it never-awaited.
-        await asyncio.to_thread(lambda: asyncio.run(inner(request)))
-
-    client._prepare_request = _prepare_request  # ty: ignore[invalid-assignment]
-
-
 def _create_aws_client(
     provider: Provider,
     client_config: ClientConfig,
@@ -98,7 +77,7 @@ def _create_aws_client(
     cls = (
         AsyncAnthropicBedrock if provider == "bedrock" else AsyncAnthropicBedrockMantle
     )
-    client = cls(
+    return cls(
         aws_region=aws_region,
         aws_access_key=settings.AWS_ACCESS_KEY_ID or None,
         aws_secret_key=settings.AWS_SECRET_ACCESS_KEY or None,
@@ -108,8 +87,6 @@ def _create_aws_client(
         timeout=REQUEST_TIMEOUT,
         **client_config,
     )
-    _offload_request_signing(client)
-    return client
 
 
 def _create_anthropic_client(client_config: ClientConfig) -> AsyncAnthropic:
