@@ -64,12 +64,3 @@ def test_recover_skips_resume_for_cli_sessions():
     assert session_rows.fetch_one(cli).status == SessionStatus.IDLE.value
     assert session_rows.fetch_one(cli).resume_pending is False
 
-
-def test_recovery_sweeps_stuck_concluding():
-    make_project()
-    sid = make_session()
-    session_rows.update(sid, status="concluding")
-
-    assert recover_in_flight_sessions() == 1
-    row = session_rows.fetch_one(sid)
-    assert row.status == SessionStatus.CONCLUDED.value and row.concluded_at is not None

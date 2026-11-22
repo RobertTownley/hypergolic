@@ -35,9 +35,9 @@ async def test_session_rows(backend):
     session_rows.update("c1", status="concluded", description="d")
     await session_rows.aupdate("c2", conclusion_rating=5)
     session_rows.update("nope", status="concluded")
-    assert await session_rows.atransition("p", "idle", status="concluding")
+    assert await session_rows.atransition("p", "idle", status="thinking")
     assert not await session_rows.atransition("p", "idle", status="concluded")
-    assert session_rows.fetch_one("p").status == "concluding"
+    assert session_rows.fetch_one("p").status == "thinking"
     c1, c2 = session_rows.fetch_one("c1"), await session_rows.afetch("c2")
     assert (c1.status, c1.description) == ("concluded", "d")
     assert c2 is not None and c2.conclusion_rating == 5

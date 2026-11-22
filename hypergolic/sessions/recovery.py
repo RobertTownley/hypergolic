@@ -11,7 +11,7 @@ load; this module fixes the session *statuses* so nothing stays stuck:
 - Top-level sessions become IDLE and are flagged ``resume_pending``, so
   the next WebSocket connection picks the turn back up (see
   ``sessions.resume``).
-- Legacy ``concluding`` sessions become CONCLUDED on startup.
+
 - CLI-origin sessions become IDLE without the resume flag: another
   process (``hypergolic run``) owns their turns, and this server has no
   business re-driving them.
@@ -24,11 +24,9 @@ from __future__ import annotations
 
 import logging
 import shutil
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, cast
 
-from sqlalchemy import CursorResult, select, update
+from sqlalchemy import select, update
 
 from hypergolic.db.engine import get_db
 from hypergolic.db.models import DBSession
@@ -130,20 +128,10 @@ def recover_in_flight_sessions() -> int:
                 .where(DBSession.id.in_(cli_owned))
                 .values(status=SessionStatus.IDLE.value)
             )
-        stuck_concluding = cast(CursorResult[Any], db.execute(
-            update(DBSession)
-            .where(DBSession.status == "concluding")
-            .values(
-                status=SessionStatus.CONCLUDED.value,
-                concluded_at=datetime.now(timezone.utc),
-            )
-        )).rowcount
-
-    if rows or stuck_concluding:
+    if rows:
         logger.warning(
             "Recovered %d in-flight session(s) after restart "
-            "(interrupted children: %s; idled top-level, pending resume: %s; "
-            "concluding -> concluded: %d)",
-            len(rows), children, top_level, stuck_concluding,
+            "(interrupted children: %s; idled top-level, pending resume: %s)",
+            len(rows), children, top_level,
         )
-    return len(rows) + stuck_concluding
+    return len(rows)

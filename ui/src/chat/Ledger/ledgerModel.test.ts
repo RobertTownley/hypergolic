@@ -94,11 +94,11 @@ describe("buildLedger", () => {
 
   it("collapses a successful skill activation into a marker", () => {
     const items = buildLedger([
-      msg("assistant", [call("t1", "cmd", { command: "activate_skill knowledge_base" })]),
-      msg("user", [result("t1", "# Knowledge base\n...")]),
+      msg("assistant", [call("t1", "cmd", { command: "activate_skill harness_engineering" })]),
+      msg("user", [result("t1", "# Harness engineering\n...")]),
     ]);
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ kind: "activation", skill: "knowledge-base" });
+    expect(items[0]).toMatchObject({ kind: "activation", skill: "harness-engineering" });
   });
 
   it("leaves a failed skill activation as a visible call", () => {

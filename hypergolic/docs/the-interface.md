@@ -10,7 +10,7 @@ To start a new session, use `cmd + n` and choose the project, base branch, model
 
 If you're running several sessions in parallel, `cmd + j` jumps to whichever one most needs your attention. Priority runs in order: awaiting approval, idle, error, then still running (concluded and interrupted sessions are skipped, and the most recently updated session breaks ties). It makes it easy to kick off a few threads of work and cycle through them as they surface questions or finish up.
 
-To conclude a session, use `cmd + enter`. This brings up a modal with options for whether you want its work preserved, how you'd rate the session (for analytics), and whether you want to kick off a background `recap` session to review the transcript for harness improvements. After concluding, the UI moves you to the next active session. Dispatched sub-sessions can also conclude themselves when they finish their task.
+To conclude a session, use `cmd + enter`. This brings up a modal with options for whether you want its work preserved and how you'd rate the session (for analytics). After concluding, the UI moves you to the next active session. Dispatched sub-sessions can also conclude themselves when they finish their task.
 
 ## The Messages Interface
 
