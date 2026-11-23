@@ -10,7 +10,7 @@ PROMPTS_DIR = Path(__file__).parent.parent / "contrib" / "prompts"
 DEFAULT_DATABASE_URL = "postgresql://hypergolic:hypergolic@127.0.0.1:54320/hypergolic"
 DEFAULT_OTEL_ENDPOINT = "http://127.0.0.1:54318"
 DEFAULT_GRAFANA_URL = "http://127.0.0.1:54330"
-DEFAULT_TRUNCATE_TOKEN_THRESHOLD = 50_000
+DEFAULT_TRUNCATE_TOKEN_THRESHOLD = 200_000
 DEFAULT_TURN_COMPACTION_FLOOR_TOKENS = 5_000
 
 # Hypergolic's own runtime state that should NOT be exposed to project
@@ -47,7 +47,9 @@ class Settings(BaseSettings):
     HYPERGOLIC_PORT: int = 54322
     HYPERGOLIC_BASE_URL: str = "https://api.anthropic.com"
     GEMINI_API_KEY: str = ""
-    HYPERGOLIC_GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/"
+    HYPERGOLIC_GEMINI_BASE_URL: str = (
+        "https://generativelanguage.googleapis.com/v1beta/"
+    )
     # Defaults to the managed Postgres container (hypergolic.db.container);
     # set explicitly to run against any other Postgres. The async runtime
     # uses asyncpg while migrations use psycopg, both derived from this URL.
