@@ -72,7 +72,6 @@ from tests._factories import build_app  # noqa: E402
 from unittest.mock import AsyncMock  # noqa: E402
 from hypergolic.git import worktree_lifecycle  # noqa: E402
 from tests.conftest import make_project  # noqa: E402
-from tests.helpers.git import init_repo  # noqa: E402
 from tests.helpers.tables import (  # noqa: E402
     FakeArtifactRows, FakeAuditRows, FakeInvocationRows, FakeMessageRows, FakeSessionRows,
     FakeWorkflowRows, MemoryTables,
@@ -266,10 +265,3 @@ def api_client():
 def unauth_client():
     with _client_without_startup() as client:
         yield client
-
-
-@pytest.fixture
-def repo(tmp_path):
-    project = tmp_path / "project"
-    init_repo(project)
-    return project
