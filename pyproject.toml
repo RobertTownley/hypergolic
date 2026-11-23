@@ -51,6 +51,7 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["."]
+include = ["hypergolic*"]
 
 [tool.setuptools.package-data]
 hypergolic = ["prompts/**/*.md", "alembic.ini", "alembic/**/*", "ui_dist/**/*", "docs/*.md", "contrib/**/*.py", "contrib/**/*.md", "contrib/**/*.yaml", "contrib/.gitignore"]

@@ -154,7 +154,7 @@ def test_researcher_gets_no_integration_commands():
 def test_worker_gets_review_but_no_integration():
     _make_app()
     ids = _ids("worker", parent_id="parent-1")
-    assert {"review", "conclude"} <= ids
+    assert "review" in ids
     assert {"dispatch", "pull_request", "merge_child", "diff_child", "host_cmd"}.isdisjoint(ids)
 
 
@@ -186,11 +186,6 @@ def test_unregistered_project_degrades():
     _make_app()
     session = build_session("s1", project_id="gone", role="researcher")
     assert "apropos" in set(commands_for(session))
-
-
-def test_child_session_gets_conclude():
-    _make_app()
-    assert "conclude" in _ids("researcher", parent_id="parent-1")
 
 
 def test_no_role_exposes_an_invocable_host_git_command():

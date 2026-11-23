@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pytest
 
 from hypergolic.config.models import WorkingHours
+from hypergolic.config.settings import DEFAULT_TRUNCATE_TOKEN_THRESHOLD
 from hypergolic.enums import ModelTier
 from hypergolic.harness.app.core import App
 from hypergolic.harness.primitives.bundles import Role
@@ -33,7 +34,7 @@ def _project(pid: str = "p1") -> Project:
 
 def test_app_default_construction():
     app = App()
-    assert app.truncate_token_threshold == 50_000
+    assert app.truncate_token_threshold == DEFAULT_TRUNCATE_TOKEN_THRESHOLD
     assert app.default_model_tier == ModelTier.MEDIUM
     assert app.projects == []
     assert app.tools == []

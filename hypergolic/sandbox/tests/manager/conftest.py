@@ -34,21 +34,10 @@ def sid():
 
 
 @pytest.fixture(autouse=True)
-def _no_disk_shared_dir():
+def _no_disk_quarantine():
     root = Path("/nonexistent/hg-test")
-    with (
-        patch(
-            "hypergolic.sandbox.manager.compose_env.ensure_shared_dir",
-            side_effect=lambda project_id: root / "shared" / project_id,
-        ) as m,
-        patch(
-            "hypergolic.sandbox.manager.compose_env.session_shared_workspace",
-            side_effect=lambda sid: root / "sessions" / sid / "shared",
-        ),
-        patch(
-            "hypergolic.sandbox.manager.compose_env.ensure_quarantine",
-            side_effect=lambda *, session_id, repo, host_gitdir:
-                root / "quarantine" / session_id / f"{repo}.git",
-        ),
+    with patch(
+        "hypergolic.sandbox.manager.compose_env.ensure_quarantine",
+        side_effect=lambda *, session_id, repo, host_gitdir: root / "quarantine" / session_id / f"{repo}.git",
     ):
-        yield m
+        yield
