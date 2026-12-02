@@ -43,7 +43,7 @@ app.use_defaults()
 # app = App(
 #     models=[
 #         Model(key="sonnet", label="Claude Sonnet 5.5", id="claude-sonnet-5-5", provider=proxy,
-#               pricing=Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30)),
+#               pricing=Pricing(input=2.0, output=10.0, cache_write=2.5, cache_read=0.10)),
 #     ],
 #     default_model="sonnet",
 #     utility_model="sonnet",
