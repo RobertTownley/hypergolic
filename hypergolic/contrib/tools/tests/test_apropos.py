@@ -6,10 +6,10 @@ import pytest
 
 from hypergolic.commands.registry import advisory_command
 from hypergolic.config.schemas import MCPServerConfig
-from hypergolic.mcptools.discovery import server_commands
 from hypergolic.contrib.tools.apropos import AproposInput, apropos_tool
 from hypergolic.harness.primitives.bundles import Skill
 from hypergolic.harness.primitives.tool import Tool, ToolContext
+from hypergolic.mcptools.discovery import server_commands
 from tests._factories import build_session, invoke
 
 pytestmark = pytest.mark.timeout(10)
@@ -111,7 +111,7 @@ async def test_an_invocable_hit_includes_compact_usage(monkeypatch):
         description="Start a child session for telemetry work.",
         tags=["history", "telemetry", "delegate"],
         usage=(
-            "dispatch [<role>] <prompt...> [--tier T] [--project P] [--base B] [--pins JSON] "
+            "dispatch [<role>] <prompt...> [--model M] [--project P] [--base B] [--pins JSON] "
             "| dispatch --reply <child> <text...> | dispatch --conclude <child>"
         ),
         run=_noop,

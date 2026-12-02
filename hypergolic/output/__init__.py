@@ -11,13 +11,13 @@ from hypergolic.output.presets import (
 __all__ = [
     "CHAT_OUTPUT",
     "EDITOR_OUTPUT",
+    "RESEARCH_OUTPUT",
+    "REVIEW_OUTPUT",
+    "TASK_OUTPUT",
     "FieldSpec",
     "Outcome",
     "OutputFormat",
     "ParsedOutput",
-    "RESEARCH_OUTPUT",
-    "REVIEW_OUTPUT",
-    "TASK_OUTPUT",
     "Tone",
     "ui",
 ]

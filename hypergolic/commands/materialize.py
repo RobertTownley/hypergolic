@@ -24,9 +24,9 @@ from pathlib import Path
 
 from hypergolic.commands.docs import index_markdown, readme
 from hypergolic.commands.shim import SHIM_SOURCE
+from hypergolic.commands.validate import assert_valid
 from hypergolic.config.settings import HARNESS_DIR, session_internals_dir
 from hypergolic.harness.primitives.tool import Tool
-from hypergolic.commands.validate import assert_valid
 from hypergolic.sandbox.model.constants import HARNESS_MOUNT, PACKAGE_MOUNT
 
 logger = logging.getLogger(__name__)

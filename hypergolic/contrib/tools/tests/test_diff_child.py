@@ -4,15 +4,14 @@ from pathlib import Path
 from typing import Any, cast
 from unittest.mock import AsyncMock
 
-
 from hypergolic.contrib.tools.diff_child import build_diff_child_tool
 from hypergolic.contrib.tools.tests._helpers import (
     seed_parent_and_child,
 )
 from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.schemas import Session
-from tests.conftest import make_project, make_session
 from tests._factories import build_session, invoke
+from tests.conftest import make_project, make_session
 from tests.helpers.git import FakeGit
 
 _MOD = "hypergolic.contrib.tools.diff_child"

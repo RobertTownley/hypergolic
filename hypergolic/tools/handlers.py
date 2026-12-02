@@ -8,9 +8,18 @@ from typing import Any, cast
 from anthropic.types import MessageParam, ToolResultBlockParam, ToolUseBlock
 from anthropic.types.message import Message
 
+from hypergolic.git.worktree_lifecycle import WorktreeUnavailableError, wait_for_ready
+from hypergolic.harness.bridge import invoke_tool, run_tool_call_validation
+from hypergolic.harness.primitives.results import ToolResult
+from hypergolic.harness.primitives.tool import Tool, ToolContext
+from hypergolic.harness.primitives.validation import ValidationResult
+from hypergolic.invocations import recorder
 from hypergolic.messages.types import BroadcastFn
+from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID
+from hypergolic.sandbox.tool.git_delta import diff_sandbox_repos, snapshot_sandbox_repos
 from hypergolic.schemas import Session
-from hypergolic.tools.approval import (  # noqa: F401 — re-exported
+from hypergolic.telemetry.tracing import tracer
+from hypergolic.tools.approval import (
     AnnotationItem,
     ApprovalCallback,
     ApprovalRequest,
@@ -18,23 +27,17 @@ from hypergolic.tools.approval import (  # noqa: F401 — re-exported
     build_resolved_view,
     resolve_approval_decision,
 )
-from hypergolic.tools.approval_outcome import append_annotations, format_denial, record_approval
-from hypergolic.harness.bridge import invoke_tool, run_tool_call_validation
-from hypergolic.invocations import recorder
-from hypergolic.harness.primitives.results import ToolResult
-from hypergolic.harness.primitives.tool import Tool, ToolContext
-from hypergolic.harness.primitives.validation import ValidationResult
-from hypergolic.tools.approval_view import ResolvedView
+from hypergolic.tools.approval_outcome import (
+    append_annotations,
+    format_denial,
+    record_approval,
+)
+from hypergolic.tools.approval_view import ResolvedView, shell_presentation
 from hypergolic.tools.eval_conduct import conduct_decision, is_conducted_call
 from hypergolic.tools.guaranteed_output import append_pending
 from hypergolic.tools.output_shaping import shape_tool_output
 from hypergolic.tools.tokens import count_result_tokens
 from hypergolic.tools.truncation import result_block, truncate_tool_output
-from hypergolic.tools.approval_view import shell_presentation
-from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID
-from hypergolic.sandbox.tool.git_delta import diff_sandbox_repos, snapshot_sandbox_repos
-from hypergolic.telemetry.tracing import tracer
-from hypergolic.git.worktree_lifecycle import WorktreeUnavailableError, wait_for_ready
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +63,7 @@ class ToolUseResult:
 
 def _approval_presentation(
     tool: Tool, tool_input: dict[str, Any]
-) -> tuple[str, "ResolvedView | None"]:
+) -> tuple[str, ResolvedView | None]:
     """Pick the name and view the approval UI should show.
 
     Every call arrives through the one `cmd` tool, so the generic presentation
@@ -90,7 +93,7 @@ async def _process_single_tool(
 ) -> ToolResultBlockParam:
     inv = await recorder.begin(recorder.Invocation(
         session_id=session.id, tool_name=content.name,
-        params=content.input if isinstance(content.input, dict) else {},  # type: ignore[arg-type]
+        params=content.input,
         tool_use_id=content.id,
     ))
     try:
@@ -118,7 +121,7 @@ async def _run_single_tool(
             "Tool '%s' not found in tool_map (available: %s)",
             content.name, list(tool_map.keys()),
         )
-        block = ToolResultBlockParam(
+        return ToolResultBlockParam(
             tool_use_id=content.id,
             type="tool_result",
             content=(
@@ -128,9 +131,8 @@ async def _run_single_tool(
             ),
             is_error=True,
         )
-        return block
 
-    tool_input: dict = content.input  # type: ignore[assignment]
+    tool_input = content.input
 
     parsed_input: Any = None
     if tool.input_schema is not None:

@@ -1,11 +1,15 @@
 from fastapi import APIRouter, HTTPException
 from sqlalchemy.exc import NoResultFound
 
-from hypergolic.messages import message_rows
-from hypergolic.sessions import session_rows
 from hypergolic.harness.app.state import get_app
+from hypergolic.messages import message_rows
 from hypergolic.projects.operations import project_name
-from hypergolic.sessions.operations import create_session, delete_session_tree, fork_session
+from hypergolic.sessions import session_rows
+from hypergolic.sessions.operations import (
+    create_session,
+    delete_session_tree,
+    fork_session,
+)
 from hypergolic.sessions.routes.listing import workflow_display
 from hypergolic.sessions.schemas import (
     CreateSessionRequest,
@@ -27,10 +31,15 @@ router = APIRouter()
 def create_session_endpoint(req: CreateSessionRequest):
     if get_app().find_project(req.project_id) is None:
         raise HTTPException(status_code=404, detail=f"Project {req.project_id!r} not found")
+    if req.model is not None and get_app().find_model(req.model) is None:
+        keys = ", ".join(m.key for m in get_app().models)
+        raise HTTPException(
+            status_code=400, detail=f"Unknown model '{req.model}'; configured models: {keys}",
+        )
     session = create_session(
         project_id=req.project_id,
         base_branch=req.base_branch,
-        model_tier=req.model_tier,
+        model=req.model,
         role=req.role,
     )
     session_row = session_rows.fetch_one(session.id)
@@ -52,9 +61,9 @@ def fork_session_endpoint(session_id: str, req: ForkSessionRequest | None = None
     try:
         forked = fork_session(session_id, with_workspace=bool(req and req.with_workspace))
     except NoResultFound:
-        raise HTTPException(status_code=404, detail=f"Session {session_id!r} not found")
+        raise HTTPException(status_code=404, detail=f"Session {session_id!r} not found") from None
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     row = session_rows.fetch_one(forked.id)
     return session_response(row, project_name(row.project_id), len(message_rows.for_session(forked.id)))
 

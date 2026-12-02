@@ -6,14 +6,18 @@ tool calls, then diffs only what that turn changed. All failures fail open so
 UI metadata collection never interferes with tool execution.
 """
 
-from dataclasses import dataclass
 import logging
 import shlex
+from dataclasses import dataclass
 from typing import Any
 
 from hypergolic.sandbox.manager import sandbox_rows
 from hypergolic.sandbox.manager.exec import exec_in_sandbox
-from hypergolic.sandbox.model.constants import HARNESS_MOUNT, SANDBOX_TOOL_ID, WORKSPACE_MOUNT
+from hypergolic.sandbox.model.constants import (
+    HARNESS_MOUNT,
+    SANDBOX_TOOL_ID,
+    WORKSPACE_MOUNT,
+)
 
 logger = logging.getLogger(__name__)
 

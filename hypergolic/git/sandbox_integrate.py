@@ -22,8 +22,8 @@ from hypergolic.git.quarantine import checkpoint_ref, fetch_quarantine_ref
 from hypergolic.git.sandbox_repo import REPO_APP, REPO_HARNESS, hypergolic_ref
 from hypergolic.harness.project import Project
 from hypergolic.sandbox.manager.exec import exec_in_sandbox
-from hypergolic.sandbox.manager.workspace import session_container, workspace_service
 from hypergolic.sandbox.manager.types import SandboxError, SandboxUnavailableError
+from hypergolic.sandbox.manager.workspace import session_container, workspace_service
 from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID
 from hypergolic.schemas import Session
 

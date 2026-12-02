@@ -1,10 +1,8 @@
 import asyncio
 
-
-from hypergolic.sessions import session_rows
 from hypergolic.enums import SessionStatus
 from hypergolic.messages.types import BroadcastEvent, BroadcastFn
-
+from hypergolic.sessions import session_rows
 
 TERMINAL_STATUSES = frozenset(
     {SessionStatus.CONCLUDED, SessionStatus.INTERRUPTED}

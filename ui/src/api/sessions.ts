@@ -3,7 +3,6 @@ import type {
   SessionContext,
   ConcludePreview,
   Message,
-  ModelTier,
   ContentBlock,
   PromptPartInfo,
   RoleInfo,
@@ -22,11 +21,11 @@ export async function fetchSessions(projectId?: string): Promise<Session[]> {
 export async function createSession(
   projectId: string,
   baseBranch: string,
-  modelTier: ModelTier = "High",
+  model?: string,
   role: string = "generalist",
 ): Promise<Session> {
   return getJson(`${BASE}/sessions`, "Failed to create session", jsonBody({
-      model_tier: modelTier,
+      model,
       project_id: projectId,
       role,
       base_branch: baseBranch,

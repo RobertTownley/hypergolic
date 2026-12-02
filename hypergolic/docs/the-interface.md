@@ -6,7 +6,7 @@ Hypergolic comes with a powerful UI that serves as the primary mode of interacti
 
 All Hypergolic work takes place within sessions. Each session runs in its own sandbox with its own conversation history, and previous sessions stay in the right sidebar if you want to pick them back up later.
 
-To start a new session, use `cmd + n` and choose the project, base branch, model tier, and role.
+To start a new session, use `cmd + n` and choose the project, base branch, model, and role.
 
 If you're running several sessions in parallel, `cmd + j` jumps to whichever one most needs your attention. Priority runs in order: awaiting approval, idle, error, then still running (concluded and interrupted sessions are skipped, and the most recently updated session breaks ties). It makes it easy to kick off a few threads of work and cycle through them as they surface questions or finish up.
 

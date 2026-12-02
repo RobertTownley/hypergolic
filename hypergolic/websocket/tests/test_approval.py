@@ -3,11 +3,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from hypergolic.tools.approval_view import ResolvedView
-from hypergolic.tools.handlers import ApprovalRequest, ApprovalResponse
 from hypergolic.db.models import DBApprovalEvent, DBSession
 from hypergolic.enums import SessionStatus
 from hypergolic.sessions.status import set_session_status_and_broadcast
+from hypergolic.tools.approval_view import ResolvedView
+from hypergolic.tools.handlers import ApprovalRequest, ApprovalResponse
 from hypergolic.websocket.approval import (
     build_approval_callback,
     record_approval_displayed,
@@ -180,7 +180,7 @@ async def test_approval_trail_is_persisted(broadcast, audit_rows):
 
 async def test_card_raised_after_turn_restores_idle(broadcast, session_rows):
     session_rows.insert(DBSession(
-        id="s-7", project_id="p", model_tier="High", status=SessionStatus.IDLE,
+        id="s-7", project_id="p", model="opus", status=SessionStatus.IDLE,
     ))
     hub = AsyncMock()
     tm = TurnManager()
@@ -273,7 +273,7 @@ def test_resolve_approval_response_already_done():
 
 async def test_question_shows_awaiting_input_and_returns_the_answer(broadcast, session_rows):
     session_rows.insert(DBSession(
-        id="s-q", project_id="p", model_tier="High", status=SessionStatus.TOOL_USE,
+        id="s-q", project_id="p", model="opus", status=SessionStatus.TOOL_USE,
     ))
     hub = AsyncMock()
     tm = TurnManager()
@@ -299,7 +299,7 @@ async def test_question_shows_awaiting_input_and_returns_the_answer(broadcast, s
 
 async def test_an_approval_outranks_an_open_question(broadcast, session_rows):
     session_rows.insert(DBSession(
-        id="s-r", project_id="p", model_tier="High", status=SessionStatus.TOOL_USE,
+        id="s-r", project_id="p", model="opus", status=SessionStatus.TOOL_USE,
     ))
     tm = TurnManager()
     callback = build_approval_callback(AsyncMock(), tm, broadcast)

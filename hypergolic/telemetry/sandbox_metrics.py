@@ -118,7 +118,7 @@ class _Sampler:
             if time.monotonic() - self._at > _SAMPLE_TTL_S:
                 try:
                     self._samples = _poll()
-                except Exception:  # noqa: BLE001 - a failed poll is a gap, not a crash
+                except Exception:
                     self._samples = []
                 self._at = time.monotonic()
             return self._samples

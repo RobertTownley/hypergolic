@@ -1,8 +1,14 @@
 import pytest
+from pydantic import ValidationError
 
 from hypergolic.commands import approval_bus
 from hypergolic.commands.argv import parser_for
-from hypergolic.contrib.tools.ask_user import AskUserInput, Recipient, ask_user_tool, run_ask_user
+from hypergolic.contrib.tools.ask_user import (
+    AskUserInput,
+    Recipient,
+    ask_user_tool,
+    run_ask_user,
+)
 from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.tools import approval_delegate
 from hypergolic.tools.approval import ApprovalRequest, ApprovalResponse
@@ -70,6 +76,27 @@ async def test_a_child_asking_its_parent_is_delegated(asked):
     assert seen[0].delegated
 
 
+async def test_a_conducted_session_asks_like_a_top_level_one(asked):
+    seen, callback = asked
+    session = build_session("s-child", parent_id="p", conducted_by="p")
+    approval_bus.register(session.id, callback, _noop)
+
+    result = await run_ask_user(AskUserInput(question="Which?"), _ctx(session))
+
+    assert result.exit_code == 0 and result.stdout == "Answer from user: Option B\n"
+    assert seen[0].delegated and seen[0].conducted
+
+
+async def test_a_conducted_session_rejects_to_like_a_top_level_one(asked):
+    _, callback = asked
+    session = build_session("s-child", parent_id="p", conducted_by="p")
+    approval_bus.register(session.id, callback, _noop)
+
+    result = await run_ask_user(AskUserInput(question="Which?", to=Recipient.USER), _ctx(session))
+
+    assert result.exit_code != 0 and "--to is for child sessions" in result.stderr
+
+
 async def test_no_attached_human_fails_fast():
     result = await run_ask_user(AskUserInput(question="Which?"), _ctx(build_session("s-none")))
     assert result.exit_code != 0
@@ -83,5 +110,5 @@ def test_argv_collects_options_and_joins_the_question():
 
 
 def test_more_than_four_options_is_rejected():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         AskUserInput(question="q", options=["a", "b", "c", "d", "e"])

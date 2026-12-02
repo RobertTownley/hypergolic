@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
+from hypergolic.gates.model import AgenticReview, Gate, Parallel
 from hypergolic.harness.app.lookup import (
     all_workflows,
     collect_top_level_skills,
@@ -12,6 +14,11 @@ from hypergolic.harness.primitives.bundles import Skill
 
 if TYPE_CHECKING:
     from hypergolic.harness.app.core import App
+
+
+class HasId(Protocol):
+    @property
+    def id(self) -> str: ...
 
 
 def _collect_all_skills(skills: list[Skill]) -> list[Skill]:
@@ -42,7 +49,7 @@ def _detect_skill_cycles(all_skills: list[Skill]) -> list[str]:
         if node in in_stack:
             # Found a cycle — extract the cycle portion of the path
             cycle_start = path.index(node)
-            cycle = path[cycle_start:] + [node]
+            cycle = [*path[cycle_start:], node]
             errors.append(f"Circular skill dependency detected: {' -> '.join(cycle)}")
             return
         if node in visited:
@@ -65,7 +72,7 @@ def _detect_skill_cycles(all_skills: list[Skill]) -> list[str]:
     return errors
 
 
-def _duplicate_ids(sources: list[list], label: str) -> list[str]:
+def _duplicate_ids(sources: Sequence[Sequence[HasId]], label: str) -> list[str]:
     errors: list[str] = []
     for source in sources:
         seen_in_source: set[str] = set()
@@ -170,6 +177,31 @@ def _validate_skills(app: App) -> list[str]:
     return errors
 
 
+def _review_gates(gates: list[Gate] | None) -> list[AgenticReview]:
+    found: list[AgenticReview] = []
+    for gate in gates or []:
+        if isinstance(gate, Parallel):
+            found.extend(g for g in gate.gates if isinstance(g, AgenticReview))
+        elif isinstance(gate, AgenticReview):
+            found.append(gate)
+    return found
+
+
+def _validate_models(app: App) -> list[str]:
+    errors: list[str] = []
+    for model in app.models:
+        if model.prompt_path:
+            path = Path(model.prompt_path).expanduser()
+            if not path.exists():
+                errors.append(f"Model '{model.key}' prompt_path not found: {path}")
+    gate_lists = [app.harness_merge_gates, *(p.merge_gates for p in app.projects)]
+    for gates in gate_lists:
+        for gate in _review_gates(gates):
+            if gate.model is not None and app.find_model(gate.model) is None:
+                errors.append(f"AgenticReview model '{gate.model}' is not a configured model")
+    return errors
+
+
 def validate_app(app: App) -> list[str]:
     """Return a list of configuration error strings (empty = valid)."""
     return [
@@ -178,4 +210,5 @@ def validate_app(app: App) -> list[str]:
         *_validate_projects(app),
         *_validate_workflows(app),
         *_validate_skills(app),
+        *_validate_models(app),
     ]

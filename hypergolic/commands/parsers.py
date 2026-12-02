@@ -15,9 +15,10 @@ impossible.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Iterable
 from enum import Enum
 from types import UnionType
-from typing import Any, Callable, Iterable, Literal, Union, get_args, get_origin
+from typing import Any, Literal, Union, get_args, get_origin
 
 import yaml
 from pydantic import BaseModel

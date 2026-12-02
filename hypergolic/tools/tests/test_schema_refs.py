@@ -5,15 +5,16 @@ from typing import Any, cast
 
 from pydantic import BaseModel
 
+from hypergolic.harness.primitives.results import ToolResult
+from hypergolic.harness.primitives.tool import Tool, ToolContext
+from hypergolic.json_types import JsonObject
 from hypergolic.tools.json_schema import resolve_refs, strip_schema_noise
 from hypergolic.tools.wire import wire_schema
-from hypergolic.harness.primitives.tool import Tool, ToolContext
-from hypergolic.harness.primitives.results import ToolResult
 
 
 def test_resolve_refs_inlines_enum():
     """$ref to an enum in $defs should be inlined."""
-    schema = {
+    schema: JsonObject = {
         "$defs": {
             "SkillIdEnum": {
                 "enum": ["harness-engineer", "prompt-engineer"],
@@ -37,7 +38,7 @@ def test_resolve_refs_inlines_enum():
 
 def test_resolve_refs_no_defs():
     """When there are no $defs, schema is unchanged."""
-    schema = {
+    schema: JsonObject = {
         "properties": {"name": {"type": "string"}},
         "type": "object",
     }
@@ -48,7 +49,7 @@ def test_resolve_refs_no_defs():
 
 def test_resolve_refs_nested():
     """$ref inside anyOf should also be resolved."""
-    schema = {
+    schema: JsonObject = {
         "$defs": {
             "MyEnum": {"enum": ["a", "b"], "type": "string"}
         },
@@ -71,7 +72,7 @@ def test_resolve_refs_nested():
 
 def test_strip_schema_noise_resolves_refs():
     """strip_schema_noise should resolve $ref before stripping."""
-    schema = {
+    schema: JsonObject = {
         "$defs": {
             "ColorEnum": {"enum": ["red", "blue"], "title": "ColorEnum", "type": "string"}
         },
@@ -102,7 +103,7 @@ def test_wire_schema_with_enum_field():
     MyEnum = Enum("MyEnum", {"alpha": "alpha", "beta": "beta"}, type=str)
 
     class MyInput(BaseModel):
-        items: list[MyEnum]  # type: ignore[valid-type]
+        items: list[MyEnum]
 
     async def noop(inp: BaseModel, ctx: ToolContext) -> ToolResult:
         return ToolResult()

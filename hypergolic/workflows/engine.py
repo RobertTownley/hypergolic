@@ -3,16 +3,15 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-
 from hypergolic.artifacts import artifact_rows
-from hypergolic.workflows import workflow_rows
 from hypergolic.db.models import DBArtifact
+from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.messages.truncation import mark_messages_truncated
 from hypergolic.messages.types import BroadcastEvent, BroadcastFn
 from hypergolic.schemas import Session
-from hypergolic.harness.primitives.results import ToolResult
-from hypergolic.workflows.resolver import get_workflow, get_session_workflow
+from hypergolic.workflows import workflow_rows
 from hypergolic.workflows.artifact_injection import inject_artifacts_as_user_message
+from hypergolic.workflows.resolver import get_session_workflow, get_workflow
 
 logger = logging.getLogger(__name__)
 

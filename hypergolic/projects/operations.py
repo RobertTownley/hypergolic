@@ -21,7 +21,7 @@ class _DescStr:
     def __eq__(self, other: object) -> bool:
         return isinstance(other, _DescStr) and self.value == other.value
 
-    def __lt__(self, other: "_DescStr") -> bool:
+    def __lt__(self, other: _DescStr) -> bool:
         return self.value > other.value
 
 

@@ -28,7 +28,7 @@ OVERRIDE_FIELDS = tuple(AppOverrides.model_fields)
 ROLE_PROMPTS = "role_prompts"
 
 
-def overridden_app(base: "App", overrides: dict[str, object]) -> "App":
+def overridden_app(base: App, overrides: dict[str, object]) -> App:
     app = copy.copy(base)
     for name, value in overrides.items():
         if name != ROLE_PROMPTS:

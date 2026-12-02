@@ -19,7 +19,11 @@ from hypergolic.config.settings import INTERNALS_DIR
 from hypergolic.harness.primitives.approval import always
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
-from hypergolic.sandbox.compose import EMPTY_BUILD_CONTEXT, compile_compose, render_squid_conf
+from hypergolic.sandbox.compose import (
+    EMPTY_BUILD_CONTEXT,
+    compile_compose,
+    render_squid_conf,
+)
 from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID, WORKSPACE_MOUNT
 from hypergolic.sandbox.model.sandbox import ProjectSandbox
 from hypergolic.sandbox.tool.exec import run_in_sandbox
@@ -72,18 +76,18 @@ def make_project_sandbox_tool(sandbox: ProjectSandbox) -> Tool:
     no_workdir = {c.id for c in sandbox.containers if c.skip_workspace_mount}
 
     if len(container_ids) > 1:
-        ContainerEnum = Enum(  # type: ignore[misc]
+        ContainerEnum = Enum(
             "ContainerEnum", {cid: cid for cid in container_ids}, type=str
         )
 
         class ProjectSandboxInput(InputSchema):
-            container: ContainerEnum  # type: ignore[valid-type]
+            container: ContainerEnum
             command: str
 
         description = "Choose the container."
     else:
 
-        class ProjectSandboxInput(InputSchema):  # type: ignore[no-redef]
+        class ProjectSandboxInput(InputSchema):
             command: str
 
         description = ""

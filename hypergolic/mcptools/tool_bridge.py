@@ -3,15 +3,15 @@ import re
 from typing import Any
 
 from mcp.types import Tool as MCPTool
-from pydantic import BaseModel, ConfigDict, create_model, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
-from hypergolic.mcptools.client.manager import get_mcp_manager
-from hypergolic.mcptools.errors import describe_exception
-from hypergolic.mcptools.json_schema import python_type_for
 from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision
 from hypergolic.harness.primitives.eval_behavior import always_conduct
 from hypergolic.harness.primitives.results import CommandResult, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
+from hypergolic.mcptools.client.manager import get_mcp_manager
+from hypergolic.mcptools.errors import describe_exception
+from hypergolic.mcptools.json_schema import python_type_for
 from hypergolic.tools.approval import resolve_mcp_policy
 
 logger = logging.getLogger(__name__)

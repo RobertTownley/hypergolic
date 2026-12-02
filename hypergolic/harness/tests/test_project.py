@@ -5,10 +5,10 @@ from pydantic import ValidationError
 
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
-from tests._factories import build_skill as _skill, build_workflow as _workflow
-from hypergolic.sandbox.model.sandbox import DEFAULT_SANDBOX_ID
-from hypergolic.sandbox.model.sandbox import ProjectSandbox
 from hypergolic.sandbox.model.containers import Container
+from hypergolic.sandbox.model.sandbox import DEFAULT_SANDBOX_ID, ProjectSandbox
+from tests._factories import build_skill as _skill
+from tests._factories import build_workflow as _workflow
 
 
 async def _noop(inp, ctx):

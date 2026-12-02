@@ -1,10 +1,15 @@
+import logging
 from calendar import Day
 from datetime import time
+from pathlib import Path
 
+from anthropic.types import ThinkingConfigParam
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from hypergolic.config.settings import Provider
-from hypergolic.enums import ModelTier
+from hypergolic.harness.app.state import get_app
+from hypergolic.providers import Anthropic, Provider
+
+logger = logging.getLogger(__name__)
 
 
 class Pricing(BaseModel):
@@ -16,16 +21,29 @@ class Pricing(BaseModel):
     cache_read: float
 
 
-class TierModel(BaseModel):
+class Model(BaseModel):
     model_config = ConfigDict(frozen=True)
 
+    key: str
+    label: str
     id: str
-    provider: Provider = "anthropic"
-    aws_profile: str | None = None
-    aws_region: str | None = None
+    provider: Provider = Anthropic()
+    pricing: Pricing
     max_tokens: int = 64_000
-    headers: dict[str, str] | None = None
-    pricing: Pricing | None = None
+    adaptive_thinking: bool = True
+    prompt: str | None = None
+    prompt_path: str | Path | None = None
+
+    @model_validator(mode="after")
+    def _validate(self) -> Model:
+        if self.prompt is not None and self.prompt_path is not None:
+            raise ValueError(f"Model '{self.key}': set prompt or prompt_path, not both")
+        return self
+
+    def thinking_config(self) -> ThinkingConfigParam | None:
+        if not self.adaptive_thinking:
+            return None
+        return {"type": "adaptive", "display": "summarized"}
 
 
 class SsoConfig(BaseModel):
@@ -55,7 +73,7 @@ class WorkingHours(BaseModel):
     days: frozenset[Day] = ALL_DAYS
 
     @model_validator(mode="after")
-    def _validate(self) -> "WorkingHours":
+    def _validate(self) -> WorkingHours:
         if self.start == self.end:
             raise ValueError("WorkingHours start and end must differ")
         if self.start.tzinfo is not None or self.end.tzinfo is not None:
@@ -65,16 +83,74 @@ class WorkingHours(BaseModel):
         return self
 
 
-DEFAULT_MODELS: dict[ModelTier, TierModel] = {
-    ModelTier.LOW: TierModel(id="claude-haiku-5-5"),
-    ModelTier.MEDIUM: TierModel(id="claude-sonnet-5-5"),
-    ModelTier.HIGH: TierModel(id="claude-opus-5-5"),
-    ModelTier.EXTRA_HIGH: TierModel(id="claude-fable-5-2"),
-}
+DEFAULT_MODELS: tuple[Model, ...] = (
+    Model(
+        key="haiku",
+        label="Claude Haiku 5.5",
+        id="claude-haiku-5-5",
+        pricing=Pricing(input=1.0, output=5.0, cache_write=1.25, cache_read=0.10),
+        adaptive_thinking=False,
+    ),
+    Model(
+        key="sonnet",
+        label="Claude Sonnet 5.5",
+        id="claude-sonnet-5-5",
+        pricing=Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30),
+    ),
+    Model(
+        key="opus",
+        label="Claude Opus 5.5",
+        id="claude-opus-5-5",
+        pricing=Pricing(input=5.0, output=25.0, cache_write=6.25, cache_read=0.50),
+    ),
+    Model(
+        key="fable",
+        label="Claude Fable 5.2",
+        id="claude-fable-5-2",
+        pricing=Pricing(input=10.0, output=50.0, cache_write=12.5, cache_read=1.0),
+    ),
+)
 
-DEFAULT_PRICING: dict[ModelTier, Pricing] = {
-    ModelTier.LOW: Pricing(input=1.0, output=5.0, cache_write=1.25, cache_read=0.10),
-    ModelTier.MEDIUM: Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30),
-    ModelTier.HIGH: Pricing(input=5.0, output=25.0, cache_write=6.25, cache_read=0.50),
-    ModelTier.EXTRA_HIGH: Pricing(input=10.0, output=50.0, cache_write=12.5, cache_read=1.0),
-}
+DEFAULT_MODEL_KEY = "sonnet"
+UTILITY_MODEL_KEY = "haiku"
+
+
+def _app_attr[T](name: str, fallback: T) -> T:
+    try:
+        app = get_app()
+    except RuntimeError:
+        return fallback
+    return getattr(app, name)
+
+
+def available_models() -> tuple[Model, ...]:
+    return _app_attr("models", DEFAULT_MODELS)
+
+
+def find_model(key: str) -> Model | None:
+    return next((m for m in available_models() if m.key == key), None)
+
+
+def get_model(key: str) -> Model:
+    model = find_model(key)
+    if model is None:
+        keys = ", ".join(m.key for m in available_models())
+        raise KeyError(f"Unknown model '{key}'; configured models: {keys}")
+    return model
+
+
+def resolve_model(key: str) -> Model:
+    model = find_model(key)
+    if model is not None:
+        return model
+    fallback = default_model()
+    logger.warning("Model '%s' is not configured; using default '%s'", key, fallback.key)
+    return fallback
+
+
+def default_model() -> Model:
+    return get_model(_app_attr("default_model", DEFAULT_MODEL_KEY))
+
+
+def utility_model() -> Model:
+    return get_model(_app_attr("utility_model", UTILITY_MODEL_KEY))

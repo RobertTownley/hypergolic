@@ -1,9 +1,10 @@
 
 from hypergolic.dispatch.conclude import set_concluded_at
-from hypergolic.sessions import session_rows
 from hypergolic.dispatch.tests._conclude_helpers import (
     seed,
 )
+from hypergolic.sessions import session_rows
+
 
 def testset_concluded_at_writes_to_db():
     seed()

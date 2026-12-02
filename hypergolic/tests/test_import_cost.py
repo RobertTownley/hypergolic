@@ -48,7 +48,7 @@ def test_public_api_resolves_on_access():
     import hypergolic
 
     assert hypergolic.App.__name__ == "App"
-    assert sorted(hypergolic._EXPORTS) == hypergolic.__all__
+    assert sorted(hypergolic._EXPORTS) == sorted(hypergolic.__all__)
     assert set(hypergolic.__all__) <= set(dir(hypergolic))
     with pytest.raises(AttributeError):
         _ = hypergolic.NotAName

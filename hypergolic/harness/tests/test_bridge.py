@@ -2,12 +2,16 @@
 
 from unittest.mock import AsyncMock
 
-from hypergolic.schemas import Session
-from hypergolic.harness.bridge import evaluate_harness_approval, invoke_tool, run_tool_call_validation
-from hypergolic.harness.primitives.validation import ValidationOutcome, ValidationResult
+from hypergolic.harness.bridge import (
+    evaluate_harness_approval,
+    invoke_tool,
+    run_tool_call_validation,
+)
 from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
+from hypergolic.harness.primitives.validation import ValidationOutcome, ValidationResult
+from hypergolic.schemas import Session
 from tests._factories import build_session, policy
 
 

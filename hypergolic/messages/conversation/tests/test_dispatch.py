@@ -100,7 +100,7 @@ async def test_dispatch_refusal_with_details(broadcast, session):
     response.__dict__["stop_details"] = RefusalStopDetails(
         type="refusal", category="cyber", explanation="Declined for cyber harm."
     )
-    with pytest.raises(ModelRefusal, match="category: cyber.*Declined for cyber harm"):
+    with pytest.raises(ModelRefusal, match=r"category: cyber.*Declined for cyber harm"):
         await _dispatch("refusal", response, session, broadcast)
     broadcast.assert_awaited_once()
 

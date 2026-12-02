@@ -6,8 +6,8 @@ import traceback as tb_module
 from anthropic import APIConnectionError, APIStatusError
 
 from hypergolic.db import audit_rows
-from hypergolic.messages import message_rows
 from hypergolic.db.models import DBError, DBMessage
+from hypergolic.messages import message_rows
 
 logger = logging.getLogger(__name__)
 

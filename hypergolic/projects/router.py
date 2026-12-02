@@ -32,7 +32,7 @@ def get_project_branches(project_id: str):
     try:
         project = get_app().get_project(project_id)
     except KeyError:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(status_code=404, detail="Project not found") from None
     data = get_git_branches(repo=Path(project.path))
     return ProjectBranchesResponse(
         project_id=project_id,

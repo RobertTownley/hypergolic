@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 
+from hypergolic.gates.model import LandMode
 from hypergolic.git.sandbox_integrate import RepoSlot
 from hypergolic.harness.project import Project
 from hypergolic.messages.types import BroadcastFn
@@ -23,6 +24,7 @@ class LandRequest:
     broadcast: BroadcastFn
     description: str = ""
     invocation_id: str | None = None
+    mode: LandMode = "squash"
 
 
 @dataclass

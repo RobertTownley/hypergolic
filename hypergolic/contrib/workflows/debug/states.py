@@ -17,7 +17,6 @@ from hypergolic.tools.approval_view import (
     MarkdownBlock,
 )
 
-
 investigation_state = WorkflowState(
     id="investigation",
     name="Investigation",

@@ -7,6 +7,7 @@ running turn.
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 from typing import Any, Protocol
 
@@ -26,10 +27,8 @@ class ConnectionHub:
             self._connections.append(ws)
 
     def detach(self, ws: JsonSender) -> None:
-        try:
+        with contextlib.suppress(ValueError):
             self._connections.remove(ws)
-        except ValueError:
-            pass
 
     async def send(self, payload: dict[str, Any]) -> int:
         """Fan out; returns how many connections took the payload."""

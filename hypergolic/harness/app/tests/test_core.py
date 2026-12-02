@@ -5,14 +5,13 @@ from unittest.mock import patch
 
 import pytest
 
-from hypergolic.config.models import WorkingHours
+from hypergolic.config.models import DEFAULT_MODELS, Model, Pricing, WorkingHours
 from hypergolic.config.settings import DEFAULT_TRUNCATE_TOKEN_THRESHOLD
-from hypergolic.enums import ModelTier
 from hypergolic.harness.app.core import App
 from hypergolic.harness.primitives.bundles import Role
-from hypergolic.output import CHAT_OUTPUT
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
+from hypergolic.output import CHAT_OUTPUT
 from tests._factories import build_skill, build_workflow
 
 
@@ -35,7 +34,9 @@ def _project(pid: str = "p1") -> Project:
 def test_app_default_construction():
     app = App()
     assert app.truncate_token_threshold == DEFAULT_TRUNCATE_TOKEN_THRESHOLD
-    assert app.default_model_tier == ModelTier.MEDIUM
+    assert app.default_model == "sonnet"
+    assert app.utility_model == "haiku"
+    assert app.models == DEFAULT_MODELS
     assert app.projects == []
     assert app.tools == []
     assert app.roles == []
@@ -45,8 +46,40 @@ def test_app_default_construction():
 
 
 def test_app_custom_construction():
-    app = App(truncate_token_threshold=100_000, default_model_tier=ModelTier.MEDIUM)
+    app = App(truncate_token_threshold=100_000, default_model="opus")
     assert app.truncate_token_threshold == 100_000
+    assert app.default_model == "opus"
+
+
+_PRICING = Pricing(input=1.0, output=2.0, cache_write=1.0, cache_read=0.1)
+
+
+def _model(key: str) -> Model:
+    return Model(key=key, label=key.title(), id=f"{key}-id", pricing=_PRICING)
+
+
+def test_app_models_replace_defaults():
+    models = [_model("a"), _model("b"), _model("c"), _model("d"), _model("e")]
+    app = App(models=models, default_model="e", utility_model="a")
+    assert [m.key for m in app.models] == ["a", "b", "c", "d", "e"]
+    assert app.find_model("e") is models[4]
+    assert app.find_model("sonnet") is None
+
+
+@pytest.mark.parametrize(
+    "kwargs,match",
+    [
+        ({"models": []}, "non-empty"),
+        ({"models": [_model("a"), _model("a")], "default_model": "a", "utility_model": "a"},
+         "Duplicate model key 'a'"),
+        ({"models": [_model("a")], "utility_model": "a"}, "default_model 'sonnet' is not a configured model"),
+        ({"models": [_model("a")], "default_model": "a"}, "utility_model 'haiku' is not a configured model"),
+        ({"default_model": "nope"}, "default_model 'nope'"),
+    ],
+)
+def test_app_rejects_invalid_models(kwargs, match):
+    with pytest.raises(ValueError, match=match):
+        App(**kwargs)
 
 
 # Entity types whose getter returns ``None`` for a missing id. ``get_role`` /

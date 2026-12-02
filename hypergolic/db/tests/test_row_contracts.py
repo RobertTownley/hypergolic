@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select
@@ -7,7 +7,13 @@ from sqlalchemy.exc import NoResultFound
 from hypergolic.artifacts import artifact_rows
 from hypergolic.db import audit_rows
 from hypergolic.db.engine import get_db
-from hypergolic.db.models import DBArtifact, DBMessage, DBSessionWorkflow, DBToolApproval, DBToolInvocation
+from hypergolic.db.models import (
+    DBArtifact,
+    DBMessage,
+    DBSessionWorkflow,
+    DBToolApproval,
+    DBToolInvocation,
+)
 from hypergolic.invocations import invocation_rows
 from hypergolic.messages import message_rows
 from hypergolic.sessions import session_rows
@@ -71,7 +77,7 @@ def test_message_rows_sequence_and_truncation(backend):
     last, last_reply = message_rows.last("s"), message_rows.last("s", role="assistant")
     assert (last and last.sequence, last_reply and last_reply.sequence) == (8, 2)
 
-    first, second, *_ = rows
+    _first, second, *_ = rows
     message_rows.splice("s", [second.id], DBMessage(session_id="s", role="user", content=[], sequence=7))
     assert [(r.sequence, r.truncated) for r in message_rows.for_session("s")] == [
         (1, False), (2, True), (7, False), (8, False), (9, False)]
@@ -100,7 +106,7 @@ async def test_artifact_rows(backend):
         await artifact_rows.add(DBArtifact(
             session_id="s", workflow_id="wf", state_id=f"st{i}", outcome=outcome,
             artifact_id=f"a{i}", content={"i": i},
-            created_at=datetime(2025, 1, 1, 0, 0, i, tzinfo=timezone.utc),
+            created_at=datetime(2025, 1, 1, 0, 0, i, tzinfo=UTC),
         ))
 
     assert [r.artifact_id for r in artifact_rows.find(session_id="s")] == ["a0", "a1", "a2"]
@@ -133,7 +139,7 @@ async def test_workflow_end_keeps_the_row_soft_deleted():
 def test_invocation_rows_nest_under_their_cmd(backend):
     make_session(sid="s", project_id="proj")
     make_session(sid="other", project_id="proj")
-    at = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    at = datetime(2025, 1, 1, tzinfo=UTC)
     cmd = DBToolInvocation(
         id="cmd-1", session_id="s", tool_use_id="toolu_1", tool_name="cmd",
         params={"command": "gh pr list"}, status="running", started_at=at,

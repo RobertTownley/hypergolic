@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import ModuleType
 from typing import Any
 
@@ -10,7 +10,15 @@ import pytest
 
 from hypergolic.artifacts import artifact_rows
 from hypergolic.db import audit_rows
-from hypergolic.db.models import Base, DBArtifact, DBMessage, DBSandbox, DBSession, DBToolApproval, DBToolInvocation
+from hypergolic.db.models import (
+    Base,
+    DBArtifact,
+    DBMessage,
+    DBSandbox,
+    DBSession,
+    DBToolApproval,
+    DBToolInvocation,
+)
 from hypergolic.invocations import invocation_rows
 from hypergolic.messages import message_rows
 from hypergolic.sandbox.manager import sandbox_rows
@@ -18,12 +26,12 @@ from hypergolic.sessions import session_rows
 from hypergolic.skills import activation_rows
 from hypergolic.workflows import workflow_rows
 
-_last_now = datetime.min.replace(tzinfo=timezone.utc)
+_last_now = datetime.min.replace(tzinfo=UTC)
 
 
 def _now() -> datetime:
     global _last_now
-    _last_now = max(datetime.now(timezone.utc), _last_now + timedelta(microseconds=1))
+    _last_now = max(datetime.now(UTC), _last_now + timedelta(microseconds=1))
     return _last_now
 
 

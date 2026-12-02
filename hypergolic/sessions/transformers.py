@@ -6,19 +6,18 @@ HTTP or database fixtures.
 
 import json
 
-from hypergolic.db.models import DBSession
-from hypergolic.db.utils import to_iso_utc
-from hypergolic.sessions.schemas import (
-    SessionResponse,
-    SkillInfo,
-    ToolInfo,
-)
-from hypergolic.harness.primitives.tool import Tool
-from hypergolic.schemas import Session
-from hypergolic.tools.wire import wire_schema
 from hypergolic.commands.docs import resolved_decision
 from hypergolic.commands.registry import session_commands
+from hypergolic.db.models import DBSession
+from hypergolic.db.utils import to_iso_utc
+from hypergolic.harness.primitives.tool import Tool
+from hypergolic.schemas import Session
+from hypergolic.sessions.schemas import (
+    SessionResponse,
+    ToolInfo,
+)
 from hypergolic.tools.cmd import build_cmd_tool
+from hypergolic.tools.wire import wire_schema
 
 
 def session_response(
@@ -33,7 +32,7 @@ def session_response(
     """Map a DBSession row to a SessionResponse."""
     return SessionResponse(
         id=row.id,
-        model_tier=row.model_tier,
+        model=row.model,
         project_id=row.project_id,
         project_name=project_name,
         role=row.role,
@@ -123,16 +122,3 @@ def command_tool_infos(session: Session) -> list[ToolInfo]:
             )
         )
     return infos
-
-
-def build_skill_infos(all_skills: list[dict]) -> list[SkillInfo]:
-    """Build SkillInfo list from resolved skills."""
-    return [
-        SkillInfo(
-            id=s["id"],
-            name=s["name"],
-            description=s["description"],
-            source=s["source"],
-        )
-        for s in all_skills
-    ]

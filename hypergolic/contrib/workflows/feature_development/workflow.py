@@ -10,7 +10,6 @@ from hypergolic.contrib.workflows.feature_development.states import (
 )
 from hypergolic.harness.primitives.bundles import Workflow
 
-
 feature_development_workflow = Workflow(
     id="feature-development",
     name="Product Development",

@@ -3,7 +3,8 @@ from __future__ import annotations
 from hypergolic.enums import SessionStatus
 from hypergolic.sessions import session_rows
 from hypergolic.sessions.resume import claim_resumable_sessions, set_session_resume
-from tests.conftest import make_project, make_message, make_session
+from tests.conftest import make_message, make_project, make_session
+
 
 def _flag(session_id: str) -> bool:
     return session_rows.fetch_one(session_id).resume_pending

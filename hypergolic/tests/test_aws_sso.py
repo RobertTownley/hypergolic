@@ -12,14 +12,13 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from botocore.exceptions import TokenRetrievalError
 
-from hypergolic import aws_sso
+from hypergolic import App, SsoConfig, aws_sso
 from hypergolic.aws_sso import (
     actionable_sso_error,
     attempt_sso_login,
     ensure_sso_session,
     sso_auth_errors,
 )
-from hypergolic import App, SsoConfig
 from hypergolic.harness.app.state import app_context
 
 
@@ -72,7 +71,7 @@ async def test_attempt_sso_login_success_passes_profile():
         assert await attempt_sso_login("rr-nonprod") is True
     args = exec_mock.call_args.args
     assert args[:3] == ("aws", "sso", "login")
-    assert ("--profile", "rr-nonprod") == args[3:5]
+    assert args[3:5] == ("--profile", "rr-nonprod")
 
 
 async def test_attempt_sso_login_no_profile_omits_flag():

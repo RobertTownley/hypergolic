@@ -8,8 +8,9 @@ child session.
 Each entry is resolved via Path.expanduser() so ~ is supported.
 """
 
-import hypergolic as hypergolic_pkg
 from pathlib import Path
+
+import hypergolic as hypergolic_pkg
 
 
 def _hypergolic_source_roots() -> list[str]:

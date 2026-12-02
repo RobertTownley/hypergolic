@@ -3,10 +3,10 @@ import { ChatWebSocket } from "./websocket";
 import { handleWsEvent } from "./wsEventHandler";
 import { useAppDispatch } from "@/store";
 import { clearPendingApproval } from "@/store/messagesSlice";
-import type { ModelTier, ContentBlock, Annotation } from "@/types/api";
+import type { ContentBlock, Annotation } from "@/types/api";
 
 interface WebSocketContextValue {
-  send: (message: string, sessionId: string, modelTier: ModelTier, contentBlocks?: ContentBlock[], workflowId?: string) => Promise<void>;
+  send: (message: string, sessionId: string, contentBlocks?: ContentBlock[], workflowId?: string) => Promise<void>;
   sendApprovalResponse: (sessionId: string, toolUseId: string, approved: boolean, denialReason?: string, annotations?: Annotation[]) => Promise<void>;
   sendRaw: (payload: Record<string, unknown>) => Promise<void>;
   sendAnswer: (sessionId: string, toolUseId: string, answer: string) => Promise<void>;
@@ -34,10 +34,10 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   }, [onEvent]);
 
   const send = useCallback(
-    async (message: string, sessionId: string, modelTier: ModelTier, contentBlocks?: ContentBlock[], workflowId?: string) => {
+    async (message: string, sessionId: string, contentBlocks?: ContentBlock[], workflowId?: string) => {
       const ws = wsRef.current;
       if (!ws) throw new Error("WebSocket not initialized");
-      await ws.send(message, sessionId, modelTier, contentBlocks, workflowId);
+      await ws.send(message, sessionId, contentBlocks, workflowId);
     },
     [],
   );

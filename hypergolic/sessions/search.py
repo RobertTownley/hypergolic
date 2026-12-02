@@ -1,12 +1,13 @@
 from typing import Any
 
-from sqlalchemy import String as SAString, func, select
+from sqlalchemy import String as SAString
+from sqlalchemy import func, select
 from sqlalchemy.sql.expression import cast
 
 from hypergolic.db.engine import get_db
-from hypergolic.db.models import DBMessage, DBSession, MESSAGE_ORDER
-from hypergolic.projects.operations import project_name
+from hypergolic.db.models import MESSAGE_ORDER, DBMessage, DBSession
 from hypergolic.db.utils import to_iso_utc
+from hypergolic.projects.operations import project_name
 from hypergolic.sessions.schemas import SessionSearchMatch
 
 MAX_SNIPPET = 200
@@ -78,7 +79,7 @@ def search_sessions(
                 session_id=session.id,
                 project_id=session.project_id,
                 project_name=project_name(session.project_id),
-                model_tier=session.model_tier,
+                model=session.model,
                 created_at=to_iso_utc(session.created_at),
                 updated_at=to_iso_utc(session.updated_at),
                 message_count=msg_count or 0,

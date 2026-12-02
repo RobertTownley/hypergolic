@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import logging
 
+from hypergolic.enums import SessionStatus
 from hypergolic.messages import message_rows
 from hypergolic.sessions import session_rows
-from hypergolic.enums import SessionStatus
 from hypergolic.sessions.status import TERMINAL_STATUSES
 
 logger = logging.getLogger(__name__)

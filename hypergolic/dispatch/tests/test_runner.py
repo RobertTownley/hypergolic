@@ -1,10 +1,9 @@
 import asyncio
-from unittest.mock import AsyncMock
-
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
+import hypergolic.dispatch.state as _state
 from hypergolic.dispatch.runner import dispatch, send_turn
 from hypergolic.dispatch.state import (
     DispatchResult,
@@ -12,10 +11,9 @@ from hypergolic.dispatch.state import (
     _pending_dispatches,
     register_turn_runner,
 )
-import hypergolic.dispatch.state as _state
+from hypergolic.json_types import JsonObject
 
-
-_FAKE_CHILD_PAYLOAD = {"id": "child-x", "role": "worker"}
+_FAKE_CHILD_PAYLOAD: JsonObject = {"id": "child-x", "role": "worker"}
 
 
 @pytest.fixture(autouse=True)

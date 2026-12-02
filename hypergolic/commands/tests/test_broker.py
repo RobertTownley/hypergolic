@@ -1,7 +1,5 @@
-from tests.conftest import make_session
-from typing import Any
-
 import json
+from typing import Any, TypedDict
 
 import pytest
 from starlette.testclient import TestClient
@@ -10,12 +8,18 @@ from hypergolic.api import app
 from hypergolic.commands import approval_bus
 from hypergolic.commands.broker.parsing import fill_stdin
 from hypergolic.commands.broker.stream import EXIT_DENIED, EXIT_UNAVAILABLE, EXIT_USAGE
-from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision, always
+from hypergolic.db.models import DBToolApproval
+from hypergolic.harness.primitives.approval import (
+    ApprovalContext,
+    ToolApprovalDecision,
+    always,
+)
 from hypergolic.harness.primitives.results import CommandResult, InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import SANDBOX, Tool, container_domain
+from hypergolic.json_types import JsonObject
 from hypergolic.sandbox import exec_env
 from hypergolic.tools.handlers import ApprovalResponse
-from hypergolic.db.models import DBToolApproval
+from tests.conftest import make_session
 
 _client = TestClient(app)
 
@@ -72,7 +76,13 @@ def invoke(command="echo", argv=None, token="", exec_id=None, stdin=None):
     )
 
 
-def frames(response) -> list[dict]:
+class _Frame(TypedDict, total=False):
+    type: str
+    code: int
+    data: str
+
+
+def frames(response) -> list[_Frame]:
     return [json.loads(line) for line in response.text.splitlines() if line.strip()]
 
 
@@ -160,7 +170,7 @@ def test_a_ctx_only_handler_still_runs(commands, authorized_session):
 
 def test_stdin_fills_at_markers_before_policy_and_handler(commands, authorized_session):
     _, token, exec_id = authorized_session()
-    seen: list[dict] = []
+    seen: list[JsonObject] = []
     tool = commands["echo"]
     decide = tool.approval
 
@@ -225,7 +235,7 @@ def test_handler_failure_is_reported_not_raised(commands, authorized_session):
 
 
 def test_approval_card_shows_the_full_originating_command(commands, authorized_session):
-    seen: list[dict] = []
+    seen: list[JsonObject] = []
 
     async def callback(request):
         seen.append(request.tool_input)

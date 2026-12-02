@@ -1,4 +1,3 @@
-import type { ModelTier } from "@/types/api";
 import { getJson, jsonBody } from "@/api/http";
 
 const BASE = "/api";
@@ -21,11 +20,18 @@ export interface Pricing {
   cache_read: number;
 }
 
+export interface ModelInfo {
+  key: string;
+  label: string;
+  provider: string;
+  pricing: Pricing;
+  is_default: boolean;
+}
+
 export interface SystemConfig {
-  default_model_tier: ModelTier;
+  models: ModelInfo[];
   truncate_token_threshold: number;
   working_hours: WorkingHoursConfig | null;
-  pricing: Record<ModelTier, Pricing>;
 }
 
 export async function fetchSystemConfig(): Promise<SystemConfig> {

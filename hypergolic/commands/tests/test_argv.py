@@ -6,10 +6,12 @@ tokens, and what the policy judges and the handler receives is whatever these
 parsers make of them.
 """
 
+from typing import Literal
+
 import pytest
 from pydantic import BaseModel
 
-from hypergolic.commands.argv import infer_parser, parser_for, usage_for
+from hypergolic.commands.argv import infer_parser, parser_for, positional, usage_for
 from hypergolic.commands.parsers import UsageError
 from hypergolic.contrib.tools.apropos import apropos_tool
 from hypergolic.contrib.tools.command import command_tool
@@ -21,8 +23,6 @@ from hypergolic.contrib.tools.land import LandTool
 from hypergolic.contrib.tools.pull_request import pull_request_tool
 from hypergolic.contrib.tools.readiness import readiness_probes_tool
 from hypergolic.contrib.tools.review import ReviewTool
-from typing import Literal
-from hypergolic.commands.argv import positional
 from hypergolic.harness.primitives.tool import Tool
 
 
@@ -188,11 +188,11 @@ def test_usage_falls_back_to_the_schema_for_an_undeclared_command():
 def test_dispatch_role_then_prompt_with_flags():
     out = parse(
         _dispatch_tool(),
-        ["worker", "fix", "the", "bug", "--tier", "Low", "--attach", "a.py", "--attach", "b.py"],
+        ["worker", "fix", "the", "bug", "--model", "haiku", "--attach", "a.py", "--attach", "b.py"],
     )
     assert out.role.value == "worker"
     assert out.prompt == "fix the bug"
-    assert out.model_tier.value == "Low"
+    assert out.model_key == "haiku"
     assert out.file_references == ["a.py", "b.py"]
 
 

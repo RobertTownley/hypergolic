@@ -1,11 +1,10 @@
-from hypergolic.config.settings import HARNESS_DIR
-
 import typer
 from rich.console import Console
 
 from hypergolic.cli.init_cmd import _run_uv_sync, generate_pyproject, setup_gitignore
-from hypergolic.git.harness_repo import ensure_harness_repo
 from hypergolic.cli.version import get_version
+from hypergolic.config.settings import HARNESS_DIR
+from hypergolic.git.harness_repo import ensure_harness_repo
 
 console = Console()
 

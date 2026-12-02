@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Literal
 
 from pydantic_settings import BaseSettings
 
@@ -27,15 +26,6 @@ def sessions_internals_root() -> Path:
 
 def session_internals_dir(session_id: str) -> Path:
     return sessions_internals_root() / session_id
-
-
-# "bedrock"  -> native AWS Bedrock InvokeModel (bedrock-runtime.*.amazonaws.com)
-# "mantle"   -> Anthropic's managed AWS gateway (bedrock-mantle.*.api.aws).
-#              Uses the same AWS credentials and per-tier AWS settings as
-#              "bedrock", but routes through Mantle, which some models (e.g.
-#              claude-fable-5) require because native Bedrock's 'default' data
-#              retention mode is unavailable for them.
-Provider = Literal["anthropic", "bedrock", "mantle", "gemini"]
 
 
 class Settings(BaseSettings):
@@ -74,7 +64,7 @@ class Settings(BaseSettings):
     # server's credentials and network access, unattended.
     HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE: bool = False
 
-    # Static AWS credentials for tiers on "bedrock" / "mantle". If left
+    # Static AWS credentials for Bedrock/Mantle providers. If left
     # empty, the SDK uses the default AWS credential chain (env vars,
     # ~/.aws/credentials, SSO cache, instance profile, etc.).
     AWS_ACCESS_KEY_ID: str = ""

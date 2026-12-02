@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 import logging
 from typing import Any, cast
 
@@ -12,7 +11,6 @@ from hypergolic.messages.types import (
     TURN_SUMMARY_PREFIX,
 )
 from tests.conftest import make_message, make_project, make_session
-
 
 REPAIR_LOGGER = "hypergolic.messages.repair"
 

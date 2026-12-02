@@ -132,13 +132,15 @@ Never modify files in the `generated/` directory.
 The `App` constructor accepts a few top-level settings:
 
 ```python
-from hypergolic import App, ModelTier, SsoConfig
+from hypergolic import App, SsoConfig
 
 app = App(
     truncate_token_threshold=50_000,               # Token limit before context truncation
-    default_model_tier=ModelTier.MEDIUM,           # Default model tier for sessions
+    models=None,                                   # [Model(...)] to replace the default model list
+    default_model="sonnet",                        # Model key for new sessions
+    utility_model="haiku",                         # Model key for background calls such as descriptions
     turn_compaction_floor_tokens=5_000,            # Min turn size before per-turn compaction; 0 disables
-    sso=SsoConfig(                                 # AWS SSO recovery for bedrock/mantle tiers
+    sso=SsoConfig(                                 # AWS SSO recovery for Bedrock/Mantle providers
         auto_login=True,                           # Run `aws sso login` when the session expires
         login_timeout=180,                         # Seconds to wait for the browser login
         max_login_attempts=3,                      # Consecutive failures before giving up

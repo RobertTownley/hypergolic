@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-
 from pydantic import BaseModel, Field, model_validator
 
 from hypergolic.sandbox.model.constants import PACKAGE_MOUNT
 from hypergolic.sandbox.model.containers import Container, Image, Network, Volume
 from hypergolic.sandbox.model.egress import Egress
+
 
 class ProjectSandbox(BaseModel):
     id: str
@@ -18,7 +18,7 @@ class ProjectSandbox(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
     @model_validator(mode="after")
-    def _validate(self) -> "ProjectSandbox":
+    def _validate(self) -> ProjectSandbox:
         if not self.containers:
             raise ValueError(f"Sandbox '{self.id}' must declare at least one container")
 
@@ -156,7 +156,7 @@ _DEFAULT_IMAGE_STEPS = [
 ]
 
 
-def default_sandbox() -> "ProjectSandbox":
+def default_sandbox() -> ProjectSandbox:
     """The sandbox a project gets when it never calls ``configure_sandbox``.
 
     A single Ubuntu dev container with common tooling and ``Egress.DenyAll`` —

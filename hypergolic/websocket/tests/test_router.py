@@ -5,11 +5,11 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi import WebSocketDisconnect
 
+from hypergolic.messages.types import BroadcastEvent
 from hypergolic.websocket import router as router_mod
 from hypergolic.websocket.hub import ConnectionHub
 from hypergolic.websocket.router import websocket_endpoint
 from hypergolic.websocket.turn_manager import TurnManager
-from hypergolic.messages.types import BroadcastEvent
 
 
 @pytest.fixture(autouse=True)

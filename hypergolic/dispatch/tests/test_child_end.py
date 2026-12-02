@@ -29,8 +29,8 @@ def test_drop_child_refs_deletes_each_and_never_raises():
     with patch(f"{M}.delete_hypergolic_ref", side_effect=[RuntimeError("gone"), None]) as delete:
         child_end.drop_child_refs(child, keep_branch=False)
     assert delete.call_args_list == [
-        call(child.project_path, child.project_id, "main-C1"),
-        call(child.project_path, child.project_id, "pin/711835e00000-abc123"),
+        call(child.project_path, child.project_id, "main-C1", archive_for=child.id),
+        call(child.project_path, child.project_id, "pin/711835e00000-abc123", archive_for=child.id),
     ]
 
 

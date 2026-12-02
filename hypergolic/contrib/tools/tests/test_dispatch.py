@@ -6,7 +6,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from pydantic import ValidationError
 
+from hypergolic import App, Bedrock, Model, Pricing
+from hypergolic.contrib.tools.child_session import StartInput
 from hypergolic.contrib.tools.dispatch import build_dispatch_tool
+from hypergolic.harness.app.state import app_context
 from hypergolic.harness.primitives.results import InputSchema
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from tests._factories import build_session
@@ -57,7 +60,44 @@ def test_dispatch_input_role_is_enum():
     assert "role" in schema["properties"]
 
 
+def test_dispatch_model_enum_lists_configured_models():
+    pricing = Pricing(input=2.0, output=8.5, cache_write=2.0, cache_read=0.2)
+    models = [
+        Model(key="fast", label="Fast One", id="f-1", pricing=pricing),
+        Model(key="deep", label="Deep One", id="d-1", provider=Bedrock(), pricing=pricing),
+    ]
+    with app_context(App(models=models, default_model="fast", utility_model="fast")):
+        tool = build_dispatch_tool(["researcher"])
+    assert tool is not None
+    schema = _input_schema(tool).model_json_schema()
+    model_prop = schema["properties"]["model"]
+    ref = next(item["$ref"] for item in model_prop["anyOf"] if "$ref" in item)
+    assert schema["$defs"][ref.split("/")[-1]]["enum"] == ["fast", "deep"]
+    for text in ("`fast` Fast One (Anthropic, $2/$8.5", "`deep` Deep One (Bedrock"):
+        assert text in model_prop["description"]
+    inp = _make_input(tool, prompt="x", model="deep")
+    assert isinstance(inp, StartInput) and inp.model_key == "deep"
+    with pytest.raises(ValidationError):
+        _make_input(tool, prompt="x", model="sonnet")
+
+
 # ── _render_file_reference ────────────────────────────────────────────────────
+
+
+def test_attach_references_sends_images_as_image_blocks_before_the_prompt(tmp_path):
+    from PIL import Image
+
+    from hypergolic.contrib.tools.child_session import _attach_references
+
+    Image.new("RGB", (4, 4)).save(tmp_path / "shot.png")
+    (tmp_path / "notes.md").write_text("hello", encoding="utf-8")
+    blocks = _attach_references(
+        "look", [str(tmp_path / "shot.png"), str(tmp_path / "notes.md")], _session(tmp_path), True,
+    )
+    assert [b["type"] for b in blocks] == ["image", "text", "text"]
+    assert "'media_type': 'image/png'" in str(blocks[0])
+    assert blocks[1] == {"type": "text", "text": "look"}
+    assert "hello" in str(blocks[2])
 
 
 # ── run_dispatch integration ──────────────────────────────────────────────────

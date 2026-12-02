@@ -43,6 +43,7 @@ async def run_user_approval(req: LandRequest) -> GateVerdict:
             "repo": req.slot.repo,
             "commit_message": req.message,
             "description": req.description,
+            "mode": req.mode,
             "arguments": {
                 "repo": req.slot.repo, "sha": req.candidate,
                 "base_sha": req.base_sha, "branch": base, "message": req.message,
@@ -51,6 +52,7 @@ async def run_user_approval(req: LandRequest) -> GateVerdict:
         session_id=req.session.id,
         tool_display_name=f"Merge into {base}",
         delegated=decision.decision == "DELEGATE",
+        conducted=req.session.conducted_by is not None,
     )
     started = time.monotonic()
     response = await channel.callback(request)

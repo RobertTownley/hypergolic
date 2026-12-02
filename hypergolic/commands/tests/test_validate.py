@@ -70,7 +70,7 @@ def test_a_container_domain_must_name_a_container_the_session_declares():
 
 def test_a_broken_schema_is_caught_before_it_reaches_the_agent():
     class Broken(InputSchema):
-        value: "Unresolvable"  # ty: ignore[unresolved-reference]  # noqa: F821
+        value: "Unresolvable"  # ty: ignore[unresolved-reference]  # noqa: F821, UP037
 
     problems = validate_commands([command("probe", input_schema=Broken)])
     assert "input_schema is invalid" in problems[0]

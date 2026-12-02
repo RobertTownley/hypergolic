@@ -21,10 +21,14 @@ import sys
 from pathlib import Path
 
 import hypergolic.config.settings as config
-from hypergolic.cli.harness_loader import evict_harness_modules, finalize_app, load_harness_app
-from hypergolic.pins.runtime import on_snapshot_evict
+from hypergolic.cli.harness_loader import (
+    evict_harness_modules,
+    finalize_app,
+    load_harness_app,
+)
 from hypergolic.git.commands import run_git_command
 from hypergolic.harness.app.core import App
+from hypergolic.pins.runtime import on_snapshot_evict
 
 _cache: dict[str, App] = {}
 on_snapshot_evict(lambda sha: _cache.pop(sha, None))

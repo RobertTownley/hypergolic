@@ -1,16 +1,16 @@
 import logging
 from pathlib import Path
+
 from anthropic.types import Message, MessageParam, TextBlockParam
 
+from hypergolic.config.models import resolve_model
 from hypergolic.config.settings import PROMPTS_DIR
-from hypergolic.enums import ModelTier
 from hypergolic.messages.block_guards import (
     is_text_block,
     is_tool_result_block,
     is_tool_use_block,
     iter_content_blocks,
 )
-from hypergolic.providers import client_for_tier, tier_to_model_id
 
 logger = logging.getLogger(__name__)
 
@@ -106,14 +106,15 @@ def extract_summary_text(response: Message) -> str:
 
 
 async def call_summarization_model(
-    tier: ModelTier,
+    model_key: str,
     messages: list[MessageParam],
     prompt_path: Path = SUMMARIZE_PROMPT_PATH,
     closing: str = "Please summarize this conversation now.",
     max_tokens: int = SUMMARY_MAX_TOKENS,
 ) -> Message:
-    client = client_for_tier(tier)
-    model_id = tier_to_model_id(tier)
+    model = resolve_model(model_key)
+    client = model.provider.client()
+    model_id = model.id
     system_prompt = _build_system_prompt(prompt_path)
 
     transcript_blocks = build_conversation_transcript(messages)

@@ -1,5 +1,6 @@
-import pytest
 from unittest.mock import patch
+
+import pytest
 
 from hypergolic.files.schemas import FileSearchMatch
 from hypergolic.sessions.schemas import SessionSearchMatch
@@ -14,7 +15,7 @@ def sessions_found():
 
 def _session_match(sid: str) -> SessionSearchMatch:
     return SessionSearchMatch(
-        session_id=sid, project_id="proj-1", project_name="P", model_tier="Medium", created_at="",
+        session_id=sid, project_id="proj-1", project_name="P", model="sonnet", created_at="",
         updated_at="", message_count=1, match_text="hit", match_role="user",
     )
 

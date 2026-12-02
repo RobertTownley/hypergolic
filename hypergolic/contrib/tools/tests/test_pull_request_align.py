@@ -8,8 +8,8 @@ from hypergolic.contrib.tools.pull_request import PullRequestInput
 from hypergolic.contrib.tools.pull_request_align import align
 from hypergolic.git.sandbox_integrate import SandboxGitError
 from hypergolic.harness.primitives.tool import ToolContext
-from tests._factories import build_session
 from hypergolic.harness.primitives.validation import ValidationResult
+from tests._factories import build_session
 
 MOD = "hypergolic.contrib.tools.pull_request_align"
 

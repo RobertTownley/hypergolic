@@ -3,14 +3,16 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from hypergolic.json_types import JsonObject
 from hypergolic.mcptools.sessions import enabled_servers_by_session
 from tests.conftest import make_project
+
 
 def _mock_config(transport: str = "stdio", auth_type: str = "none") -> SimpleNamespace:
     return SimpleNamespace(transport=transport, auth=SimpleNamespace(type=auth_type))
 
 
-def _mock_tool(name: str, description: str = "", schema: dict | None = None) -> SimpleNamespace:
+def _mock_tool(name: str, description: str = "", schema: JsonObject | None = None) -> SimpleNamespace:
     return SimpleNamespace(
         name=name,
         description=description,
@@ -21,7 +23,7 @@ def _mock_tool(name: str, description: str = "", schema: dict | None = None) -> 
 def _mock_server(
     name: str,
     source: str = "user",
-    tools: list | None = None,
+    tools: list[SimpleNamespace] | None = None,
 ) -> SimpleNamespace:
     return SimpleNamespace(name=name, source=source, tools=tools or [])
 
@@ -29,9 +31,9 @@ def _mock_server(
 def _make_manager(**overrides) -> MagicMock:
     mgr = MagicMock()
     mgr.get_available_servers = MagicMock(return_value=overrides.get("available", {}))
-    mgr.get_connected_server = MagicMock(return_value=overrides.get("connected", None))
+    mgr.get_connected_server = MagicMock(return_value=overrides.get("connected"))
     mgr.get_auth_status = MagicMock(return_value=overrides.get("auth_status", "not_required"))
-    mgr.connect = AsyncMock(return_value=overrides.get("connect_result", None))
+    mgr.connect = AsyncMock(return_value=overrides.get("connect_result"))
     mgr.disconnect = AsyncMock()
     mgr.is_connected = MagicMock(return_value=overrides.get("is_connected", False))
     return mgr

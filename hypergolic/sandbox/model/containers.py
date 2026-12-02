@@ -44,7 +44,7 @@ class Image(BaseModel):
     args: dict[str, str] = Field(default_factory=dict)
 
     @model_validator(mode="after")
-    def _validate(self) -> "Image":
+    def _validate(self) -> Image:
         # First line of each entry only: interior lines of a multiline entry
         # can legitimately start with 'from' (heredoc Python, etc.).
         for step in self.steps:
@@ -109,7 +109,7 @@ class HostMount(BaseModel):
     read_only: bool = True
 
     @model_validator(mode="after")
-    def _validate(self) -> "HostMount":
+    def _validate(self) -> HostMount:
         if not Path(self.source).expanduser().is_absolute():
             raise ValueError(
                 f"HostMount source must be an absolute or ~-relative host path "
@@ -130,7 +130,7 @@ class Network(BaseModel):
 
 class Container(BaseModel):
     id: str
-    image: "str | Image"
+    image: str | Image
     """A registry ref (pull-only for infra containers; workspace containers
     build FROM it so required steps apply) or an authored :class:`Image`."""
     command: list[str] | str | None = None
@@ -151,7 +151,7 @@ class Container(BaseModel):
     past it, so size JVMs (``-Xmx``) and test runs to fit inside."""
 
     @model_validator(mode="after")
-    def _validate(self) -> "Container":
+    def _validate(self) -> Container:
         if self.mem_limit is not None and not _MEM_LIMIT.match(self.mem_limit):
             raise ValueError(
                 f"Container '{self.id}' mem_limit must look like '512m' or '2g' "

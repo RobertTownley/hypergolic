@@ -4,14 +4,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
-from tests._factories import build_session
-
 import pytest
 
 from hypergolic.git.sandbox_integrate import (
     SandboxGitError,
     app_slot,
 )
+from tests._factories import build_session
 
 
 def _session(**kw) -> Any:
@@ -45,7 +44,6 @@ async def test_exec_repo_git_translates_sandbox_errors():
         patch(
             "hypergolic.git.sandbox_integrate.exec_in_sandbox",
             AsyncMock(side_effect=SandboxNotReadyError("Sandbox is starting up.")),
-        ),
+        ),pytest.raises(SandboxGitError, match="starting up")
     ):
-        with pytest.raises(SandboxGitError, match="starting up"):
-            await exec_repo_git(_session(), cast(Any, project), "git status")
+        await exec_repo_git(_session(), cast(Any, project), "git status")

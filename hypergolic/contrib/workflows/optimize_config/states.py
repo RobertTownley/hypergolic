@@ -18,7 +18,6 @@ from hypergolic.tools.approval_view import (
     MarkdownBlock,
 )
 
-
 discovery_state = WorkflowState(
     id="discovery",
     name="Discovery",

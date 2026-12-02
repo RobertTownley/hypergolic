@@ -3,9 +3,6 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from hypergolic.enums import ModelTier
-
-
 WorktreeStatus = Literal[
     "pending", "creating", "starting_sandbox", "cloning", "seeding", "ready",
     "create_failed", "seed_failed",
@@ -14,7 +11,7 @@ WorktreeStatus = Literal[
 
 class Session(BaseModel):
     id: str
-    model_tier: ModelTier
+    model: str
     project_id: str
     project_path: str
     role: str = "generalist"
@@ -30,6 +27,9 @@ class Session(BaseModel):
     worktree_branch: str | None = None
     worktree_status: WorktreeStatus | None = None
     repo_pins: dict[str, str] = {}
+
+    def is_dispatched(self) -> bool:
+        return self.parent_id is not None and self.conducted_by != self.parent_id
 
     def working_directory(self) -> Path:
         return Path(self.worktree_path)

@@ -7,12 +7,19 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from enum import Enum
+from enum import Enum, StrEnum
+from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from pydantic import Field
 
+if TYPE_CHECKING:
+    from anthropic.types import DocumentBlockParam, ImageBlockParam, TextBlockParam
+
+    PromptBlock = TextBlockParam | ImageBlockParam | DocumentBlockParam
+
+from hypergolic.attachments.processing import process_image, process_pdf
 from hypergolic.contrib.tools.approvals.paths import decide_read
-from hypergolic.enums import ModelTier
 from hypergolic.harness.app.state import get_app
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import ToolContext
@@ -25,12 +32,26 @@ from hypergolic.tools.paths import resolve_path
 
 logger = logging.getLogger(__name__)
 
+_IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+
+
+def _media_block(path: Path) -> PromptBlock | None:
+    suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        data = process_pdf(path.read_bytes())
+        return {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": data}}
+    media_type = _IMAGE_TYPES.get(suffix)
+    if media_type is None:
+        return None
+    data, media_type = process_image(path.read_bytes(), media_type)
+    return cast("ImageBlockParam", {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}})
+
 
 def _render_file_reference(
     raw_path: str,
     child_session: Session,
     receiver_can_read_files: bool,
-) -> str:
+) -> str | PromptBlock:
     """Load *raw_path* for inclusion in the dispatched prompt.
 
     Permission model:
@@ -39,7 +60,7 @@ def _render_file_reference(
     - If the path's read approval for the receiving role is not ALLOW, mark as
       missing (REQUIRE_APPROVAL and DENY both count as "not allowed
       without user intervention").
-    - Otherwise read and inline the file contents.
+    - Otherwise inline the file contents, or return an image or PDF as its own block.
     """
     if not receiver_can_read_files:
         return (
@@ -60,6 +81,9 @@ def _render_file_reference(
     if not path.is_file():
         return f"=== {raw_path} ===\n[not provided: not a file]"
     try:
+        block = _media_block(path)
+        if block is not None:
+            return block
         content = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return f"=== {raw_path} ===\n[not provided: file is not valid UTF-8 text]"
@@ -80,11 +104,13 @@ def _build_child_session_view(parent_session: Session, role: str) -> Session:
     )
 
 
-def _attach_references(prompt: str, refs: list[str], child_view: Session, can_read: bool) -> list[dict]:
-    blocks: list[dict] = [{"type": "text", "text": prompt}]
-    if refs:
-        rendered = [_render_file_reference(r, child_view, can_read) for r in refs]
-        blocks.append({"type": "text", "text": "## Attached file references\n\n" + "\n\n".join(rendered)})
+def _attach_references(prompt: str, refs: list[str], child_view: Session, can_read: bool) -> list[PromptBlock]:
+    rendered = [_render_file_reference(r, child_view, can_read) for r in refs]
+    blocks: list[PromptBlock] = [r for r in rendered if not isinstance(r, str)]
+    blocks.append({"type": "text", "text": prompt})
+    texts = [r for r in rendered if isinstance(r, str)]
+    if texts:
+        blocks.append({"type": "text", "text": "## Attached file references\n\n" + "\n\n".join(texts)})
     return blocks
 
 
@@ -98,7 +124,7 @@ def _resolve_pins(pins: dict[str, str], project_id: str) -> dict[str, str]:
     return resolve_pin_refs(pins, project.id, project.path)
 
 
-class ResumeOutcome(str, Enum):
+class ResumeOutcome(StrEnum):
     APPROVE = "approve"
     DENY = "deny"
     ESCALATE = "escalate"
@@ -234,9 +260,7 @@ class StartInput(InputSchema, AppOverrides):
         default_factory=dict,
         description="Repo slot -> git ref: app, harness, shared. Roots that slot at the ref instead of its tip",
     )
-    model_tier: ModelTier | None = Field(
-        default=None, description="Defaults to your tier"
-    )
+    model: Enum | None = None
     file_references: list[str] = Field(default_factory=list)
     resume: str | None = Field(
         default=None,
@@ -262,6 +286,27 @@ class StartInput(InputSchema, AppOverrides):
     @property
     def role_id(self) -> str:
         return self.role.value if self.role is not None else "generalist"
+
+    @property
+    def model_key(self) -> str | None:
+        return self.model.value if self.model is not None else None
+
+
+def model_choices() -> dict[str, str]:
+    from hypergolic.config.models import available_models
+
+    return {m.key: m.key for m in available_models()}
+
+
+def model_description() -> str:
+    from hypergolic.config.models import available_models
+
+    options = "; ".join(
+        f"`{m.key}` {m.label} ({m.provider.name}, "
+        f"${m.pricing.input:g}/${m.pricing.output:g} per MTok in/out)"
+        for m in available_models()
+    )
+    return f"Defaults to your model. Options: {options}"
 
 
 async def start_session(
@@ -307,7 +352,7 @@ async def start_session(
         dispatch_prompt=dispatch_prompt,
         broadcast=ctx.broadcast,
         role=inp.role_id,
-        model_tier=inp.model_tier,
+        model=inp.model_key,
         child=child,
         project_id=project_id,
         base=inp.base,

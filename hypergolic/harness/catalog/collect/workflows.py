@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 from hypergolic.harness.catalog.collect.skills import add_skills
 from hypergolic.harness.catalog.collect.tools import add_tools

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable, Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from hypergolic.json_types import JsonObject
 from hypergolic.schemas import Session
-
 
 ApprovalDecision = Literal["ALLOW", "DENY", "REQUIRE_APPROVAL", "DELEGATE"]
 
@@ -28,7 +29,7 @@ class MCPApprovalContext:
 
     server: str
     tool: str
-    input: dict
+    input: JsonObject
     session: Session
 
 

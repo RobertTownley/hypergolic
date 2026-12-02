@@ -1,11 +1,16 @@
 from __future__ import annotations
 
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 from hypergolic.commands.docs import approval_label, domain_label, readme
 from hypergolic.harness.catalog.content import generated_body
 from hypergolic.harness.catalog.graph import Graph
-from hypergolic.harness.catalog.paths import container_path, harness_relative, is_builtin
+from hypergolic.harness.catalog.paths import (
+    container_path,
+    harness_relative,
+    is_builtin,
+)
 from hypergolic.harness.catalog.schemas import BuildingBlock
 from hypergolic.harness.primitives.tool import Tool
 

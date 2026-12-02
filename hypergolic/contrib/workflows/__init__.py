@@ -9,7 +9,9 @@ State prompts live alongside each workflow's package under
 installed package via ``contrib_path()``.
 """
 from hypergolic.contrib.workflows.debug import debug_workflow
-from hypergolic.contrib.workflows.feature_development import feature_development_workflow
+from hypergolic.contrib.workflows.feature_development import (
+    feature_development_workflow,
+)
 from hypergolic.contrib.workflows.optimize_config import optimize_config_workflow
 
 ALL_CONTRIB_WORKFLOWS = [

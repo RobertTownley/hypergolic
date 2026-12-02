@@ -18,7 +18,11 @@ from hypergolic.tools.approval import (
     resolve_approval_decision,
     resolve_mcp_policy,
 )
-from hypergolic.tools.approval_outcome import append_annotations, format_denial, record_approval
+from hypergolic.tools.approval_outcome import (
+    append_annotations,
+    format_denial,
+    record_approval,
+)
 from hypergolic.tools.approval_view import ApprovalView, CodeBlock
 from tests._factories import build_session as _session
 from tests.conftest import make_project, make_session

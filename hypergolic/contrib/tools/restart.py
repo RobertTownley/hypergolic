@@ -2,6 +2,7 @@ import asyncio
 import os
 import sys
 import threading
+import time
 
 from hypergolic.enums import SessionStatus
 from hypergolic.harness.primitives.approval import always
@@ -9,7 +10,6 @@ from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.sessions.resume import set_session_resume
 from hypergolic.sessions.status import set_session_status
-import time
 
 
 def _restart_after_delay(session_id: str, delay: float = 1.0) -> None:

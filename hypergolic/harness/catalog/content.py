@@ -6,7 +6,12 @@ import logging
 from pathlib import Path
 from typing import Any, TypedDict
 
-from hypergolic.harness.catalog.paths import container_path, harness_relative, is_builtin, language
+from hypergolic.harness.catalog.paths import (
+    container_path,
+    harness_relative,
+    is_builtin,
+    language,
+)
 from hypergolic.harness.primitives.bundles import resolve_prompt
 
 logger = logging.getLogger(__name__)

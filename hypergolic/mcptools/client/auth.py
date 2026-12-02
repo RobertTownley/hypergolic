@@ -8,7 +8,7 @@ from mcp.shared.auth import OAuthClientMetadata
 from pydantic import AnyUrl
 
 from hypergolic.config.schemas import MCPServerConfig
-from hypergolic.mcptools.oauth import FileTokenStorage, OAUTH_REDIRECT_URI, OAuthLogin
+from hypergolic.mcptools.oauth import OAUTH_REDIRECT_URI, FileTokenStorage, OAuthLogin
 
 
 class StrictOAuthClientProvider(OAuthClientProvider):

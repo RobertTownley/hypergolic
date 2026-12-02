@@ -20,7 +20,6 @@ from hypergolic.tools.approval_view import (
     MarkdownBlock,
 )
 
-
 requirements_state = WorkflowState(
     id="requirements",
     name="Requirements",

@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 from hypergolic.harness.app.prompts import _SystemPrompt, _Unset
-from hypergolic.harness.catalog.content import Body, file_body, generated_body, prompt_body
+from hypergolic.harness.catalog.content import (
+    Body,
+    file_body,
+    generated_body,
+    prompt_body,
+)
 from hypergolic.harness.catalog.graph import Graph
 from hypergolic.harness.catalog.schemas import BuildingBlock
 

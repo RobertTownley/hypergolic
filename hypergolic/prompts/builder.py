@@ -3,14 +3,14 @@ import logging
 from pathlib import Path
 
 from hypergolic.config.settings import settings
-from hypergolic.prompts.blocks import PromptBlock
-from hypergolic.prompts.store import load_prompt_blocks, save_prompt_blocks
 from hypergolic.harness.app.state import get_app
 from hypergolic.harness.primitives.bundles import resolve_prompt
+from hypergolic.prompts.blocks import PromptBlock
+from hypergolic.prompts.store import load_prompt_blocks, save_prompt_blocks
+from hypergolic.sandbox.model.egress import EgressMode
 from hypergolic.schemas import Session
 from hypergolic.skills import activation_rows
 from hypergolic.workflows.resolver import get_session_workflow, get_workflow
-from hypergolic.sandbox.model.egress import EgressMode
 
 logger = logging.getLogger(__name__)
 
@@ -130,6 +130,11 @@ def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
                     source=f"Role prompt ({session.role})",
                     text=role_content,
                 ))
+
+    model = app.find_model(session.model)
+    model_prompt = resolve_prompt(model, app) if model else None
+    if model_prompt and model_prompt.strip():
+        blocks.append(PromptBlock(source="Model prompt", text=model_prompt))
 
     project = app.find_project(session.project_id)
     if project:

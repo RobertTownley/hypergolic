@@ -1,18 +1,18 @@
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from hypergolic.skills import activation_rows
 from hypergolic.db.engine import get_db
 from hypergolic.db.models import DBSessionWorkflow, DBToolInvocation
+from hypergolic.harness.primitives.bundles import OutputSchema, Workflow, WorkflowState
+from hypergolic.prompts.builder import PromptBlock
+from hypergolic.sessions.description.store import save_description
+from hypergolic.sessions.schemas import SkillInfo, ToolInfo
+from hypergolic.skills import activation_rows
 from tests._factories import build_session
 from tests.conftest import make_message, make_project, make_session
-from hypergolic.harness.primitives.bundles import OutputSchema, Workflow, WorkflowState
-from hypergolic.sessions.description.store import save_description
-from hypergolic.sessions.schemas import ToolInfo
-from hypergolic.prompts.builder import PromptBlock
 
 
 @pytest.fixture
@@ -118,12 +118,12 @@ def test_create_session(api_client):
     ):
         resp = api_client.post("/api/sessions", json={
             "project_id": seed_project,
-            "model_tier": "Medium",
+            "model": "sonnet",
             "role": "generalist",
             "base_branch": "main",
         })
     created.assert_called_once_with(
-        project_id="proj-1", base_branch="main", model_tier="Medium", role="generalist",
+        project_id="proj-1", base_branch="main", model="sonnet", role="generalist",
     )
 
     assert resp.status_code == 200
@@ -131,7 +131,7 @@ def test_create_session(api_client):
     assert data["project_id"] == seed_project
     assert data["project_name"] == "TestProject"
     assert data["role"] == "generalist"
-    assert data["model_tier"] == "Medium"
+    assert data["model"] == "sonnet"
     assert data["message_count"] == 0
     assert data["base_branch"] == "main"
 
@@ -165,7 +165,7 @@ def test_get_messages(api_client, sid):
 
 
 def test_get_messages_nests_brokered_invocations_in_their_cmd_result(api_client, sid, invocation_rows):
-    at = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    at = datetime(2025, 1, 1, tzinfo=UTC)
     invocation_rows.insert(DBToolInvocation(
         id="cmd", session_id=sid, tool_use_id="toolu_1", tool_name="cmd",
         params={"command": "gh pr list"}, status="ok", started_at=at,
@@ -200,7 +200,7 @@ def test_get_messages_with_tool_display_names(api_client, sid):
 
 def test_get_context(api_client, sid):
     with _context_patches([
-        {"id": "sk1", "name": "Skill 1", "description": "d", "source": "harness"},
+        SkillInfo(id="sk1", name="Skill 1", description="d", source="harness"),
     ]):
         resp = api_client.get(f"/api/sessions/{sid}/context")
 
@@ -258,8 +258,8 @@ def test_get_session_workflows(api_client, sid):
 
 def test_get_session_skills(api_client, sid):
     mock_skills = [
-        {"id": "sk1", "name": "Alpha", "description": "First", "source": "harness"},
-        {"id": "sk2", "name": "Beta", "description": "Second", "source": "harness"},
+        SkillInfo(id="sk1", name="Alpha", description="First", source="harness"),
+        SkillInfo(id="sk2", name="Beta", description="Second", source="harness"),
     ]
 
     with patch("hypergolic.sessions.routes.context.resolve_session_skills", return_value=mock_skills):

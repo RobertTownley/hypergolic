@@ -12,7 +12,7 @@ export interface SessionMatch {
   session_id: string;
   project_id: string;
   project_name: string;
-  model_tier: string;
+  model: string;
   created_at: string;
   updated_at: string;
   message_count: number;

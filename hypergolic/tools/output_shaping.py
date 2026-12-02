@@ -12,12 +12,12 @@ programmatic consumers of tool results see raw output. Gated by
 
 from __future__ import annotations
 
+from hypergolic.harness.app.state import get_app
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.tools.grep_shaping import shape_grep_text
 from hypergolic.tools.hook_shaping import shape_hook_text
 from hypergolic.tools.path_shaping import shape_path_list_text
 from hypergolic.tools.shell_shaping import shape_shell_text
-from hypergolic.harness.app.state import get_app
 
 
 def _enabled() -> bool:
@@ -35,8 +35,8 @@ def shape_tool_output(result: ToolResult) -> ToolResult:
     if not _enabled():
         return result
     content = [
-        {**b, "text": _shape(b["text"])}
-        if isinstance(b, dict) and b.get("type") == "text"
+        {**b, "text": _shape(text)}
+        if b.get("type") == "text" and isinstance(text := b["text"], str)
         else b
         for b in result.content
     ]

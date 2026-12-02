@@ -1,10 +1,12 @@
-from typing import Any, cast
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from anthropic.types import MessageParam, TextBlock
 
+from hypergolic.config.settings import DEFAULT_TRUNCATE_TOKEN_THRESHOLD
 from hypergolic.db.models import DBMessage
+from hypergolic.json_types import JsonObject
 from hypergolic.messages import message_rows
 from hypergolic.messages.truncation import (
     FALLBACK_DIGEST_MAX_CHARS,
@@ -18,7 +20,7 @@ from hypergolic.messages.truncation import (
 from hypergolic.messages.types import CONVERSATION_SUMMARY_PREFIX
 from tests._factories import build_assistant_message, build_session
 from tests.conftest import make_message, make_project, make_session
-from hypergolic.config.settings import DEFAULT_TRUNCATE_TOKEN_THRESHOLD
+from tests.helpers.blocks import first_text
 
 TRUNCATION = "hypergolic.messages.truncation"
 
@@ -31,7 +33,7 @@ def _text(text: str, role: str = "user") -> Any:
     return {"role": role, "content": [{"type": "text", "text": text}]}
 
 
-def _seed_session(usage: dict | None = None) -> str:
+def _seed_session(usage: JsonObject | None = None) -> str:
     make_project("proj-1", "Test", "/tmp/test")
     sid = make_session("proj-1")
     make_message(sid, role="user", text="do the thing")
@@ -40,7 +42,7 @@ def _seed_session(usage: dict | None = None) -> str:
 
 
 def _first_text(row: DBMessage) -> str:
-    return cast(dict, cast(list, row.content)[0])["text"]
+    return first_text(row.content)
 
 
 def test_fallback_summary_keeps_recent_tail_and_warns():

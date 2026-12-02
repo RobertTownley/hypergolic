@@ -12,14 +12,13 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from hypergolic.contrib.tools import land
-from hypergolic.contrib.tools.land.inputs import Target
-from hypergolic.git.sandbox_integrate import SandboxGitError
-from tests.helpers.land import patch_land
 from hypergolic.contrib.tools.land import LandInput, _handle_land
+from hypergolic.contrib.tools.land.inputs import Target
 from hypergolic.gates.request import GateVerdict
 from hypergolic.git.commands import GitResult
-from hypergolic.git.sandbox_integrate import RepoSlot
+from hypergolic.git.sandbox_integrate import RepoSlot, SandboxGitError
 from hypergolic.harness.primitives.tool import ToolContext
+from tests.helpers.land import patch_land
 
 PUSHED = "a" * 40
 PARENT_TIP = "b" * 40

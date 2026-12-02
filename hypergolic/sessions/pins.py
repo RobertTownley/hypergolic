@@ -79,3 +79,14 @@ def resolve_pin_refs(
             raise ValueError(f"{slot}: cannot resolve {ref!r}")
         pins[slot] = sha
     return validate_pins(pins)
+
+
+def record_app_sha(session_id: str, sha: str) -> None:
+    from hypergolic.sessions import session_rows
+
+    row = session_rows.fetch(session_id)
+    if row is None:
+        return
+    shas = dict(row.repo_shas or {})
+    if not shas.get(REPO_APP):
+        session_rows.update(session_id, repo_shas={**shas, REPO_APP: sha})

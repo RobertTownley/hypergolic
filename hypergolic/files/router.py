@@ -5,19 +5,23 @@ import mimetypes
 from pathlib import Path
 from urllib.parse import quote
 
-from watchfiles import Change, awatch
-
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel
+from watchfiles import Change, awatch
 
+from hypergolic.files import sandbox_browser
+from hypergolic.files.language import detect_language
+from hypergolic.files.schemas import (
+    FileNode,
+    FileSearchMatch,
+    FileSearchRequest,
+    FileSearchResponse,
+)
 from hypergolic.files.search import search_file_contents, search_file_names
 from hypergolic.files.tree import build_file_tree, get_repo_root
-from hypergolic.files.schemas import FileNode, FileSearchRequest, FileSearchMatch, FileSearchResponse
-from hypergolic.files.language import detect_language
-from hypergolic.sessions.repo_resolver import resolve_project_sandbox, resolve_repo_path
-from hypergolic.files import sandbox_browser
 from hypergolic.sandbox.manager.types import SandboxError, SandboxNotReadyError
+from hypergolic.sessions.repo_resolver import resolve_project_sandbox, resolve_repo_path
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +62,7 @@ def resolve_within(root: Path, path: str) -> Path:
     try:
         file_path.relative_to(root)
     except ValueError:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise HTTPException(status_code=403, detail="Access denied") from None
     if not file_path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
     return file_path
@@ -71,7 +75,7 @@ def read_file_response(root: Path, path: str, session_id: str) -> FileContentRes
         content = file_path.read_text(errors="replace")
     except Exception as e:
         logger.error("Error reading file %s", path, exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
     return FileContentResponse(
         session_id=session_id,
         path=rel_path,
@@ -150,11 +154,11 @@ async def get_sandbox_tree(session_id: str, container: str, root: str, path: str
             session_id, container, root, path, project_root
         )
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except SandboxNotReadyError:
-        raise HTTPException(status_code=503, detail=SANDBOX_STARTING_DETAIL)
+        raise HTTPException(status_code=503, detail=SANDBOX_STARTING_DETAIL) from None
     except SandboxError as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise HTTPException(status_code=409, detail=str(e)) from e
 
 
 @router.get("/sandbox/read", response_model=sandbox_browser.SandboxContentResponse)
@@ -165,13 +169,13 @@ async def read_sandbox_file(session_id: str, container: str, root: str, path: st
             session_id, container, root, path, project_root
         )
     except IsADirectoryError:
-        raise HTTPException(status_code=400, detail="Path is a directory")
+        raise HTTPException(status_code=400, detail="Path is a directory") from None
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except SandboxNotReadyError:
-        raise HTTPException(status_code=503, detail=SANDBOX_STARTING_DETAIL)
+        raise HTTPException(status_code=503, detail=SANDBOX_STARTING_DETAIL) from None
     except SandboxError as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise HTTPException(status_code=409, detail=str(e)) from e
 
 
 @router.get("/watch")

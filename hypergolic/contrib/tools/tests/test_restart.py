@@ -76,7 +76,7 @@ async def test_run_restart_success_sets_idle_and_starts_thread(ctx):
         assert delay_ran.wait(timeout=2.0)
 
     assert not result.is_error
-    assert "restart" in result.content[0]["text"].lower()
+    assert "restart" in result.first_text().lower()
     mock_status.assert_called_once_with("s-rs", SessionStatus.IDLE)
     mock_resume.assert_called_once_with("s-rs", True)
     mock_delay.assert_called_once()

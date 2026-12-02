@@ -1,9 +1,10 @@
 from unittest.mock import patch
 
 from hypergolic.analytics import performance
+from hypergolic.json_types import JsonObject
 
 
-def _instant(promql: str) -> list[dict]:
+def _instant(promql: str) -> list[JsonObject]:
     if "by (exec_program)" in promql:
         return [{"metric": {"exec_program": "pytest"}, "value": [0, "4"]}]
     if "by (session_id)" in promql:
@@ -13,7 +14,7 @@ def _instant(promql: str) -> list[dict]:
     return [{"metric": {}, "value": [0, "2"]}]
 
 
-def _range(promql: str, start: float, end: float, step: int) -> list[dict]:
+def _range(promql: str, start: float, end: float, step: int) -> list[JsonObject]:
     return [{"metric": {"sandbox_container": "dev"}, "values": [[100, "0.5"], [115, "0.75"]]}]
 
 
@@ -36,7 +37,7 @@ def test_query_performance_assembles_report() -> None:
 
 
 def test_query_performance_reports_unreachable_backend() -> None:
-    def fail(*_args: object) -> list[dict]:
+    def fail(*_args: object) -> list[JsonObject]:
         raise ConnectionRefusedError("refused")
 
     with patch.object(performance, "prom_query", fail):

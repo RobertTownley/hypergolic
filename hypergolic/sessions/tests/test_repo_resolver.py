@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from hypergolic.sessions.repo_resolver import resolve_repo_path
 from tests.conftest import make_project, make_session
 
+
 def test_empty_session_id_raises_400():
     with pytest.raises(HTTPException) as exc:
         resolve_repo_path("")

@@ -1,10 +1,10 @@
 from unittest.mock import patch
 
+from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.sandbox.model.containers import Container, Port
 from hypergolic.sandbox.model.egress import Egress
 from hypergolic.sandbox.model.sandbox import ProjectSandbox
 from hypergolic.sandbox.tool import make_project_sandbox_tool
-from hypergolic.harness.primitives.tool import ToolContext
 from tests._factories import build_session
 
 

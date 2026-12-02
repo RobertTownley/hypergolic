@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 from hypergolic.git.diff import get_git_diff
 
-
 # ── _is_tracked ─────────────────────────────────────────────────────
 
 

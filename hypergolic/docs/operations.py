@@ -74,16 +74,13 @@ def list_doc_entries() -> list[DocEntry]:
 
 
 def read_doc_content(slug: str) -> DocContent:
-    if slug == "readme":
-        filename = "README.md"
-    else:
-        filename = f"{slug}.md"
+    filename = "README.md" if slug == "readme" else f"{slug}.md"
 
     path = (DOCS_DIR / filename).resolve()
     try:
         path.relative_to(DOCS_DIR.resolve())
     except ValueError:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise HTTPException(status_code=403, detail="Access denied") from None
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Doc not found")
 

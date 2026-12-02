@@ -13,6 +13,7 @@ from typing import cast
 from anthropic.types import ToolUnionParam
 
 from hypergolic.harness.primitives.tool import Tool
+from hypergolic.json_types import JsonObject
 from hypergolic.tools.json_schema import optimize_schema
 
 
@@ -22,7 +23,7 @@ def wire_schema(tool: Tool) -> ToolUnionParam:
         optimize_schema(schema)
     else:
         schema = {"type": "object", "properties": {}}
-    param: dict = {"name": tool.id, "input_schema": schema}
+    param: JsonObject = {"name": tool.id, "input_schema": schema}
     if tool.description:
         param["description"] = tool.description
     return cast(ToolUnionParam, param)

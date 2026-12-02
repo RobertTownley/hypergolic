@@ -11,8 +11,13 @@ import importlib
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from hypergolic.config.models import WEEKDAYS, Pricing, SsoConfig, TierModel, WorkingHours
-    from hypergolic.enums import ModelTier
+    from hypergolic.config.models import (
+        WEEKDAYS,
+        Model,
+        Pricing,
+        SsoConfig,
+        WorkingHours,
+    )
     from hypergolic.harness.app.core import App, MCPApprovalPolicy
     from hypergolic.harness.primitives.approval import (
         ApprovalContext,
@@ -28,17 +33,28 @@ if TYPE_CHECKING:
     )
     from hypergolic.harness.primitives.results import InputSchema, ToolResult
     from hypergolic.harness.primitives.tool import Tool, ToolContext
-    from hypergolic.harness.primitives.validation import ValidationOutcome, ValidationResult
+    from hypergolic.harness.primitives.validation import (
+        ValidationOutcome,
+        ValidationResult,
+    )
     from hypergolic.harness.project import Project
     from hypergolic.output import (
         CHAT_OUTPUT,
         EDITOR_OUTPUT,
-        Outcome,
-        OutputFormat,
         RESEARCH_OUTPUT,
         REVIEW_OUTPUT,
         TASK_OUTPUT,
+        Outcome,
+        OutputFormat,
         ui,
+    )
+    from hypergolic.providers import (
+        Anthropic,
+        Bedrock,
+        BedrockConverse,
+        Gemini,
+        Mantle,
+        Provider,
     )
     from hypergolic.sandbox.tool.project_exec import run_in_project_sandbox
     from hypergolic.tools.approval_view import (
@@ -83,8 +99,13 @@ _EXPORTS = {
     "ui": "hypergolic.output",
     "Project": "hypergolic.harness.project",
     "run_in_project_sandbox": "hypergolic.sandbox.tool.project_exec",
-    "ModelTier": "hypergolic.enums",
-    "TierModel": "hypergolic.config.models",
+    "Model": "hypergolic.config.models",
+    "Provider": "hypergolic.providers",
+    "Anthropic": "hypergolic.providers",
+    "Bedrock": "hypergolic.providers",
+    "BedrockConverse": "hypergolic.providers",
+    "Mantle": "hypergolic.providers",
+    "Gemini": "hypergolic.providers",
     "Pricing": "hypergolic.config.models",
     "SsoConfig": "hypergolic.config.models",
     "WorkingHours": "hypergolic.config.models",
@@ -92,39 +113,44 @@ _EXPORTS = {
 }
 
 __all__ = [
+    "CHAT_OUTPUT",
+    "EDITOR_OUTPUT",
+    "RESEARCH_OUTPUT",
+    "REVIEW_OUTPUT",
+    "TASK_OUTPUT",
+    "WEEKDAYS",
+    "Anthropic",
     "App",
     "ApprovalContext",
     "ApprovalView",
     "BadgeBlock",
-    "CHAT_OUTPUT",
+    "Bedrock",
+    "BedrockConverse",
     "CodeBlock",
-    "EDITOR_OUTPUT",
     "ForEachBlock",
+    "Gemini",
     "InputSchema",
     "MCPApprovalContext",
     "MCPApprovalPolicy",
+    "Mantle",
     "MarkdownBlock",
-    "ModelTier",
+    "Model",
     "Outcome",
     "OutputFormat",
     "OutputSchema",
     "Pricing",
     "Project",
-    "RESEARCH_OUTPUT",
-    "REVIEW_OUTPUT",
+    "Provider",
     "Role",
     "Skill",
     "SsoConfig",
-    "TASK_OUTPUT",
     "TextBlock",
-    "TierModel",
     "Tool",
     "ToolApprovalDecision",
     "ToolContext",
     "ToolResult",
     "ValidationOutcome",
     "ValidationResult",
-    "WEEKDAYS",
     "Workflow",
     "WorkflowState",
     "WorkingHours",

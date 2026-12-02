@@ -19,6 +19,9 @@ Constraints that shape this module:
 
 from __future__ import annotations
 
+import posixpath
+import shlex
+
 from pydantic import BaseModel
 
 from hypergolic.files.language import detect_language
@@ -26,8 +29,6 @@ from hypergolic.sandbox.manager.exec import exec_in_sandbox
 from hypergolic.sandbox.manager.types import SandboxError
 from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID, WORKSPACE_MOUNT
 from hypergolic.sandbox.model.sandbox import ProjectSandbox
-import posixpath
-import shlex
 
 # Guard against dumping a giant file across the exec boundary.
 MAX_FILE_BYTES = 1_000_000

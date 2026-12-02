@@ -4,6 +4,7 @@ from hypergolic.commands.argv import parser_for
 from hypergolic.commands.parsers import UsageError
 from hypergolic.harness.primitives.tool import HOST, Tool, domain_container
 
+
 def unroutable_reason(command: Tool) -> str | None:
     """Refuse a command the broker cannot honestly run yet.
 

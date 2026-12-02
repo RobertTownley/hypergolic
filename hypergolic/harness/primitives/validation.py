@@ -15,11 +15,11 @@ class ValidationResult(BaseModel):
     message: str | None = None
 
     @classmethod
-    def valid(cls, message: str | None = None) -> "ValidationResult":
+    def valid(cls, message: str | None = None) -> ValidationResult:
         return cls(outcome=ValidationOutcome.VALID, message=message)
 
     @classmethod
-    def invalid(cls, message: str) -> "ValidationResult":
+    def invalid(cls, message: str) -> ValidationResult:
         return cls(outcome=ValidationOutcome.INVALID, message=message)
 
     @property
@@ -27,7 +27,7 @@ class ValidationResult(BaseModel):
         return self.outcome == ValidationOutcome.VALID
 
     @model_validator(mode="after")
-    def _invalid_needs_message(self) -> "ValidationResult":
+    def _invalid_needs_message(self) -> ValidationResult:
         if not self.is_valid and not self.message:
             raise ValueError("An INVALID ValidationResult needs a message.")
         return self

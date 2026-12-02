@@ -7,7 +7,6 @@ from pathlib import Path
 from sqlalchemy import select
 
 import hypergolic.config.settings as config
-from hypergolic.sessions import session_rows
 from hypergolic.db.engine import get_db
 from hypergolic.db.models import DBSandbox
 from hypergolic.git.commands import GitResult
@@ -18,6 +17,7 @@ from hypergolic.sandbox.model.constants import (
     SANDBOX_TOOL_ID,
     WORKSPACE_MOUNT,
 )
+from hypergolic.sessions import session_rows
 
 GIT_EXEC_TIMEOUT = 120
 

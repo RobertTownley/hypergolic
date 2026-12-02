@@ -1,6 +1,6 @@
 
-from hypergolic.sessions import session_rows
 from hypergolic.prompts.blocks import PromptBlock
+from hypergolic.sessions import session_rows
 
 
 def load_prompt_blocks(session_id: str) -> list[PromptBlock] | None:

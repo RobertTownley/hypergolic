@@ -29,35 +29,70 @@ export HYPERGOLIC_BASE_URL="https://api.anthropic.com"
 
 You can get an API key at [console.anthropic.com](https://console.anthropic.com/).
 
-### Models (per tier)
+### Models
 
-Each model tier maps to a model ID. Defaults are the standard Anthropic IDs,
-served by the `anthropic` provider (the direct API, or a proxy such as
-LiteLLM at `HYPERGOLIC_BASE_URL`). Set your own IDs, and route a
-tier to a different backend, with `App(models=...)` in `~/.hypergolic/main.py`:
+Hypergolic ships four Anthropic models: `haiku`, `sonnet` (the default), `opus`, and `fable`. To offer
+your own list, pass `models` to `App` in `~/.hypergolic/main.py`. The list replaces the defaults:
 
 ```python
-from hypergolic import App, ModelTier, TierModel
+from hypergolic import Anthropic, App, Bedrock, Model, Pricing
+
+proxy = Anthropic(headers={"x-team": "platform"})
 
 app = App(
-    models={
-        ModelTier.HIGH: TierModel(id="claude-opus-5-5"),
-        ModelTier.EXTRA_HIGH: TierModel(
-            id="us.anthropic.claude-fable-5-2",
-            provider="bedrock",
-            aws_profile="your-sso-profile",
-            aws_region="us-east-1",
+    models=[
+        Model(
+            key="sonnet",
+            label="Claude Sonnet 5.5",
+            id="claude-sonnet-5-5",
+            provider=proxy,
+            pricing=Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30),
         ),
-    },
+        Model(
+            key="opus",
+            label="Claude Opus 5.5",
+            id="claude-opus-5-5",
+            provider=proxy,
+            pricing=Pricing(input=5.0, output=25.0, cache_write=6.25, cache_read=0.50),
+            prompt="Prefer small, reviewable commits.",
+        ),
+        Model(
+            key="fable-bedrock",
+            label="Claude Fable 5.2 (Bedrock)",
+            id="us.anthropic.claude-fable-5-2",
+            provider=Bedrock(aws_profile="your-sso-profile", aws_region="us-east-1"),
+            pricing=Pricing(input=10.0, output=50.0, cache_write=12.5, cache_read=1.0),
+        ),
+    ],
+    default_model="sonnet",
+    utility_model="sonnet",
 )
 ```
 
-Tiers you leave out keep their defaults. `provider` is `anthropic`, `bedrock`
-(native AWS Bedrock), `mantle` (Anthropic's managed AWS gateway), or `gemini` (Google's Gemini
-API, keyed by `GEMINI_API_KEY`); the default is `anthropic`. Unset `aws_profile` / `aws_region` use the default AWS
-credential chain. `max_tokens` (default 64000) caps output per request, and
-`headers` adds HTTP headers to that tier's requests. With AWS SSO, run `aws sso login --profile <name>`
-first. Changes apply after `restart`.
+Each `Model` has a `key` (used by sessions, the CLI, and `dispatch`), a display `label`, the
+provider's model `id`, a `provider`, and `pricing` in USD per million tokens. Optional fields are
+`max_tokens` (default 64000), `adaptive_thinking` (default `True`), and `prompt` or `prompt_path`,
+which adds a "Model prompt" block to the system prompt of that model's sessions.
+
+`default_model` names the model for new sessions. `utility_model` runs background calls such as
+session descriptions. Both must be keys in `models`.
+
+Providers:
+
+- `Anthropic(api_key=None, base_url=None)`: the Anthropic API or a compatible proxy such as
+  LiteLLM. Unset values fall back to `HYPERGOLIC_API_KEY` and `HYPERGOLIC_BASE_URL`.
+- `Bedrock(aws_profile=None, aws_region=None)`: native AWS Bedrock.
+- `Mantle(aws_profile=None, aws_region=None)`: Anthropic's managed AWS gateway.
+- `BedrockConverse(aws_profile=None, aws_region=None)`: Bedrock's Converse API, for non-Claude
+  models such as Amazon Ergo and Nova. Use an inference profile id such as
+  `global.amazon.ergo-1.0`. Encrypted reasoning is replayed on every turn but not shown, and
+  `adaptive_thinking` has no effect.
+- `Gemini(api_key=None, base_url=None)`: Google's Gemini API. Unset values fall back to
+  `GEMINI_API_KEY` and `HYPERGOLIC_GEMINI_BASE_URL`.
+
+Every provider accepts `headers`, which it sends on every request. Models that share a provider
+share one client. Unset AWS values use the default AWS credential chain. With AWS SSO, run
+`aws sso login --profile <name>` first. Changes apply after `restart`.
 
 ### Database
 

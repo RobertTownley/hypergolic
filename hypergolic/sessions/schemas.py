@@ -2,11 +2,11 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from hypergolic.enums import ModelTier, SessionStatus
+from hypergolic.enums import SessionStatus
 
 
 class CreateSessionRequest(BaseModel):
-    model_tier: ModelTier | None = Field(default=None)
+    model: str | None = Field(default=None)
     project_id: str
     role: str = "generalist"
     base_branch: str = Field(
@@ -26,7 +26,7 @@ class ConcludePreview(BaseModel):
 
 class SessionResponse(BaseModel):
     id: str
-    model_tier: ModelTier
+    model: str
     project_id: str
     project_name: str
     role: str
@@ -47,7 +47,7 @@ class SessionResponse(BaseModel):
     worktree_branch: str | None = None
     base_branch: str | None = None
     worktree_status: str | None = None
-    context: "SessionContextResponse | None" = None
+    context: SessionContextResponse | None = None
 
 
 class MessageResponse(BaseModel):
@@ -70,7 +70,7 @@ class ToolInfo(BaseModel):
     requires_approval: bool
     token_estimate: int
     mcp_server: str | None = None
-    input_schema: dict | None = None
+    input_schema: dict[str, object] | None = None
     usage: str | None = None
 
 
@@ -110,7 +110,7 @@ class SessionSearchMatch(BaseModel):
     session_id: str
     project_id: str
     project_name: str
-    model_tier: str
+    model: str
     created_at: str
     updated_at: str
     message_count: int

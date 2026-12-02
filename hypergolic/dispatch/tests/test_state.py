@@ -2,6 +2,7 @@
 import asyncio
 from unittest.mock import MagicMock
 
+import hypergolic.dispatch.state as _state
 from hypergolic.dispatch.state import (
     DispatchResult,
     _child_to_parent,
@@ -9,7 +10,6 @@ from hypergolic.dispatch.state import (
     register_turn_runner,
     resolve_dispatch,
 )
-import hypergolic.dispatch.state as _state
 
 
 def _clear():

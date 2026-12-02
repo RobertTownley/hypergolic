@@ -1,6 +1,7 @@
 """Handlers for non-standard stop reasons that continue the conversation loop."""
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from anthropic.types import (
     Message,

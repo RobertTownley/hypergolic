@@ -8,7 +8,6 @@ from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.tools.truncation import result_block, truncate_tool_output
 from tests.helpers.blocks import all_texts
 
-
 # ── result_block ───────────────────────────────────────────────────
 
 

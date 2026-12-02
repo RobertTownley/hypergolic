@@ -8,7 +8,6 @@ import pytest
 from anthropic import BadRequestError
 from anthropic.types import Message, MessageParam, TextBlock
 
-from hypergolic.enums import ModelTier
 from hypergolic.messages.summarization import (
     SUMMARY_MAX_TOKENS,
     TOOL_INPUT_MAX_CHARS,
@@ -19,6 +18,7 @@ from hypergolic.messages.summarization import (
     call_summarization_model,
     extract_summary_text,
 )
+from hypergolic.providers import Anthropic
 from tests._factories import build_assistant_message
 
 
@@ -205,34 +205,32 @@ async def test_call_summarization_model_leaves_thinking_at_provider_default():
     client.messages.create = AsyncMock(
         return_value=_make_response([TextBlock(type="text", text="a summary")])
     )
-    with patch(
-        "hypergolic.messages.summarization.client_for_tier", return_value=client
-    ) as for_tier:
-        response = await call_summarization_model(ModelTier.HIGH, _summarizable())
+    with patch.object(Anthropic, "client", return_value=client):
+        response = await call_summarization_model("opus", _summarizable())
 
-    for_tier.assert_called_once_with(ModelTier.HIGH)
     assert extract_summary_text(response) == "a summary"
     call = client.messages.create.await_args
     assert call is not None
     assert "thinking" not in call.kwargs
     assert call.kwargs["max_tokens"] == SUMMARY_MAX_TOKENS
+    assert call.kwargs["model"] == "claude-opus-5-5"
 
 
 async def test_call_summarization_model_propagates_provider_error():
     client = MagicMock()
     client.messages.create = AsyncMock(side_effect=_bad_request("context too long"))
     with (
-        patch("hypergolic.messages.summarization.client_for_tier", return_value=client),
+        patch.object(Anthropic, "client", return_value=client),
         pytest.raises(BadRequestError, match="context too long"),
     ):
-        await call_summarization_model(ModelTier.HIGH, _summarizable())
+        await call_summarization_model("opus", _summarizable())
 
     assert client.messages.create.await_count == 1
 
 
 async def test_call_summarization_model_rejects_empty_transcript():
     with (
-        patch("hypergolic.messages.summarization.client_for_tier", return_value=MagicMock()),
+        patch.object(Anthropic, "client", return_value=MagicMock()),
         pytest.raises(ValueError, match="No message content"),
     ):
-        await call_summarization_model(ModelTier.HIGH, _msgs())
+        await call_summarization_model("opus", _msgs())

@@ -5,9 +5,7 @@ import threading
 
 import pytest
 
-pytestmark = pytest.mark.timeout(5)
-
-from hypergolic.git.worktree_lifecycle import (  # noqa: E402
+from hypergolic.git.worktree_lifecycle import (
     WorktreeUnavailableError,
     _discard_event,
     _get_or_create_event,
@@ -16,8 +14,10 @@ from hypergolic.git.worktree_lifecycle import (  # noqa: E402
     set_worktree_status,
     wait_for_ready,
 )
-from hypergolic.sessions import session_rows  # noqa: E402
-from tests.conftest import make_project, make_session  # noqa: E402
+from hypergolic.sessions import session_rows
+from tests.conftest import make_project, make_session
+
+pytestmark = pytest.mark.timeout(5)
 
 
 @pytest.fixture(autouse=True)
@@ -70,8 +70,9 @@ def test_wait_for_ready_unblocks_when_status_becomes_ready():
             await asyncio.sleep(0.05)
             set_worktree_status("s-wait", "ready")
             _signal_ready("s-wait")
-        asyncio.create_task(flip_later())
+        flip = asyncio.create_task(flip_later())
         await wait_for_ready("s-wait")
+        await flip
 
     asyncio.run(_run())
     assert _read_status("s-wait") == "ready"

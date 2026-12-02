@@ -15,12 +15,13 @@ judgement call the harness-checkup skill makes with the user.
 from __future__ import annotations
 
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Awaitable, Callable, Literal
+from typing import Literal
 
-from hypergolic.sandbox.compose import compile_compose
 from hypergolic.harness.project import Project
+from hypergolic.sandbox.compose import compile_compose
 from hypergolic.sandbox.model.egress import EgressMode
 from hypergolic.sandbox.model.sandbox import ProjectSandbox
 

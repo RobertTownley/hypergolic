@@ -1,14 +1,15 @@
 import json
+
 import pytest
 
 from hypergolic.output import (
     CHAT_OUTPUT,
     EDITOR_OUTPUT,
-    Outcome,
-    OutputFormat,
     RESEARCH_OUTPUT,
     REVIEW_OUTPUT,
     TASK_OUTPUT,
+    Outcome,
+    OutputFormat,
     ui,
 )
 
@@ -115,6 +116,11 @@ def test_multi_outcome_schema_requires_only_shared_required_fields():
     assert schema["required"] == ["outcome", "note"]
     assert "when outcome is fail" in schema["properties"]["reason"]["description"]
     assert "when outcome is" not in schema["properties"]["note"]["description"]
+
+
+def test_parse_accepts_a_fenced_json_reply():
+    parsed = REVIEW_OUTPUT.parse('```json\n{"outcome": "approve"}\n```')
+    assert parsed is not None and parsed.outcome == "approve"
 
 
 def test_parse_validates_branch_required_fields():

@@ -14,7 +14,6 @@ from hypergolic.contrib.workflows.optimize_config.states import (
 )
 from hypergolic.harness.primitives.bundles import Workflow
 
-
 optimize_config_workflow = Workflow(
     id="optimize-config",
     name="Optimize Config",

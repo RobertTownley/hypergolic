@@ -16,6 +16,7 @@ from __future__ import annotations
 import shlex
 from pathlib import Path
 
+from hypergolic.git.archive import archive_branch
 from hypergolic.git.commands import run_git_command
 
 #: Repo slots a workspace container may carry.
@@ -53,8 +54,12 @@ def hypergolic_ref(project_id: str, branch: str) -> str:
     return f"refs/hypergolic/{project_id}/{branch}"
 
 
-def delete_hypergolic_ref(project_path: str | Path, scope: str, branch: str) -> None:
+def delete_hypergolic_ref(
+    project_path: str | Path, scope: str, branch: str, *, archive_for: str | None = None,
+) -> None:
     """Best-effort removal of a preserved session ref from a host repo."""
+    if archive_for:
+        archive_branch(project_path, archive_for, hypergolic_ref(scope, branch), branch)
     run_git_command(
         "update-ref",
         "-d",
@@ -186,7 +191,7 @@ def clone_script(
     q = shlex.quote
     tip = q(pin) if pin else "FETCH_HEAD"
     # Split URLs: fetch reads the live host repo, push lands in the
-    # session's quarantine, where the pre-receive hook gates landing.
+    # session's quarantine, where the update hook gates landing.
     wiring = [
         f"git -C {q(workdir)} remote set-url --push origin {q(push_url)}",
         f"git -C {q(workdir)} config branch.{q(branch)}.remote origin",

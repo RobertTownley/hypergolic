@@ -18,14 +18,14 @@ from typing import Any, cast
 
 from anthropic.types import Message, TextBlock, Usage
 
-from hypergolic.enums import ModelTier
-from hypergolic.schemas import Session, WorktreeStatus
 from hypergolic.harness.primitives import (
     OutputSchema,
     Skill,
+    Tool,
     Workflow,
     WorkflowState,
 )
+from hypergolic.schemas import Session, WorktreeStatus
 
 
 def build_app(*, project_id: str = "p-1", set_active: bool = True):
@@ -57,7 +57,7 @@ def build_skill(
     prompt: str | None = None,
     prompt_path: str | None = None,
     children: list[Skill] | None = None,
-    tools: list | None = None,
+    tools: list[Tool] | None = None,
 ) -> Skill:
     """Construct a Skill with sensible defaults."""
     return Skill(
@@ -77,9 +77,10 @@ def build_session(
     project_id: str = "p-1",
     project_path: str = "/tmp/p",
     role: str = "generalist",
-    model_tier: ModelTier = ModelTier.MEDIUM,
+    model: str = "sonnet",
     parent_id: str | None = None,
     dispatch_prompt: str | None = None,
+    conducted_by: str | None = None,
     origin: str | None = None,
     worktree_path: str | None = None,
     worktree_branch: str | None = None,
@@ -94,12 +95,13 @@ def build_session(
     """
     return Session(
         id=sid,
-        model_tier=model_tier,
+        model=model,
         project_id=project_id,
         project_path=project_path,
         role=role,
         parent_id=parent_id,
         dispatch_prompt=dispatch_prompt,
+        conducted_by=conducted_by,
         origin=origin,
         worktree_path=worktree_path or f"/tmp/hg-test-wt/{sid}",
         worktree_branch=worktree_branch or f"{base_branch}-{sid}",

@@ -27,8 +27,7 @@ Field-resolution rules:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal, Union
-
+from typing import Any, Literal
 
 # ─── Block primitives ──────────────────────────────────────────────
 
@@ -84,7 +83,7 @@ class ForEachBlock:
     """
 
     field: str
-    template: list["Block"] = field(default_factory=list)
+    template: list[Block] = field(default_factory=list)
     item_heading: str | None = None
     label: str | None = None
     separator: Literal["divider", "gap", "none"] = "divider"
@@ -92,7 +91,7 @@ class ForEachBlock:
     type: Literal["for_each"] = "for_each"
 
 
-Block = Union[CodeBlock, MarkdownBlock, TextBlock, BadgeBlock, ForEachBlock]
+Block = CodeBlock | MarkdownBlock | TextBlock | BadgeBlock | ForEachBlock
 
 
 @dataclass

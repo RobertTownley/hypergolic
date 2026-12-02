@@ -6,7 +6,7 @@ import { selectJumpToSessionId } from "@/store/selectors";
 import { selectWorkingHours } from "@/store/uiSlice";
 import { isWithinWorkingHours } from "@/utils/workingHours";
 import { NEW_SESSION_EVENT, JUMP_TO_SESSION_EVENT, FOCUS_CHAT_EVENT } from "@/hooks/useKeyboardShortcuts";
-import type { ModelTier, Session } from "@/types/api";
+import type { Session } from "@/types/api";
 
 export function useSessionList() {
   const { projectId: activeProjectId } = useActiveProject();
@@ -69,7 +69,7 @@ export function useSessionList() {
   const handleNewSession = async (
     projectId: string,
     baseBranch: string,
-    modelTier: ModelTier,
+    model: string,
     role: string,
   ) => {
     if (activeSessionId && activeMessageCount === 0) {
@@ -77,7 +77,7 @@ export function useSessionList() {
       if (
         active &&
         active.project_id === projectId &&
-        active.model_tier === modelTier &&
+        active.model === model &&
         active.role === role &&
         (active.base_branch ?? null) === baseBranch
       ) {
@@ -88,7 +88,7 @@ export function useSessionList() {
       }
     }
     setShowModal(false);
-    await createSession(projectId, baseBranch, modelTier, role);
+    await createSession(projectId, baseBranch, model, role);
   };
 
   const handleSelectSession = (id: string) => {

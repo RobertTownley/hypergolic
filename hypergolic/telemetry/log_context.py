@@ -15,12 +15,12 @@ from contextvars import ContextVar
 
 from opentelemetry import trace
 
-_fields: ContextVar[dict[str, str]] = ContextVar("hypergolic_log_context", default={})
+_fields: ContextVar[dict[str, str]] = ContextVar("hypergolic_log_context")
 
 
 @contextmanager
 def log_context(**fields: str) -> Generator[None]:
-    token = _fields.set({**_fields.get(), **fields})
+    token = _fields.set({**_fields.get({}), **fields})
     try:
         yield
     finally:
@@ -33,7 +33,7 @@ class ContextFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         if hasattr(record, "hg_context"):
             return True
-        fields = dict(_fields.get())
+        fields = dict(_fields.get({}))
         span = trace.get_current_span().get_span_context()
         if span.is_valid:
             fields["trace_id"] = format(span.trace_id, "032x")

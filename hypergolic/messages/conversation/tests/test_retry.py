@@ -9,7 +9,6 @@ from anthropic import APIStatusError, BadRequestError
 from anthropic.types import Message, MessageParam
 from botocore.exceptions import TokenRetrievalError
 
-from hypergolic.enums import ModelTier
 from hypergolic.messages.conversation.retry import (
     RETRYABLE_EXCEPTIONS,
     _is_retryable_status,
@@ -92,8 +91,8 @@ def test_retryability_classification():
     assert _is_retryable_status(APIStatusError(message="x", response=MagicMock(status_code=504), body=None))
     assert not _is_retryable_status(APIStatusError(message="x", response=MagicMock(status_code=403), body=None))
     # Mid-stream stalls and connection resets must be retryable (regression guards).
-    assert issubclass(httpx2.ReadTimeout, tuple(RETRYABLE_EXCEPTIONS))  # type: ignore[arg-type]
-    assert issubclass(httpx2.RemoteProtocolError, tuple(RETRYABLE_EXCEPTIONS))  # type: ignore[arg-type]
+    assert issubclass(httpx2.ReadTimeout, tuple(RETRYABLE_EXCEPTIONS))
+    assert issubclass(httpx2.RemoteProtocolError, tuple(RETRYABLE_EXCEPTIONS))
 
 
 @pytest.mark.parametrize("exc", [
@@ -213,15 +212,13 @@ async def test_request_adds_no_text_after_the_breakpoint(broadcast):
 
 
 @contextmanager
-def _bedrock_env(**overrides):
-    """Patch retry's provider resolution to simulate a Bedrock tier."""
-    defaults = {
-        "uses_aws_auth": lambda tier: True,
-        "bedrock_profile_for_tier": lambda tier: "rr-nonprod",
-    }
-    defaults.update(overrides)
+def _bedrock_env(client=None, **overrides):
+    """Patch retry's provider resolution to simulate a Bedrock provider."""
+    provider = MagicMock(uses_aws_auth=True, sso_profile="rr-nonprod")
+    provider.client.return_value = client
     with ExitStack() as stack:
-        for name, value in defaults.items():
+        stack.enter_context(patch(f"{RETRY}._provider", lambda session: provider))
+        for name, value in overrides.items():
             stack.enter_context(patch(f"{RETRY}.{name}", value))
         yield
 
@@ -243,7 +240,7 @@ async def test_stream_response_recovers_from_expired_sso(broadcast):
     with _bedrock_env(
         attempt_sso_login=login,
         reset_client_cache=reset,
-        client_for_tier=lambda tier: fresh_client,
+        client=fresh_client,
     ):
         assert await _run_stream(dead_client, broadcast) is final
     login.assert_awaited_once_with("rr-nonprod")
@@ -259,7 +256,7 @@ async def test_stream_response_raises_actionable_error_when_login_fails(broadcas
 
 
 async def test_stream_response_ignores_sso_plumbing_off_bedrock(broadcast):
-    """Anthropic-provider tiers must never probe SSO or resolve profiles."""
+    """Anthropic-provider models must never probe SSO or resolve profiles."""
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
     ensure = AsyncMock()
     with patch(f"{RETRY}.ensure_sso_session", ensure):
@@ -275,16 +272,16 @@ def _bad_request(message: str) -> Exception:
     )
 
 
-async def test_thinking_config_by_tier(broadcast):
-    """Non-low tiers request adaptive thinking with visible summaries; LOW omits it."""
+async def test_thinking_config_by_model(broadcast):
+    """Adaptive-thinking models request visible summaries; haiku omits it."""
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
-    await _run_stream(client, broadcast)  # MEDIUM tier
+    await _run_stream(client, broadcast)
     assert client.messages.stream.call_args.kwargs["thinking"] == {
         "type": "adaptive", "display": "summarized",
     }
 
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
-    low = build_session(sid="s1", project_id="p1", project_path="/tmp/p", model_tier=ModelTier.LOW)
+    low = build_session(sid="s1", project_id="p1", project_path="/tmp/p", model="haiku")
     await _run_stream(client, broadcast, session=low)
     assert "thinking" not in client.messages.stream.call_args.kwargs
 

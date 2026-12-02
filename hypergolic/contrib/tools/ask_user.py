@@ -7,7 +7,7 @@ to its conductor, which plays the user.
 """
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import Field
 
@@ -23,7 +23,7 @@ from hypergolic.tools.approval import ApprovalRequest
 MAX_OPTIONS = 4
 
 
-class Recipient(str, Enum):
+class Recipient(StrEnum):
     PARENT = "parent"
     USER = "user"
 
@@ -40,10 +40,10 @@ class AskUserInput(InputSchema):
 
 
 def _problem(inp: AskUserInput, ctx: ToolContext) -> str | None:
-    child = ctx.session.parent_id is not None
-    if child and inp.to is None:
+    dispatched = ctx.session.is_dispatched()
+    if dispatched and inp.to is None:
         return "child sessions must pass --to parent or --to user"
-    if not child and inp.to is not None:
+    if not dispatched and inp.to is not None:
         return "--to is for child sessions; a top-level session always asks the user"
     if inp.to is Recipient.PARENT and not approval_delegate.can_delegate(ctx.session.id):
         return "your parent session isn't waiting on you; ask with --to user"

@@ -2,13 +2,13 @@
 
 
 
+from hypergolic.harness.app.core import App
 from hypergolic.harness.app.onboarding import (
+    PROMPTS_DIR,
     get_builtin_harness_project,
     harness_prompt_fn,
 )
-from hypergolic.harness.app.core import App
 from hypergolic.harness.project import Project
-from hypergolic.harness.app.onboarding import PROMPTS_DIR
 
 
 def test_get_builtin_harness_project_returns_project():

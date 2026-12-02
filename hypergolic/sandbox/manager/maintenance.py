@@ -3,24 +3,22 @@ import logging
 import time
 from collections.abc import Sequence
 
-
-from hypergolic.sandbox.manager import docker
-from hypergolic.sandbox.manager import sandbox_rows
-from hypergolic.sessions.status import session_ended
+from hypergolic.sandbox.manager import docker, sandbox_rows
+from hypergolic.sandbox.manager.converge import BUILD_TIMEOUT_SECONDS
 from hypergolic.sandbox.manager.provisioning import (
     _compose_project_name,
     config_declares_build,
 )
-from hypergolic.sandbox.manager.converge import BUILD_TIMEOUT_SECONDS
 from hypergolic.sandbox.manager.reap import (
     _has_authoritative_db,
-    reap_orphans,
     reap_orphaned_session_dirs,
+    reap_orphans,
 )
 from hypergolic.sandbox.manager.types import SandboxError
-from hypergolic.telemetry.tracing import root_span, tracer
 from hypergolic.sandbox.model.sandbox import ProjectSandbox
 from hypergolic.sandbox.tool import write_compose
+from hypergolic.sessions.status import session_ended
+from hypergolic.telemetry.tracing import root_span, tracer
 
 logger = logging.getLogger(__name__)
 

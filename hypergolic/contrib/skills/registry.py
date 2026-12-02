@@ -1,14 +1,14 @@
 from hypergolic.contrib import contrib_path
-from hypergolic.contrib.tools.history import history_tool
-from hypergolic.contrib.tools.mcp_command import mcp_command
 from hypergolic.contrib.tools.git_sync import git_fetch_tool, git_sync_tool
+from hypergolic.contrib.tools.history import history_tool
 from hypergolic.contrib.tools.host_resources import host_resources_skill
+from hypergolic.contrib.tools.mcp_command import mcp_command
 from hypergolic.contrib.tools.pull_request import pull_request_tool
 from hypergolic.contrib.tools.readiness import readiness_probes_tool
-from hypergolic.contrib.tools.review import ReviewTool
-from hypergolic.contrib.tools.traces import traces_tool
 from hypergolic.contrib.tools.registry import HARNESS_ENGINEER_TOOLS
+from hypergolic.contrib.tools.review import ReviewTool
 from hypergolic.contrib.tools.server import server_doctor_tool, server_logs_tool
+from hypergolic.contrib.tools.traces import traces_tool
 from hypergolic.harness.primitives.bundles import Skill
 
 harness_mcp_skill = Skill(
@@ -241,6 +241,15 @@ images_skill = Skill(
     name="Images",
     description="Look at an image in the sandbox (screenshot, plot, render) by attaching it to your tool result",
     prompt_path=contrib_path("prompts/skills/images.md"),
+)
+
+host_skill = Skill(
+    id="host",
+    tags=["host", "unsandboxed", "outside-sandbox", "outside-container", "host_cmd", "copy", "move",
+        "run-script", "mac", "keychain"],
+    name="Host",
+    description="Activate when a task needs the user's host machine: commands, scripts, or moving files out of the sandbox",
+    prompt_path=contrib_path("prompts/skills/host.md"),
 )
 
 git_skill = Skill(

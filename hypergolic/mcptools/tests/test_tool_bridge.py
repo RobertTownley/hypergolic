@@ -6,14 +6,15 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from mcp.types import Tool as MCPTool
+from pydantic import ValidationError
 
+from hypergolic.mcptools.json_schema import python_type_for
 from hypergolic.mcptools.tool_bridge import (
     _build_mcp_input_model,
     build_mcp_tool,
-    get_mcp_tools_for_session,
     command_id,
+    get_mcp_tools_for_session,
 )
-from hypergolic.mcptools.json_schema import python_type_for
 
 
 def _mcp_tool(name: str, schema: dict[str, Any]) -> MCPTool:
@@ -114,7 +115,7 @@ def test_build_input_model_required_string():
     }
     model = _build_mcp_input_model("srv", _mcp_tool("t", schema))
     assert model.model_validate({"name": "hi"}).model_dump() == {"name": "hi"}
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         model()
 
 
@@ -136,7 +137,7 @@ def test_build_input_model_reserved_field_name_aliased():
         "required": ["model_config"],
     }
     model = _build_mcp_input_model("srv", _mcp_tool("t", schema))
-    instance = model(**{"model_config": "cfg"})
+    instance = model.model_validate({"model_config": "cfg"})
     assert getattr(instance, "field_model_config") == "cfg"
 
 
@@ -219,7 +220,7 @@ async def test_run_omits_arguments_the_caller_did_not_give():
     }
     tool = build_mcp_tool("wiki", MCPTool(name="search", description="d", input_schema=schema))
     with patch("hypergolic.mcptools.tool_bridge.execute_mcp_tool") as execute:
-        execute.return_value = SimpleNamespace(is_error=False, iter_text_blocks=lambda: [])
+        execute.return_value = SimpleNamespace(is_error=False, iter_text_blocks=list)
         assert tool.run is not None
         await tool.run(cast(Any, tool.input_schema)(query="q"), cast(Any, None))
     assert execute.call_args.args[2] == {"query": "q"}

@@ -8,7 +8,8 @@ human attaches from the UI names a file the agent can open and edit.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from hypergolic.harness.app.lookup import all_workflows, unique_workflows
 from hypergolic.harness.catalog.collect.projects import add_project

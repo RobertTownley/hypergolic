@@ -1,15 +1,17 @@
 import { useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { loadSessionContext } from "@/store/sessionsSlice";
-import { selectPricing } from "@/store/uiSlice";
-import type { Pricing } from "@/api/system";
+import { modelLabel, selectModels } from "@/store/uiSlice";
+import type { ModelInfo, Pricing } from "@/api/system";
 import { fetchSessionPrompt, fetchSessionSkills } from "@/api/sessions";
 import type { PromptPartInfo, SkillInfo, Session } from "@/types/api";
 import type { TokenTotals, ChildSessionCost } from "@/modals/TokenCostModal";
 
 const EMPTY: string[] = [];
 
-function computeTokenTotals(messages: { usage?: { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number } | null }[], modelTier: string, rates: Pricing | undefined): TokenTotals {
+type UsageMessage = { usage?: { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number } | null };
+
+function computeTokenTotals(messages: UsageMessage[], label: string, rates: Pricing | undefined): TokenTotals {
   let inputTokens = 0;
   let outputTokens = 0;
   let cacheCreation = 0;
@@ -33,8 +35,13 @@ function computeTokenTotals(messages: { usage?: { input_tokens?: number; output_
   return {
     inputTokens, outputTokens, cacheCreation, cacheRead,
     inputCost, outputCost, cacheWriteCost, cacheReadCost, totalCost,
-    modelTier,
+    modelLabel: label,
   };
+}
+
+export function sessionTotals(messages: UsageMessage[], model: string, models: ModelInfo[]): TokenTotals {
+  const rates = models.find((m) => m.key === model)?.pricing;
+  return computeTokenTotals(messages, modelLabel(models, model), rates);
 }
 
 export function useTokenTotals() {
@@ -42,20 +49,19 @@ export function useTokenTotals() {
   const messages = useAppSelector(
     (s) => (activeSessionId ? s.messages.bySessionId[activeSessionId] : undefined) ?? [],
   );
-  const modelTier = useAppSelector(
-    (s) => (activeSessionId ? s.sessions.entities[activeSessionId]?.model_tier : undefined) ?? "High",
+  const model = useAppSelector(
+    (s) => (activeSessionId ? s.sessions.entities[activeSessionId]?.model : undefined) ?? "",
   );
+  const models = useAppSelector(selectModels);
 
-  const pricing = useAppSelector(selectPricing);
-
-  return useMemo(() => computeTokenTotals(messages, modelTier, pricing[modelTier]), [messages, modelTier, pricing]);
+  return useMemo(() => sessionTotals(messages, model, models), [messages, model, models]);
 }
 
 export function useChildSessionCosts(): { childCosts: ChildSessionCost[]; totalChildCost: number } {
   const activeSessionId = useAppSelector((s) => s.sessions.activeSessionId);
   const entities = useAppSelector((s) => s.sessions.entities);
   const messagesBySessionId = useAppSelector((s) => s.messages.bySessionId);
-  const pricing = useAppSelector(selectPricing);
+  const models = useAppSelector(selectModels);
 
   return useMemo(() => {
     if (!activeSessionId) return { childCosts: [], totalChildCost: 0 };
@@ -67,14 +73,13 @@ export function useChildSessionCosts(): { childCosts: ChildSessionCost[]; totalC
       const typedSession = session as Session | undefined;
       if (typedSession?.parent_id !== activeSessionId) continue;
       const messages = messagesBySessionId[sessionId] ?? [];
-      const modelTier = typedSession.model_tier ?? "High";
-      const totals = computeTokenTotals(messages, modelTier, pricing[modelTier]);
-      childCosts.push({ sessionId, modelTier, totals });
+      const totals = sessionTotals(messages, typedSession.model, models);
+      childCosts.push({ sessionId, modelLabel: totals.modelLabel, totals });
       totalChildCost += totals.totalCost;
     }
 
     return { childCosts, totalChildCost };
-  }, [activeSessionId, entities, messagesBySessionId, pricing]);
+  }, [activeSessionId, entities, messagesBySessionId, models]);
 }
 
 export function useSkills() {

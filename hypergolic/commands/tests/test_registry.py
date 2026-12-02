@@ -5,10 +5,10 @@ from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.approval import ApprovalContext, always
 from hypergolic.harness.primitives.bundles import Role
-from hypergolic.output import CHAT_OUTPUT
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
+from hypergolic.output import CHAT_OUTPUT
 from tests._factories import build_session, build_skill, commands_for
 from tests.conftest import make_project, make_session
 
@@ -143,3 +143,51 @@ def test_a_co_named_tools_own_guidance_survives_the_skill_prompt():
 def test_the_shell_is_the_wire_tool_and_never_a_command():
     _app_with()
     assert SHELL_COMMAND_ID not in commands_for(_session())
+
+
+def _dispatching_app(**limits) -> App:
+    app = App(**limits)
+    app.register_role(Role(
+        id="generalist", name="G", prompt="t", output_format=CHAT_OUTPUT, dispatch_targets=["generalist"],
+    ))
+    return app
+
+
+def test_a_conducted_session_restarts_the_dispatch_depth(monkeypatch):
+    from hypergolic.commands.registry import can_dispatch
+
+    app = _dispatching_app(max_dispatch_depth=2)
+    conductor = build_session("cond", role="generalist")
+    replay = build_session("replay", role="generalist", parent_id="cond", conducted_by="cond")
+    child = build_session("child", role="generalist", parent_id="replay")
+    rows = {s.id: s for s in (conductor, replay, child)}
+    monkeypatch.setattr("hypergolic.sessions.operations.load_session", rows.__getitem__)
+
+    assert [can_dispatch(app, s) for s in (conductor, replay, child)] == [True, True, False]
+
+
+def test_nested_conducting_stops_at_the_chain_depth_cap(monkeypatch):
+    from hypergolic.commands.registry import can_dispatch
+
+    app = _dispatching_app(max_dispatch_depth=3, max_chain_depth=4)
+    sessions = [build_session("s0", role="generalist")]
+    for i in range(1, 5):
+        sessions.append(build_session(f"s{i}", role="generalist", parent_id=f"s{i-1}", conducted_by=f"s{i-1}"))
+    rows = {s.id: s for s in sessions}
+    monkeypatch.setattr("hypergolic.sessions.operations.load_session", rows.__getitem__)
+
+    assert [can_dispatch(app, s) for s in sessions] == [True, True, True, False, False]
+
+
+def test_a_parent_that_fails_to_load_still_counts(monkeypatch):
+    from hypergolic.commands.registry import can_dispatch
+
+    app = _dispatching_app(max_dispatch_depth=2)
+    child = build_session("child", role="generalist", parent_id="gone")
+
+    def missing(_sid):
+        raise LookupError
+
+    monkeypatch.setattr("hypergolic.sessions.operations.load_session", missing)
+
+    assert not can_dispatch(app, child)

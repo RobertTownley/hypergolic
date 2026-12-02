@@ -2,10 +2,10 @@ import ast
 
 import typer
 from rich.console import Console
-from hypergolic.config.settings import HARNESS_DIR
-from hypergolic.git.worktree_doctor import reconcile_worktrees
-from hypergolic.config.settings import settings
+
+from hypergolic.config.settings import HARNESS_DIR, settings
 from hypergolic.db import container as db_container
+from hypergolic.git.worktree_doctor import reconcile_worktrees
 from hypergolic.system.docker import ContainerError
 
 console = Console()

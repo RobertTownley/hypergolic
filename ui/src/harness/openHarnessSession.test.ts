@@ -58,7 +58,7 @@ describe("openHarnessSession", () => {
     await openHarnessSession(store.dispatch);
 
     expect(fetchProjectBranches).toHaveBeenCalledWith(HARNESS_PROJECT_ID);
-    expect(createSession).toHaveBeenCalledWith(HARNESS_PROJECT_ID, "main", "High", "generalist");
+    expect(createSession).toHaveBeenCalledWith(HARNESS_PROJECT_ID, "main", undefined, "generalist");
     // setActiveSession must be dispatched with the new session id — the
     // derived selectActiveProjectId picks up the project from it.
     expect(store.getState().sessions.activeSessionId).toBe("new-session");

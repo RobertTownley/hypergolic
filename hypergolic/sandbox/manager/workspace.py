@@ -5,6 +5,7 @@ from hypergolic.sandbox.manager import sandbox_rows
 from hypergolic.sandbox.manager.repo_report import RepoProvisionError
 from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID
 
+
 def host_git_identity() -> tuple[str, str]:
     name = run_git_command("config", "--get", "user.name").stdout.strip()
     email = run_git_command("config", "--get", "user.email").stdout.strip()

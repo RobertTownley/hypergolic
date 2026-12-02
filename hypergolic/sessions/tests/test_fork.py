@@ -4,6 +4,7 @@ from hypergolic.messages import message_rows
 from hypergolic.sessions.operations import clear_session_worktree_fields, fork_session
 from tests.conftest import make_message, make_project, make_session
 
+
 def _seed_conversation(sid: str) -> None:
     make_message(sid, "user", "first")
     make_message(sid, "assistant", "reply", model="m1", stop_reason="end_turn", usage={"input_tokens": 5})

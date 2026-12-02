@@ -16,8 +16,8 @@ from tests.helpers.git import FakeGit
 
 
 def _request(host_repo: Path = Path("/tmp/p")) -> LandRequest:
-    from tests.conftest import make_project
     from hypergolic.harness.app.state import get_app
+    from tests.conftest import make_project
 
     make_project("proj", "P", str(host_repo))
     session = build_session(sid="R1", project_id="proj", project_path=str(host_repo))
@@ -172,3 +172,4 @@ async def test_user_approval_carries_the_candidate_span():
     assert args["sha"] == req.candidate
     assert args["base_sha"] == req.base_sha
     assert args["branch"] == req.slot.base_branch
+    assert not seen["request"].conducted

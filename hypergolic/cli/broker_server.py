@@ -32,14 +32,14 @@ class _NoSignalServer(uvicorn.Server):
     """Ctrl-C belongs to the CLI turn, not the broker."""
 
     @contextlib.contextmanager
-    def capture_signals(self) -> Generator[None, None, None]:
+    def capture_signals(self) -> Generator[None]:
         yield
 
 
 @dataclass
 class RunningBroker:
     server: uvicorn.Server
-    task: asyncio.Task
+    task: asyncio.Task[None]
     port: int
 
     async def stop(self) -> None:

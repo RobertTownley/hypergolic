@@ -97,7 +97,7 @@ try:
                 sys.exit(frame["code"])
 except SystemExit:
     raise
-except Exception as exc:  # noqa: BLE001 - any transport failure must be visible
+except Exception as exc:
     print(f"{NAME}: broker unreachable: {exc}", file=sys.stderr)
     sys.exit(EX_SOFTWARE)
 

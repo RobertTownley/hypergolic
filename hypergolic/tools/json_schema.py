@@ -16,20 +16,26 @@ Transforms 3 and 4 are pure token-efficiency wins validated against Anthropic
 
 from __future__ import annotations
 
+from hypergolic.json_types import JsonObject, JsonValue
 
-def resolve_refs(schema: dict) -> None:
+
+def resolve_refs(schema: JsonObject) -> None:
     """Inline ``$ref`` references and drop ``$defs`` from the schema."""
     defs = schema.get("$defs", {})
-    if not defs:
+    if not isinstance(defs, dict) or not defs:
         return
 
-    def _resolve(node: dict) -> dict:
-        if "$ref" in node:
-            ref_path = node["$ref"]  # e.g. "#/$defs/SkillIdEnum"
+    def _resolve(node: JsonObject) -> JsonObject:
+        ref_path = node.get("$ref")
+        if isinstance(ref_path, str):
             parts = ref_path.lstrip("#/").split("/")
-            resolved = defs
+            resolved: JsonValue = defs
             for part in parts[1:]:  # skip "$defs" prefix
+                if not isinstance(resolved, dict):
+                    raise TypeError(f"unresolvable $ref {ref_path!r}")
                 resolved = resolved[part]
+            if not isinstance(resolved, dict):
+                raise TypeError(f"unresolvable $ref {ref_path!r}")
             return dict(resolved)
         for key, value in list(node.items()):
             if isinstance(value, dict):
@@ -45,7 +51,7 @@ def resolve_refs(schema: dict) -> None:
     schema.pop("$defs", None)
 
 
-def strip_schema_noise(schema: dict) -> None:
+def strip_schema_noise(schema: JsonObject) -> None:
     """Resolve refs, drop ``title`` and ``additionalProperties``.
 
     Applied recursively. Safe to call on any JSON-schema fragment. The
@@ -56,7 +62,7 @@ def strip_schema_noise(schema: dict) -> None:
     _strip_noise(schema)
 
 
-def _strip_noise(schema: dict) -> None:
+def _strip_noise(schema: JsonObject) -> None:
     schema.pop("title", None)
     if schema.get("description") == "":
         schema.pop("description")
@@ -75,7 +81,7 @@ def _strip_noise(schema: dict) -> None:
                     _strip_noise(item)
 
 
-def collapse_nullable_anyof(schema: dict) -> None:
+def collapse_nullable_anyof(schema: JsonObject) -> None:
     """Collapse ``anyOf: [{type: T}, {type: null}]`` into ``type: [T, null]``.
 
     Pydantic emits ``Optional[X]`` as ``anyOf: [{type: X}, {type: null}]``. The
@@ -88,15 +94,15 @@ def collapse_nullable_anyof(schema: dict) -> None:
     preserved.
     """
     any_of = schema.get("anyOf")
+    branches = [b for b in any_of if isinstance(b, dict)] if isinstance(any_of, list) else []
     if (
         isinstance(any_of, list)
         and len(any_of) == 2
-        and all(isinstance(b, dict) for b in any_of)
-        and all(set(b.keys()) == {"type"} for b in any_of)
-        and all(isinstance(b["type"], str) for b in any_of)
+        and len(branches) == 2
+        and all(set(b.keys()) == {"type"} for b in branches)
     ):
-        types = [b["type"] for b in any_of]
-        if "null" in types:
+        types = [t for b in branches if isinstance(t := b["type"], str)]
+        if len(types) == 2 and "null" in types:
             non_null = next(t for t in types if t != "null")
             schema.pop("anyOf")
             schema["type"] = [non_null, "null"]
@@ -110,7 +116,7 @@ def collapse_nullable_anyof(schema: dict) -> None:
                     collapse_nullable_anyof(item)
 
 
-def drop_default_null(schema: dict) -> None:
+def drop_default_null(schema: JsonObject) -> None:
     """Remove ``default: null`` where the field is already nullable.
 
     For ``Optional[X] = None``, Pydantic emits both a nullable type AND
@@ -140,7 +146,7 @@ def drop_default_null(schema: dict) -> None:
                     drop_default_null(item)
 
 
-def optimize_schema(schema: dict) -> None:
+def optimize_schema(schema: JsonObject) -> None:
     """Apply the full pipeline used when sending tool schemas to the model."""
     strip_schema_noise(schema)
     collapse_nullable_anyof(schema)

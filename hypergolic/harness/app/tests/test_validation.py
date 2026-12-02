@@ -3,16 +3,23 @@
 
 import pytest
 
+from hypergolic.config.models import Model, Pricing
+from hypergolic.gates.model import AgenticReview, Parallel
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.validation import (
     _collect_all_skills,
     _detect_skill_cycles,
     validate_app,
 )
-from hypergolic.harness.primitives.bundles import OutputSchema, Role, Workflow, WorkflowState
-from hypergolic.output import CHAT_OUTPUT
+from hypergolic.harness.primitives.bundles import (
+    OutputSchema,
+    Role,
+    Workflow,
+    WorkflowState,
+)
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
+from hypergolic.output import CHAT_OUTPUT
 from tests._factories import build_skill as _skill
 
 
@@ -203,3 +210,26 @@ def test_validate_different_instances_same_id_on_app_and_role_is_not_duplicate()
     app.register_skill(_skill("shared"))
     errors = validate_app(app)
     assert not any("Duplicate skill ID" in e for e in errors)
+
+
+def test_validate_reports_missing_model_prompt_path(tmp_path):
+    missing = tmp_path / "nope.md"
+    model = Model(
+        key="m", label="M", id="m-1", prompt_path=str(missing),
+        pricing=Pricing(input=1.0, output=1.0, cache_write=1.0, cache_read=1.0),
+    )
+    app = App(models=[model], default_model="m", utility_model="m")
+    app.register_role(Role(id="generalist", name="Generalist", prompt="test", output_format=CHAT_OUTPUT))
+    assert f"Model 'm' prompt_path not found: {missing}" in validate_app(app)
+
+
+def test_validate_reports_unknown_agentic_review_model(tmp_path):
+    app = _app()
+    app.harness_merge_gates = [AgenticReview(model="ultra")]
+    app.register_project(_project(str(tmp_path), merge_gates=[
+        Parallel(AgenticReview(model="opus"), AgenticReview(model="mega")),
+    ]))
+    errors = validate_app(app)
+    assert "AgenticReview model 'ultra' is not a configured model" in errors
+    assert "AgenticReview model 'mega' is not a configured model" in errors
+    assert not any("'opus'" in e for e in errors)

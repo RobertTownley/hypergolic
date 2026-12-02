@@ -16,6 +16,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import PurePosixPath
 
 from hypergolic.attachments.processing import process_image
+from hypergolic.json_types import JsonObject
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +34,7 @@ _MEDIA_TYPES = {
 FetchFile = Callable[[str], Awaitable[bytes]]
 
 
-async def extract_image_blocks(stdout: str, fetch: FetchFile) -> tuple[str, list[dict]]:
+async def extract_image_blocks(stdout: str, fetch: FetchFile) -> tuple[str, list[JsonObject]]:
     """Replace sentinel lines in *stdout* with notes; return image blocks.
 
     Failures degrade to an inline note rather than failing the exec: the
@@ -42,7 +43,7 @@ async def extract_image_blocks(stdout: str, fetch: FetchFile) -> tuple[str, list
     if SENTINEL not in stdout:
         return stdout, []
 
-    blocks: list[dict] = []
+    blocks: list[JsonObject] = []
     out_lines: list[str] = []
     for line in stdout.splitlines():
         stripped = line.strip()
@@ -56,7 +57,7 @@ async def extract_image_blocks(stdout: str, fetch: FetchFile) -> tuple[str, list
     return "\n".join(out_lines) + tail, blocks
 
 
-async def _attach(path: str, blocks: list[dict], fetch: FetchFile) -> str:
+async def _attach(path: str, blocks: list[JsonObject], fetch: FetchFile) -> str:
     if len(blocks) >= MAX_IMAGES:
         return f"[image {path}: skipped, max {MAX_IMAGES} images per command]"
     media_type = _MEDIA_TYPES.get(PurePosixPath(path).suffix.lower())
@@ -65,7 +66,7 @@ async def _attach(path: str, blocks: list[dict], fetch: FetchFile) -> str:
     try:
         data = await fetch(path)
         encoded, media_type = process_image(data, media_type)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         logger.warning("Image attach failed for %s", path, exc_info=True)
         return f"[image {path}: {e}]"
     blocks.append({

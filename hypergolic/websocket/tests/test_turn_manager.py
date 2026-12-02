@@ -104,8 +104,7 @@ async def test_cancel_turn_cooperative_exit():
     tm = TurnManager()
 
     async def cooperative_coro(cancel_event: asyncio.Event) -> None:
-        while not cancel_event.is_set():
-            await asyncio.sleep(0.01)
+        await cancel_event.wait()
 
     tm.start_turn("s1", cooperative_coro)
     await tm.cancel_existing_turn("s1")

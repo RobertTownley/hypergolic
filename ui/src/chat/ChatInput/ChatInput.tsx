@@ -1,5 +1,5 @@
 import { ArrowUpIcon, GitBranchIcon, PaperclipIcon, XIcon } from "lucide-react";
-import type { ContentBlock, ModelTier } from "@/types/api";
+import type { ContentBlock } from "@/types/api";
 import { ImageModal } from "@/modals/ImageModal";
 import { CodeSelectionModal } from "@/modals/CodeSelectionModal";
 import { SlashMenu } from "./SlashMenu";
@@ -9,7 +9,7 @@ import styles from "./ChatInput.module.css";
 
 interface ChatInputProps {
   sessionId: string;
-  onSend: (message: string, modelTier: ModelTier, contentBlocks?: ContentBlock[], workflowId?: string) => void;
+  onSend: (message: string, contentBlocks?: ContentBlock[], workflowId?: string) => void;
   streaming: boolean;
 }
 

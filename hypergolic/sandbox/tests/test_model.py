@@ -2,8 +2,8 @@
 
 import pytest
 
-from hypergolic.sandbox.exec_env import server_port
 from hypergolic.sandbox.compose import compile_compose, render_squid_conf
+from hypergolic.sandbox.exec_env import server_port
 from hypergolic.sandbox.model.containers import (
     Container,
     Healthcheck,
@@ -16,8 +16,8 @@ from hypergolic.sandbox.model.containers import (
 from hypergolic.sandbox.model.egress import Egress, EgressMode
 from hypergolic.sandbox.model.sandbox import (
     DEFAULT_SANDBOX_ID,
-    ProjectSandbox,
     REQUIRED_BUILD_STEPS,
+    ProjectSandbox,
     default_sandbox,
 )
 

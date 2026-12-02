@@ -14,6 +14,10 @@ import uiReducer, {
   showForkNotice,
   dismissForkNotice,
   selectForkNotice,
+  loadSystemConfig,
+  modelLabel,
+  selectDefaultModel,
+  selectModelInfo,
 } from "./uiSlice";
 import type { CodeSelection } from "@/types/api";
 import { setActiveSession, concludeSession } from "./sessionsSlice";
@@ -25,10 +29,9 @@ const initialState = {
   drafts: {},
   concludeDrafts: {},
   mountedTerminalSessions: [] as string[],
-  defaultModelTier: null,
+  models: [],
   truncationThreshold: null,
   workingHours: null,
-  pricing: {},
   ledgerMode: "trace" as const,
   forkNotice: null,
 };
@@ -46,6 +49,33 @@ const sampleSelection: CodeSelection = {
 function addSelection(state: UiState, sessionId: string, filePath = sampleSelection.filePath): UiState {
   return uiReducer(state, addDraftCodeSelection({ sessionId, selection: { ...sampleSelection, filePath } }));
 }
+
+const pricing = { input: 3, output: 15, cache_write: 3.75, cache_read: 0.3 };
+const models = [
+  { key: "sonnet", label: "Claude Sonnet", provider: "Anthropic", pricing, is_default: false },
+  { key: "opus", label: "Claude Opus", provider: "Bedrock", pricing, is_default: true },
+];
+
+describe("uiSlice models", () => {
+  it("stores the configured models and resolves the default", () => {
+    const state = uiReducer(
+      initialState,
+      loadSystemConfig.fulfilled({ models, truncate_token_threshold: 1, working_hours: null }, "req"),
+    );
+    expect(selectDefaultModel({ ui: state })).toBe("opus");
+    expect(selectModelInfo({ ui: state }, "sonnet")?.provider).toBe("Anthropic");
+    expect(selectModelInfo({ ui: state }, "gone")).toBeUndefined();
+  });
+
+  it("has no default before config loads", () => {
+    expect(selectDefaultModel({ ui: initialState })).toBeNull();
+  });
+
+  it("labels a model, falling back to its key", () => {
+    expect(modelLabel(models, "opus")).toBe("Claude Opus");
+    expect(modelLabel(models, "retired")).toBe("retired");
+  });
+});
 
 describe("uiSlice", () => {
   it("should return the initial state", () => {

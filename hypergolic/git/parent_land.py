@@ -24,7 +24,12 @@ import shlex
 from dataclasses import dataclass, replace
 
 from hypergolic.git.commands import async_run_git_command
-from hypergolic.git.sandbox_integrate import SandboxGitError, app_slot, exec_repo_git, refresh_slot_ref
+from hypergolic.git.sandbox_integrate import (
+    SandboxGitError,
+    app_slot,
+    exec_repo_git,
+    refresh_slot_ref,
+)
 from hypergolic.harness.project import Project
 from hypergolic.schemas import Session
 

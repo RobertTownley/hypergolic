@@ -2,10 +2,21 @@ import json
 
 import httpx2
 import pytest
-from anthropic import APIConnectionError, APIStatusError, BadRequestError, RateLimitError
+from anthropic import (
+    APIConnectionError,
+    APIStatusError,
+    BadRequestError,
+    RateLimitError,
+)
 
 from hypergolic.gemini.client import AsyncGemini
-from hypergolic.gemini.wire import SIGNATURE_PREFIX, UNSIGNED_THOUGHT, Accumulator, request_body, status_error
+from hypergolic.gemini.wire import (
+    SIGNATURE_PREFIX,
+    UNSIGNED_THOUGHT,
+    Accumulator,
+    request_body,
+    status_error,
+)
 from hypergolic.messages.conversation.retry import _is_retryable_status
 
 REQUEST = httpx2.Request("POST", "https://g/interactions")

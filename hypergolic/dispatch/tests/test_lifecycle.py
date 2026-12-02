@@ -270,6 +270,7 @@ def test_cancel_swallows_teardown_errors():
 async def test_schema_driven_terminal_outcome_finalizes_child():
     import json
     from unittest.mock import MagicMock
+
     from hypergolic.output import TASK_OUTPUT
 
     _clear()
@@ -314,6 +315,7 @@ async def test_schema_driven_terminal_outcome_finalizes_child():
 async def test_schema_driven_failed_outcome_reports_failure_and_finalizes():
     import json
     from unittest.mock import MagicMock
+
     from hypergolic.output import TASK_OUTPUT
 
     _clear()
@@ -343,6 +345,7 @@ async def test_schema_driven_failed_outcome_reports_failure_and_finalizes():
 async def test_schema_driven_non_terminal_outcome_keeps_child_live():
     import json
     from unittest.mock import MagicMock
+
     from hypergolic.contrib.tools.child_session import _result
     from hypergolic.output import EDITOR_OUTPUT
 
@@ -365,7 +368,7 @@ async def test_schema_driven_non_terminal_outcome_keeps_child_live():
         assert dr.output == {"outcome": "needs_input", "question": "Where does this copy appear?"}
         dr.child_session_id = "child-ask"
         tool_res = _result(dr)
-        text = tool_res.content[0]["text"]
+        text = tool_res.first_text()
         assert "paused with outcome `needs_input`" in text
         assert "Where does this copy appear?" in text
         assert '{"outcome"' not in text
@@ -378,6 +381,7 @@ async def test_schema_driven_non_terminal_outcome_keeps_child_live():
 async def test_conducted_child_stays_live_even_on_terminal_outcome():
     import json
     from unittest.mock import MagicMock
+
     from hypergolic.output import CHAT_OUTPUT
 
     _clear()

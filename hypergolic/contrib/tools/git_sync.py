@@ -15,6 +15,7 @@ from pathlib import Path
 
 from pydantic import Field
 
+from hypergolic.commands.argv import positional
 from hypergolic.contrib.tools.git_drift import drift_note
 from hypergolic.gates.candidate import is_ancestor, resolve_branch
 from hypergolic.git.commands import async_run_git_command
@@ -22,7 +23,6 @@ from hypergolic.git.integrate import advance_branch, worktree_checked_out_on
 from hypergolic.harness.primitives import InputSchema, Tool, ToolContext, ToolResult
 from hypergolic.harness.primitives.approval import always
 from hypergolic.harness.primitives.eval_behavior import always_conduct
-from hypergolic.commands.argv import positional
 
 
 class GitFetchInput(InputSchema):

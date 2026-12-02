@@ -3,9 +3,9 @@ from typing import Any, cast
 
 from hypergolic.contrib.tools.git_sync import git_fetch_tool
 from hypergolic.contrib.tools.history import history_tool
-from hypergolic.contrib.tools.pull_request import pull_request_tool
 from hypergolic.contrib.tools.mcp_command.actions import mcp_eval_behavior
 from hypergolic.contrib.tools.mcp_command.parse import McpInput
+from hypergolic.contrib.tools.pull_request import pull_request_tool
 from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision
 from hypergolic.harness.primitives.eval_behavior import EvalBehavior, always_conduct
 from hypergolic.harness.primitives.tool import Tool

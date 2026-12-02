@@ -17,7 +17,11 @@ from opentelemetry import metrics
 from opentelemetry.trace import Span
 
 from hypergolic.system import docker_api
-from hypergolic.telemetry.sandbox_metrics import PROJECT_LABEL, SERVICE_LABEL, cpu_seconds
+from hypergolic.telemetry.sandbox_metrics import (
+    PROJECT_LABEL,
+    SERVICE_LABEL,
+    cpu_seconds,
+)
 
 _MEASURE_CPU_AFTER_S = 2.0
 _SEGMENT = re.compile(r"&&|\|\||[;|\n]")
@@ -76,7 +80,7 @@ def _container_cpu(project: str, service: str) -> float | None:
 async def _safe(read: Awaitable[float | None]) -> float | None:
     try:
         return await read
-    except Exception:  # noqa: BLE001 - a failed read only drops the attribute
+    except Exception:
         return None
 
 

@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NotRequired, TypedDict
 
 from pydantic import Field
 
+from hypergolic.commands.argv import positional
 from hypergolic.contrib.tools.git_drift import base_behind_note
-from hypergolic.git.commands import async_run_git_command
 from hypergolic.contrib.tools.pull_request_align import align
+from hypergolic.git.commands import async_run_git_command
 from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision
 from hypergolic.harness.primitives.eval_behavior import always_conduct
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
@@ -27,7 +28,6 @@ from hypergolic.tools.approval_view import (
     TextBlock,
 )
 from hypergolic.tools.subprocess_util import run_subprocess
-from hypergolic.commands.argv import positional
 
 Action = Literal["list", "publish", "view"]
 PR_FIELDS = "number,title,url,state,isDraft,headRefName,baseRefName,statusCheckRollup,reviewDecision"
@@ -51,11 +51,28 @@ class PullRequestInput(InputSchema):
     search: str | None = Field(default=None, description="list: GitHub search query")
 
 
+class GhStatusCheck(TypedDict, total=False):
+    conclusion: str | None
+    state: str | None
+
+
+class GhPullRequest(TypedDict):
+    number: int
+    headRefName: str
+    title: str
+    url: str
+    state: str
+    baseRefName: str
+    isDraft: NotRequired[bool]
+    statusCheckRollup: NotRequired[list[GhStatusCheck] | None]
+    reviewDecision: NotRequired[str | None]
+
+
 def _fail(text: str) -> ToolResult:
     return ToolResult.text(text, is_error=True)
 
 
-def _checks(rollup: list[dict] | None) -> str:
+def _checks(rollup: list[GhStatusCheck] | None) -> str:
     if not rollup:
         return "–"
     outcomes = {(c.get("conclusion") or c.get("state") or "").upper() for c in rollup}
@@ -66,7 +83,7 @@ def _checks(rollup: list[dict] | None) -> str:
     return "✓"
 
 
-def _row(pr: dict) -> str:
+def _row(pr: GhPullRequest) -> str:
     draft = " [draft]" if pr.get("isDraft") else ""
     return (
         f"#{pr['number']}  {pr['headRefName']}  {pr['title']}{draft}  "
@@ -86,7 +103,7 @@ async def _list(inp: PullRequestInput, cwd: Path) -> ToolResult:
     result = await _gh(cwd, *args)
     if result.returncode != 0:
         return _fail(f"`gh pr list` failed:\n{result.stderr.strip()}")
-    prs = json.loads(result.stdout or "[]")
+    prs: list[GhPullRequest] = json.loads(result.stdout or "[]")
     if not prs:
         return ToolResult.text(f"No {inp.state} PRs by {inp.author}.")
     return ToolResult.text("\n".join(_row(pr) for pr in prs))
@@ -98,7 +115,7 @@ async def _view(inp: PullRequestInput, cwd: Path) -> ToolResult:
     result = await _gh(cwd, "pr", "view", inp.branch, "--json", PR_FIELDS)
     if result.returncode != 0:
         return _fail(f"`gh pr view` failed:\n{result.stderr.strip()}")
-    pr = json.loads(result.stdout)
+    pr: GhPullRequest = json.loads(result.stdout)
     return ToolResult.text(
         f"{_row(pr)}\nstate:{pr['state']}  base:{pr['baseRefName']}  "
         f"review:{pr.get('reviewDecision') or '–'}"
@@ -214,4 +231,4 @@ pull_request_tool = Tool(
 )
 
 
-__all__ = ["pull_request_tool", "PullRequestInput"]
+__all__ = ["PullRequestInput", "pull_request_tool"]

@@ -34,12 +34,14 @@ async def spill_long_output(result: ToolResult, run: Run, name: str) -> ToolResu
     if not isinstance(first, dict):
         return result
     text = first.get("text", "")
+    if not isinstance(text, str):
+        return result
     if len(text) <= LIMIT:
         return result
     path = f"{OUT_DIR}/{name}.txt"
     try:
         await _save(run, path, text)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return result
     content = [{**first, "text": _cut(text, path)}, *result.content[1:]]
     return result.model_copy(update={"content": content})

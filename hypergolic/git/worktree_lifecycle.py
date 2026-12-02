@@ -1,20 +1,21 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import contextvars
 import logging
 import shutil
 import threading
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Callable, cast, TypedDict
+from typing import TypedDict, cast
 
-
-from hypergolic.sessions import session_rows
 from hypergolic.config.settings import settings
 from hypergolic.git.worktree import worktree_branch_name, worktree_path_for
 from hypergolic.harness.app.state import app_context, get_app
 from hypergolic.sandbox.manager import reap, repo_creation
 from hypergolic.schemas import WorktreeStatus
+from hypergolic.sessions import session_rows
 from hypergolic.telemetry.tracing import tracer
 
 logger = logging.getLogger(__name__)
@@ -165,7 +166,9 @@ def run_create_and_seed(
     _finish(session_id, "ready")
 
 
-def _daemon_thread(target, name: str, kwargs: dict) -> threading.Thread:
+def _daemon_thread(
+    target: Callable[..., object], name: str, kwargs: Mapping[str, object],
+) -> threading.Thread:
     ctx = contextvars.copy_context()
     thread = threading.Thread(
         target=lambda: ctx.run(target, **kwargs), name=name, daemon=True,
@@ -214,10 +217,8 @@ async def wait_for_ready(session_id: str, timeout: float = WAIT_FOR_READY_TIMEOU
     event = _get_or_create_event(session_id)
     deadline = asyncio.get_running_loop().time() + timeout
     while True:
-        try:
+        with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(event.wait(), timeout=BACKSTOP_POLL)
-        except TimeoutError:
-            pass
         status = _read_status(session_id)
         if status == "ready":
             return

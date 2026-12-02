@@ -2,29 +2,29 @@ from unittest.mock import patch
 
 import pytest
 
-from hypergolic.output import CHAT_OUTPUT, TASK_OUTPUT
-from hypergolic.prompts.builder import (
-    PromptBlock,
-    _session_context_block,
-    _build_activated_skills_block,
-    _build_workflow_prompt_blocks,
-    build_prompt_blocks,
-    live_prompt_blocks,
-    frozen_prompt_blocks,
-)
-from hypergolic.prompts.blocks import to_text_blocks
-from hypergolic.prompts.store import load_prompt_blocks, save_prompt_blocks
-from hypergolic.schemas import Session
+from hypergolic.config.models import Model, Pricing
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.bundles import Role, Workflow, WorkflowState
 from hypergolic.harness.project import Project
+from hypergolic.output import CHAT_OUTPUT, TASK_OUTPUT
+from hypergolic.prompts.blocks import to_text_blocks
+from hypergolic.prompts.builder import (
+    PromptBlock,
+    _build_activated_skills_block,
+    _build_workflow_prompt_blocks,
+    _session_context_block,
+    build_prompt_blocks,
+    frozen_prompt_blocks,
+    live_prompt_blocks,
+)
+from hypergolic.prompts.store import load_prompt_blocks, save_prompt_blocks
+from hypergolic.sandbox.model.containers import Container, HostMount, Port
+from hypergolic.sandbox.model.egress import Egress
+from hypergolic.sandbox.model.sandbox import ProjectSandbox
+from hypergolic.schemas import Session
 from tests._factories import build_session
 from tests.conftest import make_session
-from hypergolic.sandbox.model.containers import Container, HostMount
-from hypergolic.sandbox.model.sandbox import ProjectSandbox
-from hypergolic.sandbox.model.egress import Egress
-from hypergolic.sandbox.model.containers import Port
 
 
 def _session(
@@ -47,8 +47,10 @@ def _session(
     )
 
 
-def _app(*, roles: list[Role] | None = None, project: Project | None = None) -> App:
-    app = App()
+def _app(
+    *, roles: list[Role] | None = None, project: Project | None = None, models: list[Model] | None = None,
+) -> App:
+    app = App() if models is None else App(models=models, default_model=models[0].key, utility_model=models[0].key)
     if roles is None:
         roles = [Role(id="generalist", name="Generalist", prompt="You are Hypergolic.", output_format=CHAT_OUTPUT)]
     for role in roles:
@@ -96,6 +98,48 @@ async def test_build_prompt_blocks_role_block(worker_role, session_role, expect_
     blocks = await _blocks(_session(role=session_role))
     has_role_block = any("Role prompt" in s for s in _sources(blocks))
     assert has_role_block is expect_role_block
+
+
+def _prompted_model(**kwargs) -> Model:
+    pricing = Pricing(input=1.0, output=1.0, cache_write=1.0, cache_read=1.0)
+    return Model(key="sonnet", label="Sonnet", id="s-1", pricing=pricing, **kwargs)
+
+
+def _worker_roles() -> list[Role]:
+    return [
+        Role(id="generalist", name="Generalist", prompt="Base", output_format=CHAT_OUTPUT),
+        Role(id="worker", name="Worker", prompt="Worker prompt", output_format=TASK_OUTPUT),
+    ]
+
+
+async def test_build_prompt_blocks_model_prompt_follows_role_block():
+    _app(roles=_worker_roles(), models=[_prompted_model(prompt="Be terse.")],
+         project=Project(id="p-1", name="P", description="d", git_root="/tmp", prompt="Proj"))
+    blocks = await _blocks(_session(role="worker"))
+    sources = _sources(blocks)
+    i = sources.index("Model prompt")
+    assert sources[i - 1] == "Role prompt (worker)"
+    assert sources[i + 1] == "User-project guidance"
+    assert blocks[i].text == "Be terse."
+
+
+async def test_build_prompt_blocks_model_prompt_path(tmp_path):
+    path = tmp_path / "model.md"
+    path.write_text("From a file.")
+    _app(models=[_prompted_model(prompt_path=str(path))])
+    blocks = await _blocks(_session())
+    assert next(b for b in blocks if b.source == "Model prompt").text == "From a file."
+
+
+async def test_build_prompt_blocks_omits_unset_model_prompt():
+    _app(models=[_prompted_model()])
+    assert "Model prompt" not in _sources(await _blocks(_session()))
+
+
+async def test_build_prompt_blocks_tolerates_unknown_model_key():
+    _app()
+    session = _session().model_copy(update={"model": "retired"})
+    assert "Model prompt" not in _sources(await _blocks(session))
 
 
 @pytest.mark.parametrize("project_prompt", ["Project-level prompt", None])

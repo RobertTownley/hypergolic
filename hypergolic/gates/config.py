@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from hypergolic.harness.project import Project
 
 
-def gates_for(app: "App", project: "Project", repo: SandboxRepo) -> list[Gate]:
+def gates_for(app: App, project: Project, repo: SandboxRepo) -> list[Gate]:
     """The ordered pipeline for a push to *repo*.
 
     /app reads the project's ``merge_gates``; /harness reads the app-level

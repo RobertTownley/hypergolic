@@ -8,7 +8,6 @@ from hypergolic.contrib.workflows.debug.states import (
 )
 from hypergolic.harness.primitives.bundles import Workflow
 
-
 debug_workflow = Workflow(
     id="debug",
     name="Debugging",

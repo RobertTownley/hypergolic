@@ -1,17 +1,21 @@
 """Tool approval dataclasses and helpers."""
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 from hypergolic.config.settings import settings
+from hypergolic.harness.app.state import get_app
 from hypergolic.harness.bridge import evaluate_harness_approval
-from hypergolic.harness.primitives.approval import MCPApprovalContext, ToolApprovalDecision
-from hypergolic.tools.approval_view_resolver import resolve_approval_view
-from hypergolic.tools.approval_view import ResolvedView
+from hypergolic.harness.primitives.approval import (
+    MCPApprovalContext,
+    ToolApprovalDecision,
+)
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.schemas import Session
-from hypergolic.harness.app.state import get_app
+from hypergolic.tools.approval_view import ResolvedView
+from hypergolic.tools.approval_view_resolver import resolve_approval_view
 
 logger = logging.getLogger(__name__)
 

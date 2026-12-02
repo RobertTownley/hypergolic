@@ -2,10 +2,11 @@ import logging
 from pathlib import Path
 from typing import Any
 
-
-from hypergolic.schemas import Session
 from hypergolic.harness.app.lookup import find_scoped_workflow
 from hypergolic.harness.app.state import get_app
+from hypergolic.harness.primitives.bundles import Skill
+from hypergolic.schemas import Session
+from hypergolic.sessions.schemas import SkillInfo
 from hypergolic.workflows.resolver import get_session_workflow
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,7 @@ def resolve_roles() -> list[dict[str, Any]]:
     return roles
 
 
-def resolve_session_skills(session: Session) -> list[dict[str, Any]]:
+def resolve_session_skills(session: Session) -> list[SkillInfo]:
     """Collect skills available to a specific session.
 
     Session-aware: only skills from the session's own project, role, and active
@@ -49,10 +50,10 @@ def resolve_session_skills(session: Session) -> list[dict[str, Any]]:
     """
 
     app = get_app()
-    skills_data: list[dict[str, Any]] = []
+    skills_data: list[SkillInfo] = []
     seen: set[str] = set()
 
-    def _add_skill(s: Any) -> None:
+    def _add_skill(s: Skill) -> None:
         """Add a skill and, recursively, its children.
 
         Nested skills materialize into ``/tools`` too, so the modal has to count
@@ -60,12 +61,9 @@ def resolve_session_skills(session: Session) -> list[dict[str, Any]]:
         """
         if s.id in seen:
             return
-        skills_data.append({
-            "id": s.id,
-            "name": s.name,
-            "description": s.description or "",
-            "source": "harness",
-        })
+        skills_data.append(SkillInfo(
+            id=s.id, name=s.name, description=s.description or "", source="harness",
+        ))
         seen.add(s.id)
         for child in s.skills:
             _add_skill(child)

@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+
 from anthropic.types import Message, TextBlock
 
-from hypergolic.git.harness_repo import remove_session_workspaces
 from hypergolic.dispatch.conclude import (
     BranchPreservationError,
     set_concluded_at,
@@ -19,13 +19,21 @@ from hypergolic.dispatch.state import (
     resolve_dispatch,
 )
 from hypergolic.enums import SessionStatus
+from hypergolic.git.harness_repo import remove_session_workspaces
+from hypergolic.git.worktree_lifecycle import schedule_teardown
 from hypergolic.harness.app.state import role_output_format
 from hypergolic.messages.types import BroadcastEvent, BroadcastFn
-from hypergolic.git.worktree_lifecycle import schedule_teardown
 from hypergolic.pins.runtime import release_harness_snapshots
 from hypergolic.sandbox.manager.lifecycle import schedule_session_sandbox_cleanup
-from hypergolic.sessions.operations import clear_session_worktree_fields, load_conducted_by, load_session
-from hypergolic.sessions.status import set_session_status, set_session_status_and_broadcast
+from hypergolic.sessions.operations import (
+    clear_session_worktree_fields,
+    load_conducted_by,
+    load_session,
+)
+from hypergolic.sessions.status import (
+    set_session_status,
+    set_session_status_and_broadcast,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +75,7 @@ async def auto_conclude_if_needed(
     except Exception:
         conducted = False
 
-    fmt = role_output_format(session.role, is_child=True) if session is not None else None
+    fmt = role_output_format(session.role, is_child=session.is_dispatched()) if session is not None else None
     parsed = fmt.parse(final_text) if fmt is not None else None
 
     if conducted:
@@ -205,7 +213,7 @@ def fail_dispatch_if_child(session_id: str, error_detail: str, broadcast: Broadc
     return resolved
 
 
-_cleanup_tasks: set[asyncio.Task] = set()
+_cleanup_tasks: set[asyncio.Task[None]] = set()
 
 
 async def cancel_child_dispatches(parent_session_id: str) -> None:
@@ -252,7 +260,9 @@ async def _teardown_child_worktree(child_session_id: str) -> None:
         )
 
     try:
-        from hypergolic.dispatch.child_end import drop_child_refs  # cycle: child_end -> conclude
+        from hypergolic.dispatch.child_end import (
+            drop_child_refs,  # cycle: child_end -> conclude
+        )
 
         await asyncio.to_thread(drop_child_refs, session, keep_branch=False)
         schedule_teardown(

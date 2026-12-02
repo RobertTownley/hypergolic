@@ -1,5 +1,14 @@
-from hypergolic.contrib.tools.mcp_command.actions import approve_mcp, mcp_eval_behavior, run_mcp
-from hypergolic.contrib.tools.mcp_command.parse import EXEC_USAGE, McpInput, McpOutput, parse_mcp
+from hypergolic.contrib.tools.mcp_command.actions import (
+    approve_mcp,
+    mcp_eval_behavior,
+    run_mcp,
+)
+from hypergolic.contrib.tools.mcp_command.parse import (
+    EXEC_USAGE,
+    McpInput,
+    McpOutput,
+    parse_mcp,
+)
 from hypergolic.harness.primitives.results import CommandExample
 from hypergolic.harness.primitives.tool import HOST, Tool
 

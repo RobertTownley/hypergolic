@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import uuid
+from collections.abc import Mapping
 
 from anthropic.types import MessageParam
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -9,6 +10,8 @@ from hypergolic.auth import readonly_session, verify_token
 from hypergolic.dispatch.lifecycle import cancel_child_dispatches
 from hypergolic.dispatch.state import register_turn_runner
 from hypergolic.messages.types import BroadcastEvent
+from hypergolic.sessions.turn import run_session_turn
+from hypergolic.telemetry.tracing import tracer
 from hypergolic.websocket.approval import (
     build_approval_callback,
     record_approval_displayed,
@@ -27,8 +30,6 @@ from hypergolic.websocket.schemas import (
     WsClientMessage,
     parse_client_message,
 )
-from hypergolic.sessions.turn import run_session_turn
-from hypergolic.telemetry.tracing import tracer
 from hypergolic.websocket.turn_manager import TurnManager, get_turn_manager
 
 logger = logging.getLogger(__name__)
@@ -64,7 +65,7 @@ class _SessionScopedSender:
         self._ws = ws
         self._session_id = session_id
 
-    async def send_json(self, data: dict) -> None:
+    async def send_json(self, data: Mapping[str, object]) -> None:
         if data.get("session_id") == self._session_id:
             await self._ws.send_json(data)
 

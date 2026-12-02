@@ -65,7 +65,11 @@ async def _dirty(session: Session, project, workdir: str) -> bool:
 
 
 async def _problem(inp, ctx: ToolContext, notes: list[str]) -> str | None:
-    from hypergolic.git.sandbox_integrate import SandboxGitError, app_slot, refresh_session_ref
+    from hypergolic.git.sandbox_integrate import (
+        SandboxGitError,
+        app_slot,
+        refresh_session_ref,
+    )
 
     if shutil.which("gh") is None:
         return NO_GH

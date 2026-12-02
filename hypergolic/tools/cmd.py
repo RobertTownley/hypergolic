@@ -16,15 +16,17 @@ from enum import Enum
 
 from pydantic import BaseModel
 
-from hypergolic.commands.registry import sandbox_shell, shell_capable_containers
+from hypergolic.commands.materialize import sync
+from hypergolic.commands.registry import (
+    sandbox_shell,
+    session_commands,
+    shell_capable_containers,
+)
 from hypergolic.harness.bridge import evaluate_harness_approval, invoke_tool
 from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.schemas import Session
-from hypergolic.commands.materialize import sync
-from hypergolic.commands.registry import session_commands
-
 
 CMD_ID = "cmd"
 CMD_NAME = "Command"
@@ -124,16 +126,16 @@ def build_cmd_tool(session: Session) -> Tool:
     containers = shell_capable_containers(session)
 
     if len(containers) > 1:
-        ContainerEnum = Enum(  # type: ignore[misc]
+        ContainerEnum = Enum(
             "ContainerEnum", {cid: cid for cid in containers}, type=str
         )
 
         class CmdInput(InputSchema):
             command: str
-            container: ContainerEnum  # type: ignore[valid-type]
+            container: ContainerEnum
     else:
 
-        class CmdInput(InputSchema):  # type: ignore[no-redef]
+        class CmdInput(InputSchema):
             command: str
 
     return Tool(

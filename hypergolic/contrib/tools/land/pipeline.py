@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 
 from hypergolic.contrib.tools.land.dest import Dest, host_dest, parent_dest
 from hypergolic.contrib.tools.land.inputs import LandInput, LandRejected, Target
@@ -16,6 +17,7 @@ from hypergolic.gates.config import gates_for
 from hypergolic.gates.model import LandMode, OnStaleBase, SandboxRepo
 from hypergolic.gates.request import GateVerdict, LandRequest
 from hypergolic.gates.runner import run_pipeline
+from hypergolic.git.archive import archive_ref_name
 from hypergolic.git.commands import async_run_git_command
 from hypergolic.git.parent_land import parent_tip
 from hypergolic.git.quarantine import fetch_quarantine_ref
@@ -23,6 +25,8 @@ from hypergolic.git.sandbox_integrate import slot_for
 from hypergolic.git.sandbox_repo import hypergolic_ref
 from hypergolic.harness.app.state import get_app
 from hypergolic.harness.primitives.tool import ToolContext
+
+logger = logging.getLogger(__name__)
 
 MAX_STALE_RETRIES = 3
 
@@ -63,15 +67,27 @@ async def land(inp: LandInput, ctx: ToolContext, slot, parent=None) -> GateVerdi
     candidate, message, notices = await _prepare_candidate(
         host, inp=inp, base_sha=base_sha, mode=mode, on_stale=on_stale, pull_hint=dest.pull_hint,
     )
+    description = inp.description.strip()
     candidate_ref = f"{checkpoint}-candidate-{inp.sha[:8]}"
     try:
         return await _gate_and_advance(
             ctx, slot, repo, dest, base_sha, candidate, candidate_ref, message, inp.sha,
-            mode, on_stale, shown=inp.branch, description=inp.description.strip(),
+            mode, on_stale, shown=inp.branch, description=description,
             initial_lines=notices,
         )
     finally:
-        await async_run_git_command("update-ref", "-d", candidate_ref, cwd=host)
+        if await _archive_candidate(host, session.id, repo, candidate):
+            await async_run_git_command("update-ref", "-d", candidate_ref, cwd=host)
+
+
+async def _archive_candidate(host, session_id: str, repo: SandboxRepo, candidate: str) -> bool:
+    if repo is not SandboxRepo.APP:
+        return True
+    archive = archive_ref_name(session_id, f"candidate-{candidate[:12]}")
+    result = await async_run_git_command("update-ref", archive, candidate, cwd=host)
+    if result.returncode != 0:
+        logger.warning("Could not archive candidate %s; keeping its ref: %s", candidate, result.stderr.strip())
+    return result.returncode == 0
 
 
 async def _prepare_candidate(
@@ -133,7 +149,7 @@ async def _gate_and_advance(
             session=session, project=project, slot=slot, base_sha=base_sha,
             candidate=candidate, candidate_ref=candidate_ref, message=message,
             broadcast=ctx.broadcast, description=description,
-            invocation_id=ctx.invocation_id,
+            invocation_id=ctx.invocation_id, mode=mode,
         ))
         lines += verdict.lines
         if not verdict.ok:

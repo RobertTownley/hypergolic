@@ -34,6 +34,21 @@ app.use_defaults()
 # app.append_role_prompt("reviewer", prompt="Flag any missing DB migrations.")
 # app.append_role_prompt("reviewer", path="~/.hypergolic/prompts/review.md")
 
+# --- Models -----------------------------------------------------------------
+# Replace the default model list (haiku, sonnet, opus, fable) by passing
+# models to App() above. Models that share a provider share one client:
+#
+# from hypergolic import Anthropic, Model, Pricing
+# proxy = Anthropic(headers={"x-team": "platform"})
+# app = App(
+#     models=[
+#         Model(key="sonnet", label="Claude Sonnet 5.5", id="claude-sonnet-5-5", provider=proxy,
+#               pricing=Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30)),
+#     ],
+#     default_model="sonnet",
+#     utility_model="sonnet",
+# )
+
 # --- Projects ---------------------------------------------------------------
 # Register your projects here. Example:
 #

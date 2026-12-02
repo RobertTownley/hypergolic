@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-
 import logging
 from pathlib import Path
 
@@ -11,7 +10,6 @@ from hypergolic.git.sandbox_repo import REPO_APP, hypergolic_ref
 from hypergolic.harness.project import Project
 from hypergolic.sandbox.manager import sandbox_rows
 from hypergolic.sandbox.manager.exec import exec_in_sandbox
-from hypergolic.sandbox.manager.repo_report import RepoProvisionError
 from hypergolic.sandbox.manager.repo_provision import (
     APP_OPENS_PROBE,
     CLONE_TIMEOUT_SECONDS,
@@ -19,9 +17,10 @@ from hypergolic.sandbox.manager.repo_provision import (
     _load_session,
     provision_sandbox,
 )
-from hypergolic.sandbox.manager.workspace import session_container, workspace_service
+from hypergolic.sandbox.manager.repo_report import RepoProvisionError
 from hypergolic.sandbox.manager.start import needs_start, start_sandbox
 from hypergolic.sandbox.manager.types import SandboxError, SandboxUnavailableError
+from hypergolic.sandbox.manager.workspace import session_container, workspace_service
 from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID, WORKSPACE_MOUNT
 from hypergolic.sandbox.tool.project_tool import write_compose
 from hypergolic.schemas import Session

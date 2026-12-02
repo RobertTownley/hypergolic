@@ -2,12 +2,12 @@ from pathlib import Path
 
 from fastapi import APIRouter
 
-from hypergolic.messages import message_rows
 from hypergolic.commands.registry import session_commands
 from hypergolic.db.utils import to_iso_utc
 from hypergolic.git.commands import unmerged_commit_count
 from hypergolic.git.container_git import SandboxRepoUnavailable
 from hypergolic.invocations import recorder
+from hypergolic.messages import message_rows
 from hypergolic.messages.content_blocks import serialize_content_blocks
 from hypergolic.sessions.operations import load_session
 from hypergolic.sessions.schemas import ConcludePreview, MessageResponse

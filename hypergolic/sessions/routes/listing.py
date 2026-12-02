@@ -1,8 +1,8 @@
 from fastapi import APIRouter
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 
 from hypergolic.db.engine import get_db
-from hypergolic.db.models import DBSession, DBMessage, DBSessionWorkflow
+from hypergolic.db.models import DBMessage, DBSession, DBSessionWorkflow
 from hypergolic.harness.primitives.bundles import Workflow
 from hypergolic.projects.operations import project_name
 from hypergolic.sessions.schemas import SessionResponse

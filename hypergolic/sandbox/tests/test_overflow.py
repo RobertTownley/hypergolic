@@ -15,7 +15,7 @@ async def test_long_output_is_saved_and_cut():
 
     text = "a" * LIMIT + "TAIL"
     out = await spill_long_output(ToolResult.text(text), run, "tu1")
-    shown = out.content[0]["text"]
+    shown = out.first_text()
     assert "full output: /tmp/hypergolic-out/tu1.txt" in shown
     assert shown.endswith("TAIL") and len(shown) < LIMIT
     assert any("base64 -d >> /tmp/hypergolic-out/tu1.txt" in c for c in cmds)

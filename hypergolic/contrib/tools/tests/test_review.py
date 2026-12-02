@@ -81,15 +81,15 @@ async def test_review_fails_with_no_commits_beyond_base(session, monkeypatch):
     monkeypatch.setattr(f"{_MOD}._git", _git(ahead="0"))
     result = await _run(session)
     assert result.is_error
-    assert "no commits" in result.content[0]["text"].lower()
-    assert "--repo harness" in result.content[0]["text"]
+    assert "no commits" in result.first_text().lower()
+    assert "--repo harness" in result.first_text()
 
 
 async def test_review_fails_on_dirty_worktree(session, clean):
     clean.side_effect = SandboxGitError("uncommitted changes")
     result = await _run(session)
     assert result.is_error
-    assert "dirty" in result.content[0]["text"].lower()
+    assert "dirty" in result.first_text().lower()
 
 
 async def test_review_dispatches_reviewer_with_request(session):
@@ -97,9 +97,9 @@ async def test_review_dispatches_reviewer_with_request(session):
         result = await _run(session)
 
     assert not result.is_error
-    assert result.content[0]["text"] == "LGTM"
+    assert result.first_text() == "LGTM"
     assert mock_dispatch.call_args[1]["role"] == "reviewer"
-    assert "model_tier" not in mock_dispatch.call_args[1]
+    assert "model" not in mock_dispatch.call_args[1]
     prompt_text = _prompt(mock_dispatch)
     assert session.worktree_branch in prompt_text
     assert "feat: add feature" in prompt_text
@@ -151,7 +151,7 @@ async def test_review_propagates_reviewer_failure(session):
         result = await _run(session)
 
     assert result.is_error
-    assert "crashed" in result.content[0]["text"]
+    assert "crashed" in result.first_text()
 
 
 async def test_review_repo_selects_workdir_for_clean_check(session, clean):

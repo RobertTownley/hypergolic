@@ -6,7 +6,7 @@ class FileNode(BaseModel):
     path: str
     is_dir: bool
     git_status: str | None = None
-    children: list["FileNode"] | None = None
+    children: list[FileNode] | None = None
 
 
 class FileSearchMatch(BaseModel):

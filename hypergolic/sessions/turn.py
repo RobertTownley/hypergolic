@@ -8,21 +8,26 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 from anthropic.types import Message, MessageParam
 
 from hypergolic.commands import approval_bus
-from hypergolic.pins.restore import session_app
-from hypergolic.harness.app.state import app_context
 from hypergolic.dispatch.lifecycle import fail_dispatch_if_child
 from hypergolic.enums import SessionStatus
 from hypergolic.git.status import get_git_status
+from hypergolic.harness.app.state import app_context
 from hypergolic.messages.conversation.loop import create_message
 from hypergolic.messages.types import BroadcastFn, UserInterrupt
+from hypergolic.pins.restore import session_app
 from hypergolic.schemas import Session
-from hypergolic.sessions.errors import format_error_detail, persist_error, persist_error_message
+from hypergolic.sessions.errors import (
+    format_error_detail,
+    persist_error,
+    persist_error_message,
+)
 from hypergolic.sessions.operations import load_session
 from hypergolic.sessions.repo_resolver import resolve_repo_and_base
 from hypergolic.sessions.status import finalize_turn, set_session_status_and_broadcast

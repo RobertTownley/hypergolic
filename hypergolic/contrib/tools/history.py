@@ -4,12 +4,17 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
+from hypergolic.commands.argv import positional
 from hypergolic.config.settings import settings
 from hypergolic.harness.primitives.approval import always
 from hypergolic.harness.primitives.eval_behavior import always_conduct
-from hypergolic.harness.primitives.results import CommandExample, CommandResult, InputSchema
+from hypergolic.harness.primitives.results import (
+    CommandExample,
+    CommandResult,
+    InputSchema,
+)
 from hypergolic.harness.primitives.tool import HOST, Tool, ToolContext
-from hypergolic.commands.argv import positional
+from hypergolic.json_types import JsonObject
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Engine
@@ -22,11 +27,11 @@ class HistoryInput(InputSchema):
 
 class HistoryOutput(InputSchema):
     columns: list[str] = []
-    rows: list[dict] = []
+    rows: list[JsonObject] = []
     rowcount: int | None = None
 
 
-def _get_engine_for_query() -> "Engine":
+def _get_engine_for_query() -> Engine:
     """A fresh read-only engine per call, so the read-only setting never
     leaks into the app's main engine. Read-only rides the server connection
     options: a SET on a cursor would open an implicit transaction that the
@@ -66,7 +71,7 @@ def _run_query_sync(query: str) -> dict[str, Any]:
             if result.returns_rows:
                 columns = list(result.keys())
                 rows = [
-                    {col: _jsonable(val) for col, val in zip(columns, row)}
+                    {col: _jsonable(val) for col, val in zip(columns, row, strict=True)}
                     for row in result.fetchall()
                 ]
                 return {"columns": columns, "rows": rows}

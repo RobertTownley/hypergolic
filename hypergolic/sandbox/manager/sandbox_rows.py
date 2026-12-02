@@ -1,7 +1,8 @@
 from collections.abc import Collection
 from typing import Any
 
-from sqlalchemy import select, update as sa_update
+from sqlalchemy import select
+from sqlalchemy import update as sa_update
 
 from hypergolic.db.engine import run_db
 from hypergolic.db.models import DBSandbox

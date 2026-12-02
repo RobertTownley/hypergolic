@@ -8,6 +8,7 @@ import { createTestStore, makeProject, makeSession, type TestStore } from "@/tes
 import * as projectsApi from "@/api/projects";
 import * as sessionsApi from "@/api/sessions";
 import type { RoleInfo } from "@/types/api";
+import type { ModelInfo } from "@/api/system";
 
 vi.mock("@/api/projects", () => ({
   fetchProjects: vi.fn(),
@@ -58,8 +59,19 @@ function renderModalHook(store: TestStore) {
 
 const flush = () => act(async () => {});
 
-const configArrived = (tier: "Low" | "Medium" | "High" | "Extra High") =>
-  loadSystemConfig.fulfilled({ default_model_tier: tier, truncate_token_threshold: 40000, working_hours: null, pricing: {} as never }, "req-1");
+const pricing = { input: 3, output: 15, cache_write: 3.75, cache_read: 0.3 };
+
+const makeModels = (keys: string[], defaultKey: string): ModelInfo[] =>
+  keys.map((key) => ({ key, label: `Model ${key}`, provider: "Anthropic", pricing, is_default: key === defaultKey }));
+
+const configArrived = (defaultKey: string, keys = ["haiku", "sonnet", "opus", "fable"]) =>
+  loadSystemConfig.fulfilled(
+    { models: makeModels(keys, defaultKey), truncate_token_threshold: 40000, working_hours: null },
+    "req-1",
+  );
+
+const keyDown = (key: string) =>
+  ({ key, target: document.createElement("div"), preventDefault: vi.fn() }) as unknown as React.KeyboardEvent;
 
 beforeEach(() => {
   fetchProjectBranches.mockReset();
@@ -73,24 +85,38 @@ beforeEach(() => {
 });
 
 describe("useNewSessionModal — override-or-derive", () => {
-  it("modelTier follows the store default until the user overrides it", async () => {
+  it("model follows the store default until the user overrides it", async () => {
     const store = makeStore();
     const { result } = renderModalHook(store);
 
-    // Config not loaded yet — fallback tier.
-    expect(result.current.modelTier).toBe("High");
+    expect(result.current.model).toBe("");
+    expect(result.current.canSubmit).toBe(false);
 
-    // Config resolves AFTER the modal opened; the store value must flow through.
-    act(() => { store.dispatch(configArrived("Medium")); });
-    expect(result.current.modelTier).toBe("Medium");
+    act(() => { store.dispatch(configArrived("sonnet")); });
+    expect(result.current.model).toBe("sonnet");
 
-    // An explicit user pick wins…
-    act(() => { result.current.setModelTier("Low"); });
-    expect(result.current.modelTier).toBe("Low");
+    act(() => { result.current.setModel("haiku"); });
+    expect(result.current.model).toBe("haiku");
 
-    // …and is not clobbered by later store updates.
-    act(() => { store.dispatch(configArrived("Extra High")); });
-    expect(result.current.modelTier).toBe("Low");
+    act(() => { store.dispatch(configArrived("fable")); });
+    expect(result.current.model).toBe("haiku");
+  });
+
+  it("lists every configured model with number shortcuts for the first nine", async () => {
+    const store = makeStore();
+    const keys = Array.from({ length: 10 }, (_, i) => `m${i + 1}`);
+    act(() => { store.dispatch(configArrived("m1", keys)); });
+    const { result } = renderModalHook(store);
+
+    const options = result.current.modelOptions;
+    expect(options.map((o) => o.value)).toEqual(keys);
+    expect(options[4]).toMatchObject({ shortcut: "5", label: "Model m5", provider: "Anthropic", price: "$3 / $15 per MTok" });
+    expect(options[9].shortcut).toBeNull();
+
+    act(() => { result.current.handleKeyDown(keyDown("5")); });
+    expect(result.current.model).toBe("m5");
+    act(() => { result.current.handleKeyDown(keyDown("9")); });
+    expect(result.current.model).toBe("m9");
   });
 
   it("selectedProjectId follows the active project until the user overrides it", async () => {
@@ -119,6 +145,7 @@ describe("useNewSessionModal — override-or-derive", () => {
 describe("useNewSessionModal — store-backed roles and branches", () => {
   it("loads roles and branches via the store and derives the base branch", async () => {
     const store = makeStore("p1");
+    act(() => { store.dispatch(configArrived("sonnet")); });
     const { result } = renderModalHook(store);
     await flush();
 

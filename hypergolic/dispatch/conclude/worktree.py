@@ -10,7 +10,7 @@ from hypergolic.git.sandbox_integrate import (
     refresh_session_ref,
 )
 from hypergolic.git.sandbox_repo import delete_hypergolic_ref
-from hypergolic.git.worktree_lifecycle import schedule_teardown, TeardownKwargs
+from hypergolic.git.worktree_lifecycle import TeardownKwargs, schedule_teardown
 from hypergolic.harness.app.state import get_app
 from hypergolic.sandbox.manager.workspace import session_container
 from hypergolic.schemas import Session

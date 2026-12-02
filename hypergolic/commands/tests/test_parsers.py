@@ -1,14 +1,14 @@
 """Argv parser primitives."""
 
-from enum import Enum
+from enum import StrEnum
 from typing import Literal
 
 import pytest
 from pydantic import Field
 
 from hypergolic.commands.argv import parser_for, usage_for
-from hypergolic.contrib.tools.review import ReviewInput, ReviewTool
 from hypergolic.commands.parsers import UsageError, json_arg, no_args, take_flags
+from hypergolic.contrib.tools.review import ReviewInput, ReviewTool
 from hypergolic.harness.primitives.results import InputSchema
 
 
@@ -100,7 +100,7 @@ def test_json_arg_rejects_non_mapping_yaml():
 
 
 def test_validate_coerces_enum_and_literal_case_insensitively():
-    class Tier(str, Enum):
+    class Tier(StrEnum):
         LOW = "low"
         HIGH = "high"
 

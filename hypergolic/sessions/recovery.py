@@ -31,7 +31,10 @@ from sqlalchemy import select, update
 from hypergolic.db.engine import get_db
 from hypergolic.db.models import DBSession
 from hypergolic.enums import SessionStatus
-from hypergolic.git.worktree_lifecycle import schedule_create_and_seed, set_worktree_status
+from hypergolic.git.worktree_lifecycle import (
+    schedule_create_and_seed,
+    set_worktree_status,
+)
 from hypergolic.harness.app.state import get_app
 from hypergolic.sessions.operations import seed_callback_for
 

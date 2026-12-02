@@ -4,12 +4,16 @@ import logging
 import threading
 import webbrowser
 from dataclasses import dataclass, field
-from http.server import HTTPServer, BaseHTTPRequestHandler
 from html import escape
-from urllib.parse import urlparse, parse_qs
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import parse_qs, urlparse
 
 from mcp.client.auth import TokenStorage
-from mcp.shared.auth import AuthorizationCodeResult, OAuthClientInformationFull, OAuthToken
+from mcp.shared.auth import (
+    AuthorizationCodeResult,
+    OAuthClientInformationFull,
+    OAuthToken,
+)
 
 from hypergolic.config.settings import INTERNALS_DIR
 
@@ -79,7 +83,7 @@ OUTCOME_WAIT_SECONDS = 60
 class _Round:
     """One authorization attempt: one browser tab, one listener, one state."""
 
-    server: "_OAuthHTTPServer"
+    server: _OAuthHTTPServer
     expected_state: str | None
     received: threading.Event = field(default_factory=threading.Event)
     settled: threading.Event = field(default_factory=threading.Event)

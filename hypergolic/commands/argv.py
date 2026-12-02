@@ -9,14 +9,15 @@ from __future__ import annotations
 
 import json
 import shlex
+from collections.abc import Callable, Iterable
 from enum import Enum
-from typing import Any, Callable, Iterable, get_args
+from typing import Any, get_args
 
 from pydantic import BaseModel
 
 from hypergolic.commands.parsers import (
-    ParserBuilder,
     ParseFn,
+    ParserBuilder,
     UsageError,
     json_arg,
     no_args,
@@ -112,7 +113,7 @@ def joined_tail(field: str, *, required: bool = True) -> ParserBuilder:
     return build
 
 
-_START_VALUES = {"tier", "project", "base", "pins", *OVERRIDE_FIELDS}
+_START_VALUES = {"model", "project", "base", "pins", *OVERRIDE_FIELDS}
 _OP_VALUES = {"reply", "conclude", "resume", "outcome", "message", "result"}
 _OP_BOOLS = {"keep_branch", "error"}
 
@@ -178,8 +179,8 @@ def _start_payload(flags: dict[str, Any], rest: list[str], roles: set[str]) -> d
     if not rest:
         raise UsageError("expects a prompt (optionally preceded by a role).")
     payload["prompt"] = " ".join(rest)
-    if "tier" in flags:
-        payload["model_tier"] = flags["tier"]
+    if "model" in flags:
+        payload["model"] = flags["model"]
     if "attach" in flags:
         payload["file_references"] = flags["attach"]
     for name in ("project", "base"):
@@ -192,7 +193,7 @@ def _start_payload(flags: dict[str, Any], rest: list[str], roles: set[str]) -> d
 
 
 def dispatch_argv(model: type[BaseModel] | None) -> ParseFn:
-    """`dispatch [<role>] <prompt...> [--tier T] [--attach PATH ...] [--standalone]
+    """`dispatch [<role>] <prompt...> [--model M] [--attach PATH ...] [--standalone]
     [--project P] [--base B] [--pins JSON] [--<app setting>=VALUE]`,
     `dispatch --reply <child> <text...>`, `dispatch --conclude <child> [--keep-branch]`, or
     `dispatch --resume <request> --outcome approve|deny|escalate|mock|answer [--message TEXT]
@@ -206,7 +207,7 @@ def dispatch_argv(model: type[BaseModel] | None) -> ParseFn:
 
 
 def evaluate_argv(model: type[BaseModel] | None) -> ParseFn:
-    """`evaluate [<role>] <prompt...> [--tier T] [--attach PATH ...] [--project P] [--base B]
+    """`evaluate [<role>] <prompt...> [--model M] [--attach PATH ...] [--project P] [--base B]
     [--pins JSON] [--role-prompt FILE] [--<app setting>=VALUE]`, plus the `--reply`,
     `--conclude` and `--resume` forms of :func:`dispatch_argv`."""
 

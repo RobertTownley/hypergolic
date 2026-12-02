@@ -1,11 +1,10 @@
-from typing import cast
 from unittest.mock import AsyncMock, patch
 
-from anthropic.types import TextBlock
+from anthropic.types import TextBlock, ToolResultBlockParam, ToolUseBlockParam
 
 from hypergolic import App
-from hypergolic.messages import message_rows
 from hypergolic.harness.app.state import app_context
+from hypergolic.messages import message_rows
 from hypergolic.messages.persistence import load_session_messages
 from hypergolic.messages.turn_compaction import (
     _compact_last_turn,
@@ -16,17 +15,18 @@ from hypergolic.messages.turn_compaction import (
 from hypergolic.messages.types import TURN_SUMMARY_PREFIX
 from tests._factories import build_assistant_message, build_session
 from tests.conftest import make_message, make_project, make_session
+from tests.helpers.blocks import all_texts, first_text
 
 COMPACTION = "hypergolic.messages.turn_compaction"
 
 BIG = "x" * 30_000
 
 
-def _tool_use(text: str = BIG) -> list:
+def _tool_use(text: str = BIG) -> list[ToolUseBlockParam]:
     return [{"type": "tool_use", "id": "t1", "name": "cmd", "input": {"command": text}}]
 
 
-def _tool_result(text: str = BIG) -> list:
+def _tool_result(text: str = BIG) -> list[ToolResultBlockParam]:
     return [{"type": "tool_result", "tool_use_id": "t1", "content": text}]
 
 
@@ -62,13 +62,11 @@ def test_load_turn_messages_carry_retained_context():
     assert len(turn.messages) == 4
     first, last = turn.messages[0], turn.messages[-1]
     assert first["role"] == "user"
-    first_blocks = cast(list[dict], first["content"])
-    assert first_blocks[0]["text"] == "[Retained: opening user message]"
-    assert "do the thing" in str(first_blocks)
+    assert first_text(first["content"]) == "[Retained: opening user message]"
+    assert "do the thing" in str(first["content"])
     assert last["role"] == "assistant"
-    last_blocks = cast(list[dict], last["content"])
-    assert last_blocks[0]["text"] == "[Retained: final reply]"
-    assert "done" in str(last_blocks)
+    assert first_text(last["content"]) == "[Retained: final reply]"
+    assert "done" in str(last["content"])
 
 
 def test_load_turn_stops_at_prior_end_turn():
@@ -105,14 +103,14 @@ async def test_compact_inserts_summary_before_end_turn(broadcast):
     assert [r.truncated for r in rows] == [False, True, True, False, False]
     summary, end_turn = rows[3], rows[4]
     assert summary.role == "user"
-    assert cast(dict, summary.content[0])["text"] == f"{TURN_SUMMARY_PREFIX}\n\ndid the thing"
+    assert first_text(summary.content) == f"{TURN_SUMMARY_PREFIX}\n\ndid the thing"
     assert end_turn.stop_reason == "end_turn"
     assert summary.sequence < end_turn.sequence
     assert broadcast.await_args.args[0].type == "truncated"
 
     visible = load_session_messages(sid)
     assert len(visible) == 2
-    texts = [cast(dict, b)["text"] for b in cast(list, visible[0]["content"])]
+    texts = all_texts(visible[0]["content"])
     assert texts == ["do the thing", f"{TURN_SUMMARY_PREFIX}\n\ndid the thing"]
 
 
@@ -179,4 +177,4 @@ async def test_compact_shifts_trailing_rows_past_summary(broadcast):
     rows = message_rows.for_session(sid)
     roles = [(r.role, r.stop_reason) for r in rows[-3:]]
     assert roles == [("user", None), ("assistant", "end_turn"), ("user", None)]
-    assert cast(dict, rows[-3].content[0])["text"].startswith(TURN_SUMMARY_PREFIX)
+    assert first_text(rows[-3].content).startswith(TURN_SUMMARY_PREFIX)

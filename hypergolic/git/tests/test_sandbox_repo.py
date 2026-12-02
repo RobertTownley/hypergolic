@@ -1,11 +1,11 @@
 
 
 from hypergolic.git.sandbox_repo import (
+    UPSTREAM_REFSPECS,
     clone_script,
     container_name,
     heal_script,
     hypergolic_ref,
-    UPSTREAM_REFSPECS,
     repo_opens,
     session_gitdir,
 )

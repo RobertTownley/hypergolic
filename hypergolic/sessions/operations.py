@@ -3,21 +3,21 @@ import shutil
 from pathlib import Path
 from typing import cast
 
-
-from hypergolic.messages import message_rows
-from hypergolic.sessions import session_rows
+from hypergolic.config.models import get_model
 from hypergolic.db.models import DBMessage, DBSession
-from hypergolic.enums import ModelTier
-from hypergolic.ids import new_id
+from hypergolic.git.archive import drop_archive
+from hypergolic.git.harness_repo import remove_session_workspaces
 from hypergolic.git.sandbox_repo import delete_hypergolic_ref
 from hypergolic.git.worktree import worktree_branch_name, worktree_path_for
 from hypergolic.git.worktree_lifecycle import schedule_create_and_seed
-from hypergolic.sandbox.manager.reap import schedule_reap
-from hypergolic.sessions.pins import resolve_repo_shas, validate_pins
-from hypergolic.schemas import Session, WorktreeStatus
-from hypergolic.git.harness_repo import remove_session_workspaces
 from hypergolic.harness.app.state import get_app
+from hypergolic.ids import new_id
 from hypergolic.mcptools.sessions import clear_enabled_servers
+from hypergolic.messages import message_rows
+from hypergolic.sandbox.manager.reap import schedule_reap
+from hypergolic.schemas import Session, WorktreeStatus
+from hypergolic.sessions import session_rows
+from hypergolic.sessions.pins import resolve_repo_shas, validate_pins
 from hypergolic.telemetry.session_trace import session_start_span
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ def _db_to_session(db_session: DBSession, project_path: str) -> Session:
     ) if db_session.worktree_status else None
     return Session(
         id=db_session.id,
-        model_tier=db_session.model_tier,
+        model=db_session.model,
         project_id=db_session.project_id,
         project_path=project_path,
         role=db_session.role,
@@ -78,6 +78,8 @@ def delete_session_tree(session_id: str) -> None:
                 shutil.rmtree(desc.worktree_path, ignore_errors=True)
             if project_path and desc.worktree_branch:
                 delete_hypergolic_ref(project_path, desc.project_id, desc.worktree_branch)
+            if project_path:
+                drop_archive(project_path, desc.id)
         except Exception:  # pragma: no cover - defensive
             logger.warning("Failed to tear down worktree for session %s", desc.id, exc_info=True)
         remove_session_workspaces(desc.id)
@@ -106,7 +108,7 @@ def seed_callback_for(project_obj, session_id: str):
 def create_session(
     project_id: str,
     base_branch: str,
-    model_tier: ModelTier | None = None,
+    model: str | None = None,
     role: str = "generalist",
     parent_id: str | None = None,
     dispatch_prompt: str | None = None,
@@ -116,14 +118,15 @@ def create_session(
     conducted_by: str | None = None,
     app_overrides: dict[str, object] | None = None,
 ) -> Session:
-    if model_tier is None:
-        model_tier = get_app().default_model_tier
+    if model is None:
+        model = get_app().default_model
+    get_model(model)
     session_id = new_id()
     with session_start_span(
         session_id, **{"project.id": project_id, "session.role": role}
     ):
         return _create_session(
-            session_id, project_id, base_branch, model_tier, role, parent_id,
+            session_id, project_id, base_branch, model, role, parent_id,
             dispatch_prompt, worktree_project_path, origin, repo_pins, conducted_by,
             app_overrides,
         )
@@ -133,7 +136,7 @@ def _create_session(
     session_id: str,
     project_id: str,
     base_branch: str,
-    model_tier: ModelTier,
+    model: str,
     role: str,
     parent_id: str | None,
     dispatch_prompt: str | None,
@@ -164,7 +167,7 @@ def _create_session(
 
     session_rows.insert(DBSession(
         id=session_id,
-        model_tier=model_tier,
+        model=model,
         role=role,
         project_id=project_id,
         parent_id=parent_id,
@@ -182,7 +185,7 @@ def _create_session(
 
     session_obj = Session(
         id=session_id,
-        model_tier=model_tier,
+        model=model,
         project_id=project_id,
         project_path=project_obj.path,
         role=role,
@@ -224,7 +227,7 @@ def fork_session(source_session_id: str, *, with_workspace: bool = False) -> Ses
     forked = create_session(
         project_id=source.project_id,
         base_branch=base_branch,
-        model_tier=source.model_tier,
+        model=source.model,
         role=source.role,
     )
     try:
@@ -252,7 +255,7 @@ def fork_session(source_session_id: str, *, with_workspace: bool = False) -> Ses
 
 
 def clear_session_worktree_fields(session_id: str, *, clear_branch: bool = False) -> None:
-    values: dict = {"worktree_status": None}
+    values: dict[str, str | None] = {"worktree_status": None}
     if clear_branch:
         values["worktree_branch"] = None
     session_rows.update(session_id, **values)

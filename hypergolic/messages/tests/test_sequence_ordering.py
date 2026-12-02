@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import pytest
-
+from datetime import UTC, datetime
 from typing import Any, cast
 
-from datetime import datetime, timezone
-
+import pytest
 from sqlalchemy import select
 
 from hypergolic.db.engine import get_db
@@ -34,7 +32,7 @@ def test_sequence_assigned_monotonically_per_session():
     s1 = make_session(sid="seq-s1")
     s2 = make_session(sid="seq-s2")
 
-    ts = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+    ts = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
     a = _add_message(s1, "user", "a", ts)
     b = _add_message(s2, "user", "b", ts)
     c = _add_message(s1, "user", "c", ts)
@@ -49,7 +47,7 @@ def test_load_orders_by_sequence_under_same_second_collision():
     make_project()
     sid = make_session(sid="seq-collide")
 
-    ts = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+    ts = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
     _add_message(sid, "user", "first", ts)
     _add_message(sid, "assistant", "second", ts)
     _add_message(sid, "user", "third", ts)
@@ -66,7 +64,7 @@ def test_id_breaks_sequence_ties():
     make_project()
     sid = make_session(sid="seq-tie")
 
-    ts = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+    ts = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
     for msg_id, text in (("m-b", "second"), ("m-a", "first")):
         with get_db() as db:
             db.add(

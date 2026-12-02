@@ -1,15 +1,17 @@
-import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
 from hypergolic.harness.primitives.bundles import Workflow, WorkflowState
+from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.tools.activate_workflow import (
     ACTIVATE_WORKFLOW_DESCRIPTION,
     build_activate_workflow_command,
     handle_activate_workflow,
 )
-from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.workflows.engine import WorkflowError
-from tests._factories import build_output_schema, build_session as _session
+from tests._factories import build_output_schema
+from tests._factories import build_session as _session
 from tests.conftest import make_project, make_session
 
 

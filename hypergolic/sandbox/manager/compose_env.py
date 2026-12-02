@@ -1,9 +1,7 @@
 import asyncio
 from pathlib import Path
 
-
 import hypergolic.config.settings as config
-from hypergolic.sessions import session_rows
 from hypergolic.commands.materialize import tools_dir
 from hypergolic.git.eval_source import ensure_eval_source
 from hypergolic.git.harness_repo import harness_workspace_path
@@ -21,6 +19,8 @@ from hypergolic.sandbox.model.constants import (
     SESSION_ENV,
     TOOLS_ENV,
 )
+from hypergolic.sessions import session_rows
+
 
 def settings_harness_gitdir() -> Path | None:
     gitdir = config.HARNESS_DIR / ".git"

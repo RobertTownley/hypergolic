@@ -23,7 +23,7 @@ class SessionMatch(BaseModel):
     session_id: str
     project_id: str
     project_name: str
-    model_tier: str
+    model: str
     created_at: str
     updated_at: str
     message_count: int

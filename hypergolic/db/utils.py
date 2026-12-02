@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 def to_iso_utc(dt: datetime) -> str:
@@ -8,5 +8,5 @@ def to_iso_utc(dt: datetime) -> str:
     UTC and tagged accordingly.
     """
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=UTC)
     return dt.isoformat()

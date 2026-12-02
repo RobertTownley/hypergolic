@@ -7,6 +7,7 @@ from hypergolic.commands import approval_bus
 from hypergolic.commands.broker.auth import InvokeRequest
 from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision
 from hypergolic.harness.primitives.tool import Tool
+from hypergolic.json_types import JsonObject
 from hypergolic.sandbox.exec_env import ExecRecord
 from hypergolic.schemas import Session
 from hypergolic.tools.approval import (
@@ -88,7 +89,7 @@ async def await_approval(
     session: Session,
     request_id: str,
     command: Tool,
-    payload: dict,
+    payload: JsonObject,
     record: ExecRecord,
     body: InvokeRequest,
     delegated: bool = False,

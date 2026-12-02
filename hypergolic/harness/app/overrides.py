@@ -3,12 +3,22 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
+from typing import TypeVar
 
 from hypergolic.harness.app.prompts import _SystemPrompt
-from hypergolic.harness.primitives.bundles import Role, Skill, Workflow, resolve_prompt
+from hypergolic.harness.primitives.bundles import (
+    Role,
+    Skill,
+    Workflow,
+    WorkflowState,
+    resolve_prompt,
+)
 from hypergolic.harness.primitives.tool import Tool
 
 logger = logging.getLogger(__name__)
+
+T = TypeVar("T", Tool, Skill, Workflow)
 
 
 class OverridesMixin:
@@ -27,7 +37,7 @@ class OverridesMixin:
         return role
 
     @staticmethod
-    def _normalize_prompt_fields(fields: dict) -> dict:
+    def _normalize_prompt_fields(fields: Mapping[str, object]) -> Mapping[str, object]:
         """Setting one prompt source clears the other two (exclusivity)."""
         prompt_keys = ("prompt", "prompt_path", "prompt_fn")
         if any(k in fields for k in prompt_keys):
@@ -36,10 +46,10 @@ class OverridesMixin:
                 fields.setdefault(k, None)
         return fields
 
-    def _containers(self) -> list:
+    def _containers(self) -> list[Skill | Role | Workflow | WorkflowState]:
         """Every Skill/Role/Workflow/WorkflowState reachable from the registries."""
         seen: set[int] = set()
-        out: list = []
+        out: list[Skill | Role | Workflow | WorkflowState] = []
 
         def add_skill(s: Skill) -> None:
             if id(s) in seen:
@@ -75,14 +85,14 @@ class OverridesMixin:
             add_workflow(wf)
         return out
 
-    def _tool_lists(self) -> list[list]:
+    def _tool_lists(self) -> list[list[Tool]]:
         return [self.tools, *(c.tools for c in self._containers())]
 
-    def _skill_lists(self) -> list[list]:
-        return [self.skills, *(c.skills for c in self._containers() if hasattr(c, "skills"))]
+    def _skill_lists(self) -> list[list[Skill]]:
+        return [self.skills, *(c.skills for c in self._containers())]
 
     @staticmethod
-    def _replace_everywhere(lists: list[list], item_id: str, fields: dict, kind: str) -> None:
+    def _replace_everywhere(lists: list[list[T]], item_id: str, fields: Mapping[str, object], kind: str) -> None:
         replacement = None
         found = False
         for lst in lists:
@@ -96,7 +106,7 @@ class OverridesMixin:
             raise KeyError(f"{kind} '{item_id}' is not registered")
 
     @staticmethod
-    def _drop_everywhere(lists: list[list], item_id: str, kind: str) -> None:
+    def _drop_everywhere(lists: list[list[T]], item_id: str, kind: str) -> None:
         found = False
         for lst in lists:
             kept = [x for x in lst if x.id != item_id]
@@ -130,10 +140,10 @@ class OverridesMixin:
 
     def override_role(self, role_id: str, **fields: object) -> None:
         """Replace fields on a registered role (e.g. its prompt)."""
-        fields = self._normalize_prompt_fields(fields)
+        normalized = self._normalize_prompt_fields(fields)
         for i, r in enumerate(self.roles):
             if r.id == role_id:
-                self.roles[i] = r.model_copy(update=fields)
+                self.roles[i] = r.model_copy(update=normalized)
                 return
         raise KeyError(f"Role '{role_id}' is not registered")
 
@@ -181,7 +191,7 @@ class OverridesMixin:
             ]
 
     @staticmethod
-    def _edit_by_id(target: list, additions: list | None, removal_ids: list[str] | None,
+    def _edit_by_id(target: list[T], additions: list[T] | None, removal_ids: list[str] | None,
                     role_id: str, kind: str) -> None:
         if removal_ids:
             present = {x.id for x in target}

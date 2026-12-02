@@ -1,7 +1,6 @@
 from contextlib import AsyncExitStack
 
 from mcp import ClientSession
-from hypergolic.mcptools.client.session import LenientClientSession
 from mcp.client.session import MessageHandlerFnT
 from mcp.client.sse import sse_client
 from mcp.client.streamable_http import streamable_http_client
@@ -9,6 +8,7 @@ from mcp.client.streamable_http import streamable_http_client
 from hypergolic.config.schemas import MCPServerConfig
 from hypergolic.mcptools.client.auth import build_http_auth
 from hypergolic.mcptools.client.http import make_http_client
+from hypergolic.mcptools.client.session import LenientClientSession
 
 
 async def connect_streamable_http(

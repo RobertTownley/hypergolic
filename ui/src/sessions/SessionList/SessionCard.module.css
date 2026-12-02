@@ -111,7 +111,7 @@
   flex: 1;
 }
 
-.cardTier {
+.cardModel {
   font-size: 11px;
   color: var(--color-text-tertiary);
   text-transform: uppercase;

@@ -1,7 +1,11 @@
 from fastapi import APIRouter, Query
 
 from hypergolic.analytics.performance import query_performance
-from hypergolic.analytics.queries import query_summary, query_timeseries, query_tool_usage
+from hypergolic.analytics.queries import (
+    query_summary,
+    query_timeseries,
+    query_tool_usage,
+)
 from hypergolic.analytics.schemas import (
     AnalyticsSummary,
     PerformanceReport,

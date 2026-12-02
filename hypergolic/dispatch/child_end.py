@@ -2,10 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Awaitable, Callable
+from collections.abc import Awaitable, Callable
 
-
-from hypergolic.sessions import session_rows
 from hypergolic.dispatch.conclude import set_concluded_at, teardown_worktree_at_conclude
 from hypergolic.dispatch.state import (
     _child_to_parent,
@@ -13,14 +11,15 @@ from hypergolic.dispatch.state import (
     _pending_dispatches,
 )
 from hypergolic.enums import SessionStatus
-from hypergolic.harness.app.state import get_app
 from hypergolic.git.parent_land import PARENT_PIN_PREFIX, drop_parent_pin
 from hypergolic.git.sandbox_repo import delete_hypergolic_ref
 from hypergolic.git.worktree_lifecycle import schedule_teardown
+from hypergolic.harness.app.state import get_app
 from hypergolic.messages.types import BroadcastEvent, BroadcastFn
 from hypergolic.pins.runtime import release_harness_snapshots
 from hypergolic.sandbox.manager.lifecycle import schedule_session_sandbox_cleanup
 from hypergolic.schemas import Session
+from hypergolic.sessions import session_rows
 from hypergolic.sessions.operations import clear_session_worktree_fields, load_session
 from hypergolic.sessions.status import set_session_status_and_broadcast
 from hypergolic.tools import approval_delegate
@@ -51,7 +50,7 @@ def child_ref_branches(child: Session, *, keep_branch: bool) -> list[str]:
 def drop_child_refs(child: Session, *, keep_branch: bool) -> None:
     for branch in child_ref_branches(child, keep_branch=keep_branch):
         try:
-            delete_hypergolic_ref(child.project_path, child.project_id, branch)
+            delete_hypergolic_ref(child.project_path, child.project_id, branch, archive_for=child.id)
         except Exception:
             logger.warning("Could not delete ref of %s for child %s", branch, child.id, exc_info=True)
 

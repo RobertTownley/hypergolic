@@ -13,7 +13,7 @@ from hypergolic.sessions.schemas import (
     SkillsSummary,
     ToolInfo,
 )
-from hypergolic.sessions.transformers import build_skill_infos, command_tool_infos
+from hypergolic.sessions.transformers import command_tool_infos
 from hypergolic.skills import activation_rows
 from hypergolic.skills.resolver import resolve_session_skills
 from hypergolic.workflows.resolver import resolve_workflows_for_session
@@ -105,4 +105,4 @@ def _workflow_detail(wf) -> WorkflowDetailResponse:
 @router.get("/{session_id}/skills", response_model=list[SkillInfo])
 def get_session_skills(session_id: str):
     session = load_session(session_id)
-    return build_skill_infos(resolve_session_skills(session))
+    return resolve_session_skills(session)

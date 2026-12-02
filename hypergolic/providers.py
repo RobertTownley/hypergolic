@@ -1,55 +1,33 @@
 import asyncio
+from abc import abstractmethod
+from typing import TYPE_CHECKING, ClassVar, NotRequired, TypedDict
 from weakref import WeakKeyDictionary
-from typing import TypedDict
 
+import boto3
 import httpx2
-from anthropic import AsyncAnthropic
-from anthropic import AsyncAnthropicBedrock
+from anthropic import AsyncAnthropic, AsyncAnthropicBedrock
 from anthropic.lib.bedrock import AsyncAnthropicBedrockMantle
-from anthropic.types import MessageParam, ModelParam, ThinkingConfigParam
+from anthropic.types import MessageParam, ModelParam
+from pydantic import BaseModel, ConfigDict
 
-from hypergolic.config.models import DEFAULT_MODELS, DEFAULT_PRICING, Pricing, TierModel
-from hypergolic.config.settings import Provider, settings
-from hypergolic.enums import ModelTier
+from hypergolic.config.settings import settings
+from hypergolic.converse.client import AsyncConverse
 from hypergolic.gemini.client import AsyncGemini
-from hypergolic.harness.app.state import get_app
 
-AsyncClient = AsyncAnthropic | AsyncAnthropicBedrock | AsyncAnthropicBedrockMantle | AsyncGemini
+if TYPE_CHECKING:
+    from hypergolic.config.models import Model
 
-_AWS_PROVIDERS: frozenset[Provider] = frozenset({"bedrock", "mantle"})
+AsyncClient = AsyncAnthropic | AsyncAnthropicBedrock | AsyncAnthropicBedrockMantle | AsyncGemini | AsyncConverse
 
-
-class ClientConfig(TypedDict):
-    default_headers: dict | None
-
-
-def tier_model(tier: ModelTier) -> TierModel:
-    try:
-        return get_app().models[tier]
-    except RuntimeError:
-        return DEFAULT_MODELS[tier]
+class _CreateKwargs(TypedDict):
+    max_tokens: int
+    model: ModelParam
+    messages: list[MessageParam]
+    system: NotRequired[str]
 
 
-def tier_pricing(tier: ModelTier) -> Pricing:
-    return tier_model(tier).pricing or DEFAULT_PRICING[tier]
-
-
-def provider_for_tier(tier: ModelTier) -> Provider:
-    return tier_model(tier).provider
-
-
-def uses_aws_auth(tier: ModelTier) -> bool:
-    """True when this tier's provider signs with AWS credentials (SSO-capable)."""
-    return provider_for_tier(tier) in _AWS_PROVIDERS
-
-
-def bedrock_profile_for_tier(tier: ModelTier) -> str | None:
-    return tier_model(tier).aws_profile
-
-
-def _bedrock_region_for_tier(tier: ModelTier) -> str | None:
-    return tier_model(tier).aws_region
-
+_HeaderItems = tuple[tuple[str, str], ...]
+_CacheKey = tuple[str, tuple[tuple[str, object], ...], _HeaderItems]
 
 # The SDK default is a flat 10 minutes, so a hung request (Bedrock accepting
 # the connection but never sending response headers) stalls a session for 10
@@ -59,67 +37,16 @@ def _bedrock_region_for_tier(tier: ModelTier) -> str | None:
 REQUEST_TIMEOUT = httpx2.Timeout(connect=15.0, read=120.0, write=120.0, pool=60.0)
 
 
-def _client_config(tier: ModelTier) -> ClientConfig:
-    return {"default_headers": tier_model(tier).headers}
-
-
-def _create_aws_client(
-    provider: Provider,
-    client_config: ClientConfig,
-    *,
-    aws_profile: str | None,
-    aws_region: str | None,
-) -> AsyncAnthropicBedrock | AsyncAnthropicBedrockMantle:
-    # Bedrock and Mantle SDK clients accept the same AWS constructor kwargs and
-    # resolve their (different) endpoints internally from the region. Resolve
-    # the class off the module at call time (not a module-level dict) so tests
-    # patching `AsyncAnthropicBedrock` / `AsyncAnthropicBedrockMantle` take hold.
-    cls = (
-        AsyncAnthropicBedrock if provider == "bedrock" else AsyncAnthropicBedrockMantle
-    )
-    return cls(
-        aws_region=aws_region,
-        aws_access_key=settings.AWS_ACCESS_KEY_ID or None,
-        aws_secret_key=settings.AWS_SECRET_ACCESS_KEY or None,
-        aws_session_token=settings.AWS_SESSION_TOKEN or None,
-        aws_profile=aws_profile,
-        max_retries=0,
-        timeout=REQUEST_TIMEOUT,
-        **client_config,
-    )
-
-
-def _create_anthropic_client(client_config: ClientConfig) -> AsyncAnthropic:
-    return AsyncAnthropic(
-        api_key=settings.HYPERGOLIC_API_KEY,
-        base_url=settings.HYPERGOLIC_BASE_URL,
-        # We run our own retry loop (with partial-message persistence and
-        # session status broadcasting) in `messages.conversation.retry`, so
-        # disable the SDK's built-in retries to avoid double-retrying.
-        max_retries=0,
-        timeout=REQUEST_TIMEOUT,
-        **client_config,
-    )
-
-
-def _create_gemini_client(client_config: ClientConfig) -> AsyncGemini:
-    return AsyncGemini(httpx2.AsyncClient(
-        base_url=settings.HYPERGOLIC_GEMINI_BASE_URL,
-        headers={"x-goog-api-key": settings.GEMINI_API_KEY, **(client_config["default_headers"] or {})},
-        timeout=REQUEST_TIMEOUT,
-    ))
-
-
 # Cache one client per (event loop, provider configuration): httpx pools bind
 # their primitives to the loop that opens their connections, so a cached
 # client must never cross loops (the CLI runs two — main + broker thread).
-_client_caches: "WeakKeyDictionary[asyncio.AbstractEventLoop, dict[tuple, AsyncClient]]" = (
+_client_caches: WeakKeyDictionary[asyncio.AbstractEventLoop, dict[_CacheKey, AsyncClient]] = (
     WeakKeyDictionary()
 )
-_no_loop_cache: dict[tuple, AsyncClient] = {}
+_no_loop_cache: dict[_CacheKey, AsyncClient] = {}
 
 
-def _client_cache() -> dict[tuple, AsyncClient]:
+def _client_cache() -> dict[_CacheKey, AsyncClient]:
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
@@ -127,41 +54,138 @@ def _client_cache() -> dict[tuple, AsyncClient]:
     return _client_caches.setdefault(loop, {})
 
 
-def _cache_key(tier: ModelTier, provider: Provider) -> tuple:
-    headers = tuple(sorted((tier_model(tier).headers or {}).items()))
-    if provider in _AWS_PROVIDERS:
-        return (
-            provider,
-            bedrock_profile_for_tier(tier),
-            _bedrock_region_for_tier(tier),
-            headers,
+class Provider(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    name: ClassVar[str] = "Provider"
+    uses_aws_auth: ClassVar[bool] = False
+
+    headers: dict[str, str] | None = None
+
+    @property
+    def sso_profile(self) -> str | None:
+        return None
+
+    def cache_key(self) -> _CacheKey:
+        fields = tuple(
+            (field, getattr(self, field))
+            for field in type(self).model_fields
+            if field != "headers"
         )
-    return (provider if provider == "gemini" else "anthropic", headers)
+        return (type(self).__name__, fields, tuple(sorted((self.headers or {}).items())))
+
+    @abstractmethod
+    def create_client(self) -> AsyncClient: ...
+
+    def client(self) -> AsyncClient:
+        cache = _client_cache()
+        key = self.cache_key()
+        client = cache.get(key)
+        if client is None:
+            client = self.create_client()
+            cache[key] = client
+        return client
 
 
-def client_for_tier(tier: ModelTier) -> AsyncClient:
-    provider = provider_for_tier(tier)
-    key = _cache_key(tier, provider)
-    cache = _client_cache()
-    client = cache.get(key)
-    if client is None:
-        if provider in _AWS_PROVIDERS:
-            client = _create_aws_client(
-                provider,
-                _client_config(tier),
-                aws_profile=bedrock_profile_for_tier(tier),
-                aws_region=_bedrock_region_for_tier(tier),
-            )
-        elif provider == "gemini":
-            client = _create_gemini_client(_client_config(tier))
-        else:
-            client = _create_anthropic_client(_client_config(tier))
-        cache[key] = client
-    return client
+class Anthropic(Provider):
+    name: ClassVar[str] = "Anthropic"
+
+    api_key: str | None = None
+    base_url: str | None = None
+
+    def create_client(self) -> AsyncAnthropic:
+        return AsyncAnthropic(
+            api_key=self.api_key or settings.HYPERGOLIC_API_KEY,
+            base_url=self.base_url or settings.HYPERGOLIC_BASE_URL,
+            # We run our own retry loop (with partial-message persistence and
+            # session status broadcasting) in `messages.conversation.retry`, so
+            # disable the SDK's built-in retries to avoid double-retrying.
+            max_retries=0,
+            timeout=REQUEST_TIMEOUT,
+            default_headers=self.headers,
+        )
+
+
+class _AwsProvider(Provider):
+    uses_aws_auth: ClassVar[bool] = True
+
+    aws_profile: str | None = None
+    aws_region: str | None = None
+
+    @property
+    def sso_profile(self) -> str | None:
+        return self.aws_profile
+
+
+class _AnthropicAwsProvider(_AwsProvider):
+    @abstractmethod
+    def _sdk_class(self) -> type[AsyncAnthropicBedrock] | type[AsyncAnthropicBedrockMantle]: ...
+
+    def create_client(self) -> AsyncAnthropicBedrock | AsyncAnthropicBedrockMantle:
+        return self._sdk_class()(
+            aws_region=self.aws_region,
+            aws_access_key=settings.AWS_ACCESS_KEY_ID or None,
+            aws_secret_key=settings.AWS_SECRET_ACCESS_KEY or None,
+            aws_session_token=settings.AWS_SESSION_TOKEN or None,
+            aws_profile=self.aws_profile,
+            max_retries=0,
+            timeout=REQUEST_TIMEOUT,
+            default_headers=self.headers,
+        )
+
+
+class Bedrock(_AnthropicAwsProvider):
+    name: ClassVar[str] = "Bedrock"
+
+    def _sdk_class(self) -> type[AsyncAnthropicBedrock]:
+        return AsyncAnthropicBedrock
+
+
+class Mantle(_AnthropicAwsProvider):
+    name: ClassVar[str] = "Mantle"
+
+    def _sdk_class(self) -> type[AsyncAnthropicBedrockMantle]:
+        return AsyncAnthropicBedrockMantle
+
+
+class BedrockConverse(_AwsProvider):
+    name: ClassVar[str] = "Bedrock Converse"
+
+    def create_client(self) -> AsyncConverse:
+        session = boto3.Session(
+            profile_name=self.aws_profile,
+            region_name=self.aws_region,
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID or None,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY or None,
+            aws_session_token=settings.AWS_SESSION_TOKEN or None,
+        )
+        region = self.aws_region or session.region_name
+        if not region:
+            raise ValueError("BedrockConverse needs aws_region or a profile with a default region")
+        return AsyncConverse(
+            httpx2.AsyncClient(timeout=REQUEST_TIMEOUT), session, region, self.headers or {},
+        )
+
+
+class Gemini(Provider):
+    name: ClassVar[str] = "Gemini"
+
+    api_key: str | None = None
+    base_url: str | None = None
+
+    def create_client(self) -> AsyncGemini:
+        return AsyncGemini(httpx2.AsyncClient(
+            base_url=self.base_url or settings.HYPERGOLIC_GEMINI_BASE_URL,
+            headers={
+                "x-goog-api-key": self.api_key or settings.GEMINI_API_KEY,
+                **(self.headers or {}),
+            },
+            timeout=REQUEST_TIMEOUT,
+        ))
 
 
 def reset_client_cache() -> None:
-    """Drop all cached clients so the next `client_for_tier` rebuilds them.
+    """Drop all cached clients so the next `Provider.client` rebuilds them.
 
     Clients are built once and cached for the process lifetime. Bedrock clients
     using SSO / instance profiles refresh credentials per-request via botocore,
@@ -172,34 +196,17 @@ def reset_client_cache() -> None:
     _no_loop_cache.clear()
 
 
-def tier_to_model_id(tier: ModelTier) -> ModelParam:
-    return tier_model(tier).id
-
-
-def tier_to_thinking_config(tier: ModelTier) -> ThinkingConfigParam | None:
-    """Thinking config for the main conversation stream.
-
-    Adaptive thinking with explicitly visible (summarized) thinking text —
-    some models default display to "omitted", returning empty thinking
-    blocks. The low tier (Haiku) doesn't support adaptive thinking, so it
-    gets no config.
-    """
-    if tier is ModelTier.LOW:
-        return None
-    return {"type": "adaptive", "display": "summarized"}
-
-
 async def generate_text(
     *,
     system: str,
     messages: list[MessageParam],
     max_tokens: int,
-    model_tier: ModelTier = ModelTier.LOW,
+    model: Model,
 ) -> str | None:
-    client = client_for_tier(model_tier)
-    kwargs: dict = {
+    client = model.provider.client()
+    kwargs: _CreateKwargs = {
         "max_tokens": max_tokens,
-        "model": tier_to_model_id(model_tier),
+        "model": model.id,
         "messages": messages,
     }
     # An empty system prompt is an empty text block on the wire, which some

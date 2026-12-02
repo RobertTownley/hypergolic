@@ -1,12 +1,18 @@
 import asyncio
 import logging
 
-
-from hypergolic.sessions import session_rows
+from hypergolic.config.models import utility_model
 from hypergolic.messages.types import BroadcastEvent, BroadcastFn
 from hypergolic.providers import generate_text
-from hypergolic.sessions.description.store import get_session_description, save_description
-from hypergolic.sessions.description.text import count_user_text_chars, get_user_text_preview
+from hypergolic.sessions import session_rows
+from hypergolic.sessions.description.store import (
+    get_session_description,
+    save_description,
+)
+from hypergolic.sessions.description.text import (
+    count_user_text_chars,
+    get_user_text_preview,
+)
 
 logger = logging.getLogger(__name__)
 DESCRIPTION_CHAR_THRESHOLD = 100
@@ -57,6 +63,7 @@ async def _generate_description(session_id: str, broadcast: BroadcastFn) -> None
             system=_DESCRIPTION_SYSTEM,
             messages=[{"role": "user", "content": _DESCRIPTION_PROMPT.format(preview=preview)}],
             max_tokens=DESCRIPTION_MAX_TOKENS,
+            model=utility_model(),
         )
         if not description:
             return
@@ -76,13 +83,17 @@ async def _generate_description(session_id: str, broadcast: BroadcastFn) -> None
 def _should_generate_description(session_id: str) -> bool:
     if get_session_description(session_id) is not None:
         return False
-    if not _get_dispatch_prompt(session_id):
-        if count_user_text_chars(session_id) < DESCRIPTION_CHAR_THRESHOLD:
-            return False
+    if not _get_dispatch_prompt(session_id) and count_user_text_chars(session_id) < DESCRIPTION_CHAR_THRESHOLD:
+        return False
     return True
+
+
+_background_tasks: set[asyncio.Task[None]] = set()
 
 
 async def maybe_generate_description(session_id: str, broadcast: BroadcastFn) -> None:
     if not await asyncio.to_thread(_should_generate_description, session_id):
         return
-    asyncio.create_task(_generate_description(session_id, broadcast))
+    task = asyncio.create_task(_generate_description(session_id, broadcast))
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)

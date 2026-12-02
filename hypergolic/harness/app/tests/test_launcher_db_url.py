@@ -1,5 +1,6 @@
 """The launcher must not clobber an explicitly configured database URL."""
 
+import contextlib
 from unittest.mock import patch
 
 import pytest
@@ -18,10 +19,8 @@ def _launch_and_capture(app: App) -> str:
         raise _Stop
 
     with patch("hypergolic.harness.app.launcher.run_migrations", fake_migrations):
-        try:
+        with contextlib.suppress(_Stop):
             launch(app)
-        except _Stop:
-            pass
     return seen[0]
 
 

@@ -28,7 +28,7 @@ class _SystemPrompt:
         return file.read_text()
 
     @classmethod
-    def one_of(cls, path: str | None, prompt: str | None) -> "_SystemPrompt":
+    def one_of(cls, path: str | None, prompt: str | None) -> _SystemPrompt:
         if (path is None) == (prompt is None):
             raise ValueError("Specify exactly one of 'path' or 'prompt'")
         if prompt is not None:
@@ -40,7 +40,7 @@ class _SystemPrompt:
 class SystemPromptMixin:
     """Base system-prompt override plus appended user-guidance blocks."""
 
-    _system_prompt: _SystemPrompt | None | _Unset
+    _system_prompt: _SystemPrompt | _Unset | None
     _appended_prompts: list[_SystemPrompt]
 
     def set_system_prompt(self, path: str | None = None, prompt: str | None = None) -> None:

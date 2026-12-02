@@ -1,4 +1,18 @@
 from hypergolic.contrib import contrib_path
+from hypergolic.contrib.skills.registry import (
+    REVIEWER_SKILLS,
+    git_skill,
+    harness_performance_skill,
+    history_skill,
+    host_skill,
+    manage_mcp_skill,
+    product_management_skill,
+    writing_prompts_skill,
+)
+from hypergolic.contrib.tools.command import command_tool
+from hypergolic.contrib.tools.review import ReviewTool
+from hypergolic.contrib.tools.ui_token import mint_ui_token_tool
+from hypergolic.contrib.workflows import ALL_CONTRIB_WORKFLOWS
 from hypergolic.harness.primitives.bundles import Role
 from hypergolic.output import (
     EDITOR_OUTPUT,
@@ -6,19 +20,6 @@ from hypergolic.output import (
     REVIEW_OUTPUT,
     TASK_OUTPUT,
 )
-from hypergolic.contrib.tools.command import command_tool
-from hypergolic.contrib.tools.review import ReviewTool
-from hypergolic.contrib.tools.ui_token import mint_ui_token_tool
-from hypergolic.contrib.skills.registry import (
-    git_skill,
-    harness_performance_skill,
-    history_skill,
-    manage_mcp_skill,
-    product_management_skill,
-    REVIEWER_SKILLS,
-    writing_prompts_skill,
-)
-from hypergolic.contrib.workflows import ALL_CONTRIB_WORKFLOWS
 
 generalist_role = Role(
     id="generalist",
@@ -34,6 +35,7 @@ generalist_role = Role(
         manage_mcp_skill,
         history_skill,
         harness_performance_skill,
+        host_skill,
     ],
     workflows=ALL_CONTRIB_WORKFLOWS,
     dispatch_targets=["generalist", "worker", "researcher", "editor"],

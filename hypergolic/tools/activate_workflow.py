@@ -3,11 +3,12 @@ from enum import Enum
 
 from pydantic import BaseModel
 
+from hypergolic.commands.argv import positional
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
+from hypergolic.json_types import JsonObject
+from hypergolic.workflows.engine import WorkflowError, activate_workflow
 from hypergolic.workflows.resolver import get_session_workflow, get_workflow
-from hypergolic.workflows.engine import activate_workflow, WorkflowError
-from hypergolic.commands.argv import positional
 
 ACTIVATE_WORKFLOW_DESCRIPTION = "Enter a structured multi-phase process"
 
@@ -45,7 +46,7 @@ async def handle_activate_workflow(inp: BaseModel, ctx: ToolContext) -> ToolResu
         if initial_state.prompt_path:
             state_desc += "\nState prompt will be injected into system prompt."
 
-    meta: dict = {"workflow_id": workflow_id, "workflow_name": wf.name}
+    meta: JsonObject = {"workflow_id": workflow_id, "workflow_name": wf.name}
     if initial_state:
         meta["workflow_state_id"] = initial_state.id
         meta["workflow_state_name"] = initial_state.name

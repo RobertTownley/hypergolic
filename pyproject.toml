@@ -80,16 +80,37 @@ omit = [
 exclude = ["hypergolic/contrib/main_template.py"]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF", "C4", "PIE", "RET", "T20", "ASYNC"]
+ignore = ["E501", "ASYNC109", "C408", "SIM103", "SIM117", "B009", "RUF012", "ASYNC240"]
+allowed-confusables = ["–", "‘", "’"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.File", "fastapi.Depends", "fastapi.Query", "fastapi.Form", "fastapi.Body", "fastapi.Header"]
 
 [tool.ruff.lint.per-file-ignores]
 "hypergolic/__init__.py" = ["E402"]
+"scripts/**" = ["T20"]
+"conftest.py" = ["E402"]
 
 [tool.ty.src]
 exclude = ["sample_invocation.py", "hypergolic/contrib/main_template.py"]
 
 [tool.ty.environment]
 extra-paths = ["."]
+
+[tool.ty.analysis]
+respect-type-ignore-comments = false
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+division-by-zero = "error"
+missing-type-argument = "error"
+missing-direct-dependency = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+possibly-unresolved-reference = "error"
+unsound-yield = "error"
+unsupported-dynamic-base = "error"
 
 [tool.uv]
 add-bounds = "exact"

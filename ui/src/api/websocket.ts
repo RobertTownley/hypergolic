@@ -1,4 +1,4 @@
-import type { WsEvent, ModelTier, ContentBlock } from "@/types/api";
+import type { WsEvent, ContentBlock } from "@/types/api";
 
 type EventHandler = (event: WsEvent) => void;
 
@@ -85,7 +85,6 @@ export class ChatWebSocket {
   async send(
     message: string,
     sessionId: string | null,
-    modelTier: ModelTier = "High",
     contentBlocks?: ContentBlock[],
     workflowId?: string,
   ) {
@@ -96,7 +95,6 @@ export class ChatWebSocket {
       JSON.stringify({
         type: "chat",
         message,
-        model_tier: modelTier,
         session_id: sessionId,
         content_blocks: contentBlocks?.length ? contentBlocks : undefined,
         workflow_id: workflowId ?? undefined,

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from enum import StrEnum
-from typing import Awaitable, Callable
 
 from hypergolic.harness.primitives.approval import ApprovalContext
 

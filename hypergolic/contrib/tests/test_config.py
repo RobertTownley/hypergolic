@@ -4,14 +4,14 @@ This catches mistakes like a skill appearing in both ALL_CONTRIB_SKILLS
 and a role's skills list, or duplicate tool/role IDs across registries.
 """
 
-from hypergolic.contrib.skills.registry import ALL_CONTRIB_SKILLS
 from hypergolic.contrib.roles.registry import ALL_CONTRIB_ROLES
+from hypergolic.contrib.skills.registry import ALL_CONTRIB_SKILLS
 from hypergolic.contrib.tools.registry import (
     UNIVERSAL_TOOLS,
 )
+from hypergolic.contrib.workflows import ALL_CONTRIB_WORKFLOWS
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.validation import validate_app
-from hypergolic.contrib.workflows import ALL_CONTRIB_WORKFLOWS
 
 
 def _build_full_app() -> App:

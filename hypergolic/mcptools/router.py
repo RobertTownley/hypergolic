@@ -3,6 +3,7 @@ import logging
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from hypergolic.harness.app.state import get_app
 from hypergolic.mcptools.client.manager import get_mcp_manager
 from hypergolic.mcptools.errors import describe_exception
 from hypergolic.mcptools.schemas import MCPServerInfo
@@ -11,7 +12,6 @@ from hypergolic.mcptools.sessions import (
     sessions_using,
     set_enabled_servers,
 )
-from hypergolic.harness.app.state import get_app
 
 logger = logging.getLogger(__name__)
 
@@ -84,18 +84,18 @@ async def connect_mcp_server(server_name: str, req: ToggleMCPRequest, project_id
     try:
         server = await manager.connect(server_name, project_path)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e
     except Exception as e:
         detail = describe_exception(e)
         logger.error("MCP connect failed for '%s': %s", server_name, detail)
-        raise HTTPException(status_code=502, detail=detail)
+        raise HTTPException(status_code=502, detail=detail) from e
 
     enabled = get_enabled_servers(req.session_id)
     enabled.add(server_name)
     set_enabled_servers(req.session_id, enabled)
 
     available = manager.get_available_servers(project_path)
-    config, source = available.get(server_name, (None, server.source))
+    config, _source = available.get(server_name, (None, server.source))
 
     return _build_server_info(
         name=server.name,

@@ -3,7 +3,7 @@ import { useAppSelector, useAppDispatch } from "@/store";
 import { loadSessionContext } from "@/store/sessionsSlice";
 import { useSessionMessages, useSendMessage } from "@/hooks/useMessages";
 import { useLedgerScroll } from "@/chat/Ledger";
-import type { ModelTier, ContentBlock, Annotation } from "@/types/api";
+import type { ContentBlock, Annotation } from "@/types/api";
 
 export function useChatView(sessionId: string) {
   const dispatch = useAppDispatch();
@@ -28,9 +28,9 @@ export function useChatView(sessionId: string) {
   }, [sessionId, dispatch]);
 
   const handleSend = useCallback(
-    async (message: string, modelTier: ModelTier, contentBlocks?: ContentBlock[], workflowId?: string) => {
+    async (message: string, contentBlocks?: ContentBlock[], workflowId?: string) => {
       scrollToBottom();
-      await sendMessage(message, modelTier, contentBlocks, workflowId);
+      await sendMessage(message, contentBlocks, workflowId);
     },
     [sendMessage, scrollToBottom],
   );

@@ -8,14 +8,20 @@ already reaches for, pointed at the harness's own command set.
 
 from __future__ import annotations
 
+import shlex
+
 from pydantic import Field
 
+from hypergolic.commands.argv import positional
+from hypergolic.commands.registry import session_commands
 from hypergolic.commands.search import Match, search, terms
 from hypergolic.harness.primitives.approval import always
-from hypergolic.harness.primitives.results import CommandExample, CommandResult, InputSchema
+from hypergolic.harness.primitives.results import (
+    CommandExample,
+    CommandResult,
+    InputSchema,
+)
 from hypergolic.harness.primitives.tool import HOST, Tool, ToolContext
-from hypergolic.commands.registry import session_commands
-from hypergolic.commands.argv import positional
 from hypergolic.mcptools.discovery import MCP_SERVER_ORIGIN, server_commands
 
 
@@ -23,7 +29,7 @@ class AproposInput(InputSchema):
     query: str = Field(
         description="What you are trying to do, in your own words. Prose, not a name"
     )
-    limit: int = Field(default=5, description="Most matches to print")
+    limit: int = Field(default=5, ge=1, description="Most matches to print")
 
 
 class AproposOutput(InputSchema):
@@ -78,11 +84,15 @@ def _next_steps(matches: list[Match]) -> list[str]:
     return steps
 
 
-def _render(query: str, matches: list[Match]) -> str:
+def _render(query: str, matches: list[Match], limit: int) -> str:
+    hidden = sum(m.strong for m in matches[limit:])
+    matches = matches[:limit]
     strong = [m for m in matches if m.strong]
     weak = [m for m in matches if not m.strong]
     if strong:
         tail = ["Weaker: " + ", ".join(m.command.id for m in weak)] if weak else []
+        if hidden:
+            tail.append(f"+{hidden} more: `apropos {shlex.quote(query)} --limit {limit + hidden}`")
         return "\n".join([*(f"- {_entry(m)}" for m in strong), *tail, *_next_steps(strong)])
     if weak:
         return "\n".join(
@@ -97,12 +107,12 @@ async def run_apropos(inp: AproposInput, ctx: ToolContext) -> CommandResult:
     searchable = [c for c in commands.values() if c.id != apropos_tool.id]
     # Plus configured MCP servers, which have no commands until activated.
     searchable += server_commands(ctx.session.project_path)
-    matches = search(searchable, inp.query, limit=inp.limit)
+    matches = search(searchable, inp.query, limit=None)
     return CommandResult(
-        stdout=_render(inp.query, matches) + "\n",
+        stdout=_render(inp.query, matches, inp.limit) + "\n",
         data=AproposOutput(
             query=inp.query,
-            matched=[m.command.id for m in matches],
+            matched=[m.command.id for m in matches[: inp.limit]],
             total=len(commands),
         ).model_dump(),
     )

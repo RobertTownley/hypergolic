@@ -1,7 +1,6 @@
 """Output schemas for the optimize-config workflow."""
 from __future__ import annotations
 
-
 DISCOVERY_SCHEMA = {
     "type": "object",
     "properties": {

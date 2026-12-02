@@ -8,14 +8,20 @@ The ID avoids the shell's ``eval`` builtin.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from enum import Enum
-from typing import Iterable
 
 from pydantic import Field
 
 from hypergolic.commands.argv import evaluate_argv
 from hypergolic.contrib.tools.approvals.paths import decide_read
-from hypergolic.contrib.tools.child_session import StartInput, run_child_op, start_session
+from hypergolic.contrib.tools.child_session import (
+    StartInput,
+    model_choices,
+    model_description,
+    run_child_op,
+    start_session,
+)
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.pins.app_overrides import ROLE_PROMPTS
@@ -39,12 +45,15 @@ def build_evaluate_tool(role_ids: Iterable[str], receiver_can_read_files: bool =
     if not roles:
         return None
 
-    EvaluateRoleEnum = Enum(  # type: ignore[misc]
+    EvaluateRoleEnum = Enum(
         "EvaluateRoleEnum", {rid: rid for rid in roles}, type=str
     )
 
+    ModelEnum = Enum("ModelEnum", model_choices(), type=str)
+
     class EvaluateInput(StartInput):
         role: EvaluateRoleEnum | None = None  # ty: ignore[incompatible-mutable-override]
+        model: ModelEnum | None = Field(default=None, description=model_description())  # ty: ignore[incompatible-mutable-override]
         role_prompt: str | None = Field(
             default=None, description="Path to a file whose text replaces the child role's prompt",
         )
@@ -78,13 +87,13 @@ def build_evaluate_tool(role_ids: Iterable[str], receiver_can_read_files: bool =
             "`evaluate --resume <request> --outcome approve|deny|escalate|mock|answer` (`mock` "
             "skips execution and returns `--result`). `evaluate --conclude <child>` ends it. "
             "Takes any registered role (e.g. reviewer); `--role-prompt FILE` replaces that role's "
-            "prompt with the file's text. `--project`, `--base`, `--pins`, `--tier`, `--attach`, "
+            "prompt with the file's text. `--project`, `--base`, `--pins`, `--model`, `--attach`, "
             "and the App setting flags work as in `dispatch`."
         ),
         input_schema=EvaluateInput,
         argv=evaluate_argv,
         usage=(
-            "evaluate [<role>] <prompt...> [--tier T] [--attach PATH] [--project P] [--base B] [--pins JSON] "
+            "evaluate [<role>] <prompt...> [--model M] [--attach PATH] [--project P] [--base B] [--pins JSON] "
             "[--role-prompt FILE] [--truncate-token-threshold=N] "
             "[--turn-compaction-floor-tokens=N] [--shape-grep-output=BOOL] | evaluate --reply <child> <text...> | "
             "evaluate --conclude <child> [--keep-branch] | evaluate --resume <request> --outcome "

@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react";
-import type { ModelTier } from "@/types/api";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import type { Pricing } from "@/api/system";
 import { useOnChange } from "@/hooks/useOnChange";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { selectActiveProjectId } from "@/store/selectors";
-import { selectDefaultModelTier } from "@/store/uiSlice";
+import { selectDefaultModel, selectModels } from "@/store/uiSlice";
 import {
   loadProjectBranches,
   loadProjectRoles,
@@ -11,35 +11,55 @@ import {
   selectProjectRoles,
 } from "@/store/projectsSlice";
 
-const MODEL_TIERS: { value: ModelTier; label: string; shortcut: string }[] = [
-  { value: "Low", label: "Low", shortcut: "1" },
-  { value: "Medium", label: "Medium", shortcut: "2" },
-  { value: "High", label: "High", shortcut: "3" },
-  { value: "Extra High", label: "Extra High", shortcut: "4" },
-];
-
+const MODEL_SHORTCUTS = "123456789";
 const PROJECT_SHORTCUTS = "qwert";
 const ROLE_SHORTCUTS = "asdfg";
 
-export { MODEL_TIERS, PROJECT_SHORTCUTS, ROLE_SHORTCUTS };
+export interface ModelOption {
+  value: string;
+  label: string;
+  provider: string;
+  price: string;
+  shortcut: string | null;
+}
+
+const formatRate = (rate: number) => `$${Number(rate.toFixed(2))}`;
+
+export function formatModelPrice(pricing: Pricing): string {
+  return `${formatRate(pricing.input)} / ${formatRate(pricing.output)} per MTok`;
+}
+
+export { PROJECT_SHORTCUTS, ROLE_SHORTCUTS };
 
 export function useNewSessionModal(
   onCreate: (
     projectId: string,
     baseBranch: string,
-    modelTier: ModelTier,
+    model: string,
     role: string,
   ) => void,
 ) {
   const dispatch = useAppDispatch();
   const projects = useAppSelector((s) => s.projects);
   const activeProjectId = useAppSelector(selectActiveProjectId);
-  const defaultModelTier = useAppSelector(selectDefaultModelTier);
+  const models = useAppSelector(selectModels);
+  const defaultModel = useAppSelector(selectDefaultModel);
 
   const [projectOverride, setProjectOverride] = useState<string | null>(null);
   const selectedProjectId = projectOverride ?? activeProjectId ?? "";
-  const [tierOverride, setTierOverride] = useState<ModelTier | null>(null);
-  const modelTier = tierOverride ?? defaultModelTier;
+  const [modelOverride, setModelOverride] = useState<string | null>(null);
+  const model = modelOverride ?? defaultModel ?? models[0]?.key ?? "";
+
+  const modelOptions: ModelOption[] = useMemo(
+    () => models.map((m, i) => ({
+      value: m.key,
+      label: m.label,
+      provider: m.provider,
+      price: formatModelPrice(m.pricing),
+      shortcut: MODEL_SHORTCUTS[i] ?? null,
+    })),
+    [models],
+  );
 
   const [role, setRole] = useState("generalist");
   const [baseBranchOverride, setBaseBranchOverride] = useState<string | null>(null);
@@ -72,7 +92,7 @@ export function useNewSessionModal(
     label: r.name,
   }));
 
-  const canSubmit = Boolean(selectedProjectId) && Boolean(baseBranch);
+  const canSubmit = Boolean(selectedProjectId) && Boolean(baseBranch) && Boolean(model);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -80,12 +100,12 @@ export function useNewSessionModal(
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "Enter" && canSubmit) {
         e.preventDefault();
-        onCreate(selectedProjectId, baseBranch, modelTier, role);
+        onCreate(selectedProjectId, baseBranch, model, role);
         return;
       }
       const key = e.key.toLowerCase();
-      const tierMatch = MODEL_TIERS.find((t) => t.shortcut === key);
-      if (tierMatch) { e.preventDefault(); setTierOverride(tierMatch.value); return; }
+      const modelMatch = modelOptions.find((m) => m.shortcut === key);
+      if (modelMatch) { e.preventDefault(); setModelOverride(modelMatch.value); return; }
       if (key === "q" || key === "w" || key === "e" || key === "r" || key === "t") {
         e.preventDefault();
         const idx = PROJECT_SHORTCUTS.indexOf(key);
@@ -99,12 +119,13 @@ export function useNewSessionModal(
         return;
       }
     },
-    [selectedProjectId, baseBranch, canSubmit, modelTier, role, onCreate, projectOptions, roleOptions],
+    [selectedProjectId, baseBranch, canSubmit, model, role, onCreate, modelOptions, projectOptions, roleOptions],
   );
 
   return {
     selectedProjectId, setSelectedProjectId: setProjectOverride,
-    modelTier, setModelTier: setTierOverride,
+    model, setModel: setModelOverride,
+    modelOptions,
     role, setRole,
     baseBranch, setBaseBranch: setBaseBranchOverride,
     branches, branchesLoading,

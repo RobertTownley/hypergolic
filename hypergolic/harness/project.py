@@ -1,12 +1,21 @@
 import inspect
-from typing import Any, Callable, Coroutine
+from collections.abc import Callable, Coroutine
+from typing import Any
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from hypergolic.gates.model import Gate, LandMode, OnStaleBase
-from hypergolic.harness.primitives.bundles import Skill, Workflow, validate_prompt_exclusivity
+from hypergolic.harness.primitives.bundles import (
+    Skill,
+    Workflow,
+    validate_prompt_exclusivity,
+)
 from hypergolic.harness.primitives.tool import Tool, ToolRegistryMixin
-from hypergolic.sandbox.model.sandbox import DEFAULT_SANDBOX_ID, ProjectSandbox, default_sandbox
+from hypergolic.sandbox.model.sandbox import (
+    DEFAULT_SANDBOX_ID,
+    ProjectSandbox,
+    default_sandbox,
+)
 from hypergolic.schemas import Session
 
 SeedWorkspaceFn = Callable[[Session], Coroutine[Any, Any, None]]
@@ -51,7 +60,7 @@ class Project(ToolRegistryMixin, BaseModel):
     _validate_prompt = model_validator(mode="after")(validate_prompt_exclusivity)
 
     @model_validator(mode="after")
-    def _validate_seed_workspace_is_async(self) -> "Project":
+    def _validate_seed_workspace_is_async(self) -> Project:
         if self.seed_workspace is not None and not inspect.iscoroutinefunction(self.seed_workspace):
             fn_name = getattr(self.seed_workspace, "__name__", "<unknown>")
             raise ValueError(

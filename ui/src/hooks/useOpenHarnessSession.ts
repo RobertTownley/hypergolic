@@ -27,7 +27,6 @@ export function useOpenHarnessSession() {
         addSession({
           projectId: HARNESS_PROJECT_ID,
           baseBranch,
-          modelTier: "High",
         }),
       );
       if (!addSession.fulfilled.match(result)) return;
@@ -35,7 +34,7 @@ export function useOpenHarnessSession() {
       const session = result.payload;
       dispatch(setActiveSession(session.id));
 
-      await send(initialMessage, session.id, "High");
+      await send(initialMessage, session.id);
     },
     [dispatch, send],
   );

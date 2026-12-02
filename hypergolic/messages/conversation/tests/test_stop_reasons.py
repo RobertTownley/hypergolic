@@ -62,7 +62,7 @@ def test_build_truncated_tool_results_with_tool_use():
     assert results[0]["type"] == "tool_result"
     assert results[0]["tool_use_id"] == "tu-1"
     assert results[0]["is_error"] is True
-    first = list(results[0]["content"])[0]  # type: ignore[arg-type]
+    first = next(iter(results[0]["content"]))
     assert is_text_block(first)
     assert first["text"] == TRUNCATED_TOOL_USE_ERROR
     assert results[1]["tool_use_id"] == "tu-2"
@@ -160,12 +160,11 @@ async def test_handle_continue_checks_cancelled_before_persisting(broadcast):
     with patch(
         "hypergolic.messages.conversation.stop_reasons.persist_messages",
         new=AsyncMock(),
-    ) as mock_persist:
-        with pytest.raises(UserInterrupt):
-            await handle_continue(
-                "max_tokens", build_session(sid="sess-1", project_path="/tmp/test"),
-                broadcast, raise_interrupt,
-            )
+    ) as mock_persist, pytest.raises(UserInterrupt):
+        await handle_continue(
+            "max_tokens", build_session(sid="sess-1", project_path="/tmp/test"),
+            broadcast, raise_interrupt,
+        )
 
     mock_persist.assert_not_awaited()
     broadcast.assert_not_awaited()

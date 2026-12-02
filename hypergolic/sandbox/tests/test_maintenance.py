@@ -15,6 +15,7 @@ from hypergolic.sandbox.manager.types import ExecResult
 from hypergolic.sessions import session_rows
 from tests.conftest import make_project, make_session
 
+
 @pytest.fixture(autouse=True)
 def _authoritative_db():
     with patch.object(reap, "_has_authoritative_db", return_value=True):

@@ -16,7 +16,7 @@ from hypergolic.attachments.processing import (
 def _make_image_bytes(
     mode: str = "RGB",
     size: tuple[int, int] = (100, 100),
-    color: str | tuple = "red",
+    color: str | tuple[int, ...] = "red",
     fmt: str = "PNG",
 ) -> bytes:
     """Create a PIL image and return its bytes."""

@@ -22,31 +22,29 @@ if TYPE_CHECKING:
     from hypergolic.harness.app.core import App
 
 from hypergolic.commands.argv import parser_for, usage_for
+from hypergolic.commands.docs import index_line
 from hypergolic.config.settings import settings
-from hypergolic.harness.primitives.bundles import Skill
-from hypergolic.harness.primitives.tool import Tool
-from hypergolic.harness.project import Project
-from hypergolic.schemas import Session
-from hypergolic.harness.primitives.bundles import resolve_prompt
+from hypergolic.contrib.tools.command import dangerous_command_tool
+from hypergolic.contrib.tools.diff_child import build_diff_child_tool
+from hypergolic.contrib.tools.dispatch import build_dispatch_tool
+from hypergolic.contrib.tools.evaluate import build_evaluate_tool
+from hypergolic.contrib.tools.land import LandTool
+from hypergolic.contrib.tools.merge_child import build_merge_child_tool
 from hypergolic.harness.app.lookup import (
     find_scoped_workflow,
     scoped_workflows,
     unique_workflows,
 )
 from hypergolic.harness.app.state import get_app
-from hypergolic.commands.docs import index_line
-from hypergolic.workflows.resolver import get_session_workflow
-from hypergolic.contrib.tools.command import dangerous_command_tool
-from hypergolic.contrib.tools.dispatch import build_dispatch_tool
-from hypergolic.contrib.tools.evaluate import build_evaluate_tool
-from hypergolic.tools.activate_workflow import build_activate_workflow_command
-from hypergolic.contrib.tools.diff_child import build_diff_child_tool
-from hypergolic.contrib.tools.land import LandTool
-from hypergolic.contrib.tools.merge_child import build_merge_child_tool
-
+from hypergolic.harness.primitives.bundles import Skill, resolve_prompt
+from hypergolic.harness.primitives.tool import Tool
+from hypergolic.harness.project import Project
 from hypergolic.mcptools.sessions import get_enabled_servers
-from hypergolic.workflows.tools import build_transition_tools
+from hypergolic.schemas import Session
 from hypergolic.skills.reachability import SKILL_ORIGIN
+from hypergolic.tools.activate_workflow import build_activate_workflow_command
+from hypergolic.workflows.resolver import get_session_workflow
+from hypergolic.workflows.tools import build_transition_tools
 
 logger = logging.getLogger(__name__)
 
@@ -197,35 +195,36 @@ def _commands_disabled() -> bool:
     return bool(os.environ.get("HYPERGOLIC_DISABLE_COMMANDS"))
 
 
-def dispatch_depth(session: Session) -> int:
-    """1 for a top-level session, 2 for its child, and so on up the parent chain."""
+def can_dispatch(app: App, session: Session) -> bool:
+    """Whether *session* may start children: its role has ``dispatch_targets``,
+    its dispatch depth, restarting at a conducted session, is below
+    ``app.max_dispatch_depth``, and its full parent chain, conductors included,
+    is below ``app.max_chain_depth``."""
     from hypergolic.sessions.operations import load_session  # cycle
 
-    depth, parent_id, seen = 1, session.parent_id, {session.id}
-    while parent_id is not None and parent_id not in seen:
-        seen.add(parent_id)
-        depth += 1
-        try:
-            parent_id = load_session(parent_id).parent_id
-        except Exception:
-            break
-    return depth
-
-
-def _can_dispatch(app: App, session: Session) -> bool:
-    """Whether *session* may start children: its role has ``dispatch_targets``
-    and it is below ``app.max_dispatch_depth`` (the top-level session is depth 1),
-    so a chain of generalists cannot recurse without end."""
     role = app.get_role(session.role)
     if role is None or not role.dispatch_targets:
         return False
-    return dispatch_depth(session) < app.max_dispatch_depth
+    dispatch: int | None = None
+    chain = 1
+    node = session
+    seen = {session.id}
+    while (parent_id := node.parent_id) is not None and parent_id not in seen:
+        if dispatch is None and not node.is_dispatched():
+            dispatch = chain
+        seen.add(parent_id)
+        chain += 1
+        try:
+            node = load_session(parent_id)
+        except Exception:
+            break
+    return (dispatch or chain) < app.max_dispatch_depth and chain < app.max_chain_depth
 
 
 def _dispatch_command(app: App, session: Session) -> Tool | None:
     """The ``dispatch`` command, targeting the role's ``dispatch_targets``."""
     role = app.get_role(session.role)
-    if role is None or not _can_dispatch(app, session):
+    if role is None or not can_dispatch(app, session):
         return None
     targets = set(role.dispatch_targets)
     # Children run in the parent's project, so they reach the same shell — which
@@ -237,7 +236,7 @@ def _dispatch_command(app: App, session: Session) -> Tool | None:
 
 def _evaluate_command(app: App, session: Session) -> Tool | None:
     """The ``evaluate`` command, taking any registered role, for a session that can dispatch."""
-    if not _can_dispatch(app, session):
+    if not can_dispatch(app, session):
         return None
     return build_evaluate_tool([r.id for r in app.roles], sandbox_shell(session) is not None)
 

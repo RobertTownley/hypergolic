@@ -11,14 +11,14 @@ import re
 from pathlib import Path
 from typing import Any
 
-from hypergolic.sandbox.exec_env import BROKER_HOST, server_port
 from hypergolic.git.quarantine import quarantine_mount
 from hypergolic.git.sandbox_repo import (
-    GITDIR_VOLUME,
     GITDIR_MOUNT_ROOT,
+    GITDIR_VOLUME,
     REPO_APP,
     REPO_HARNESS,
 )
+from hypergolic.sandbox.exec_env import BROKER_HOST, server_port
 from hypergolic.sandbox.model.constants import (
     EGRESS_EXTERNAL_NETWORK,
     EGRESS_INTERNAL_NETWORK,

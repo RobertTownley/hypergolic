@@ -14,17 +14,17 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from hypergolic.commands import approval_bus
-from hypergolic.harness.primitives.results import CommandResult
-from tests.helpers.land import patch_land
 from hypergolic.contrib.tools.land import LandInput, LandTool, _handle_land
 from hypergolic.gates.model import UserApproval
 from hypergolic.gates.request import GateVerdict
 from hypergolic.git.commands import GitResult
 from hypergolic.git.sandbox_integrate import RepoSlot
+from hypergolic.harness.primitives.results import CommandResult
 from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.tools import guaranteed_output
 from hypergolic.tools.approval import AnnotationItem, ApprovalResponse
 from tests._factories import approval_of, build_session
+from tests.helpers.land import patch_land
 
 PUSHED = "a" * 40
 BASE = "b" * 40
@@ -361,7 +361,7 @@ async def test_bad_sha_rejected(env):
     env.pipeline.assert_not_awaited()
 
 
-def _git_calls(env, verb: str) -> list[tuple]:
+def _git_calls(env, verb: str) -> list[tuple[str, ...]]:
     return [c.args for c in env.git.await_args_list if c.args[0] == verb]
 
 
@@ -442,3 +442,31 @@ async def test_general_approval_note_has_no_highlight_label(env, monkeypatch):
     assert result.exit_code == 0, _out(result)
     assert "note: ok" in result.stdout
     assert "note on" not in result.stdout
+
+
+ARCHIVE = f"refs/hypergolic/archive/L1/candidate-{CANDIDATE[:12]}"
+
+
+def _ref_updates(env) -> list[tuple[str, ...]]:
+    return [
+        c.args for c in env.git.await_args_list
+        if c.args[0] == "update-ref" and (c.args[1] == "-d" or c.args[1] == ARCHIVE)
+    ]
+
+
+async def test_land_archives_the_candidate_before_dropping_its_ref(env):
+    await _land(env)
+    updates = _ref_updates(env)
+    assert updates[0] == ("update-ref", ARCHIVE, CANDIDATE)
+    assert updates[1][:2] == ("update-ref", "-d")
+
+
+async def test_a_failed_archive_keeps_the_candidate_ref(env):
+    fallback = env.git.side_effect
+
+    async def git(*args, cwd=None):
+        return _git(1, stderr="locked") if args[:2] == ("update-ref", ARCHIVE) else await fallback(*args, cwd=cwd)
+
+    env.git.side_effect = git
+    await _land(env)
+    assert _ref_updates(env) == [("update-ref", ARCHIVE, CANDIDATE)]

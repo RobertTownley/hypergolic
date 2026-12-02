@@ -65,7 +65,7 @@ export function ChatView({ sessionId }: ChatViewProps) {
   const handleQuickReply = useCallback(
     (text: string) => {
       if (!session) return;
-      void handleSend(text, session.model_tier);
+      void handleSend(text);
     },
     [handleSend, session],
   );

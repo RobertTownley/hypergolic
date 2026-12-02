@@ -3,9 +3,9 @@ from unittest.mock import patch
 from hypergolic.harness.app.core import App
 from hypergolic.harness.catalog.builder import build_catalog
 from hypergolic.harness.primitives.bundles import Role, Skill
-from hypergolic.output import CHAT_OUTPUT
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
+from hypergolic.output import CHAT_OUTPUT
 
 
 async def _run(inp, ctx):

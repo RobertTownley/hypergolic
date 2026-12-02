@@ -13,21 +13,26 @@ its code in :mod:`~hypergolic.contrib.tools.child_session`.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from enum import Enum
-from typing import Iterable
 
 from pydantic import Field
 
 from hypergolic.commands.argv import dispatch_argv
-from hypergolic.contrib.tools.child_session import StartInput, run_child_op, start_session
+from hypergolic.contrib.tools.child_session import (
+    StartInput,
+    model_choices,
+    model_description,
+    run_child_op,
+    start_session,
+)
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
-
 
 _DISPATCH_RULES = """- The user can see your conversation, but strongly prefer to work autonomously
 - Your parent's prompt is your specification — follow it precisely
 - Be thorough but efficient
-- Your repo is a fresh clone cut from your parent's branch at its committed tip when you were dispatched — you see exactly what the parent had committed, nothing it hadn't. Commit your work, then land it with `git push origin HEAD:<your base branch>`; your parent reviews the merge and accepts or rejects it. Never delete your branch
+- Your repo is a fresh clone cut from your parent's branch at its committed tip when you were dispatched — you see exactly what the parent had committed, nothing it hadn't. Commit your work, then land it with `git push origin HEAD:<your base branch>`, adding one `-o description=<markdown line>` per line of what changed and why; your parent reviews the merge and accepts or rejects it. Never delete your branch
 - When blocked on a question, `ask_user --to parent`, or `--to user` when it needs the user's judgment"""
 
 DISPATCH_PROMPT = (
@@ -50,12 +55,15 @@ def build_dispatch_tool(
     if not role_ids:
         return None
 
-    DispatchRoleEnum = Enum(  # type: ignore[misc]
+    DispatchRoleEnum = Enum(
         "DispatchRoleEnum", {rid: rid for rid in role_ids}, type=str
     )
 
+    ModelEnum = Enum("ModelEnum", model_choices(), type=str)
+
     class DispatchInput(StartInput):
         role: DispatchRoleEnum | None = None  # ty: ignore[incompatible-mutable-override]
+        model: ModelEnum | None = Field(default=None, description=model_description())  # ty: ignore[incompatible-mutable-override]
         child: bool = Field(
             default=True,
             description="True: child cut from your committed tip, reviewable via diff_child/merge_child. False: standalone top-level session",
@@ -97,7 +105,7 @@ def build_dispatch_tool(
         input_schema=DispatchInput,
         argv=dispatch_argv,
         usage=(
-            "dispatch [<role>] <prompt...> [--tier T] [--attach PATH] [--standalone] [--project P] [--base B] "
+            "dispatch [<role>] <prompt...> [--model M] [--attach PATH] [--standalone] [--project P] [--base B] "
             "[--pins JSON] [--truncate-token-threshold=N] "
             "[--turn-compaction-floor-tokens=N] [--shape-grep-output=BOOL] | dispatch --reply <child> <text...> | "
             "dispatch --conclude <child> [--keep-branch] | dispatch --resume <request> --outcome "

@@ -4,7 +4,12 @@ from dataclasses import replace
 import pytest
 
 from hypergolic.dispatch import runner
-from hypergolic.dispatch.state import DispatchResult, _child_to_parent, _pending_dispatches, resolve_dispatch
+from hypergolic.dispatch.state import (
+    DispatchResult,
+    _child_to_parent,
+    _pending_dispatches,
+    resolve_dispatch,
+)
 from hypergolic.tools import approval_delegate
 from hypergolic.tools.approval import ApprovalRequest, ApprovalResponse
 

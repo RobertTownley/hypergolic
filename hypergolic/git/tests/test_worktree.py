@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 from hypergolic.git.worktree import (
     sanitize_branch_for_path,
     worktree_branch_name,

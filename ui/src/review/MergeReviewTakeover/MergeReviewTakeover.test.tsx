@@ -141,15 +141,34 @@ describe("MergeReviewTakeover", () => {
     expect(screen.queryByText("b.py")).toBeNull();
   });
 
-  it("shows the merge commit message prominently with expandable body", async () => {
+  it("expands the commit body when there is no description", async () => {
     renderTakeover();
     await waitFor(() => expect(screen.getByText("feat")).toBeTruthy());
+    expect(screen.getByText("Squash commit")).toBeTruthy();
     expect(screen.getByText("Do the thing")).toBeTruthy();
+    expect(screen.getByText("Because of reasons.")).toBeTruthy();
+    expect(screen.queryByText("No description provided")).toBeNull();
+    fireEvent.click(screen.getByText("Hide full message"));
+    expect(screen.queryByText("Because of reasons.")).toBeNull();
+  });
+
+  it("collapses the commit body behind a description", async () => {
+    const approval = makeApproval();
+    approval.toolInput.description = "Fixes the bug.";
+    renderTakeover(approval);
+    await waitFor(() => expect(screen.getByText("feat")).toBeTruthy());
     expect(screen.queryByText("Because of reasons.")).toBeNull();
     fireEvent.click(screen.getByText("Show full message"));
     expect(screen.getByText("Because of reasons.")).toBeTruthy();
-    fireEvent.click(screen.getByText("Hide full message"));
-    expect(screen.queryByText("Because of reasons.")).toBeNull();
+  });
+
+  it("flags a land with neither description nor body", async () => {
+    const approval = makeApproval();
+    approval.toolInput.commit_message = "Do the thing";
+    approval.toolInput.mode = "fast-forward";
+    renderTakeover(approval);
+    await waitFor(() => expect(screen.getByText("No description provided")).toBeTruthy());
+    expect(screen.getByText("Fast-forward")).toBeTruthy();
   });
 
   it("hides the action bar in ambient mode", async () => {

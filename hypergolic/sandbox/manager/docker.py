@@ -3,17 +3,21 @@
 import asyncio
 import codecs
 import os
-from typing import Awaitable, Callable, TypeVar
+from collections.abc import Awaitable, Callable
 
 from hypergolic.sandbox.exec_env import is_timeout_suspended
-from hypergolic.sandbox.manager.types import ExecResult, SandboxError, SandboxTimeout, SandboxUnavailableError
+from hypergolic.sandbox.manager.types import (
+    ExecResult,
+    SandboxError,
+    SandboxTimeout,
+    SandboxUnavailableError,
+)
 
 #: ``on_chunk(stream_name, text)`` — live output, decoded incrementally.
 OnChunk = Callable[[str, str], Awaitable[None]]
 
 _READ_CHUNK = 65536
 
-_T = TypeVar("_T")
 
 #: How often the reaper re-checks whether the clock is paused. Short enough that
 #: a suspension entered just after a tick still lands well inside the timeout.
@@ -32,9 +36,9 @@ async def _drain(
         await on_chunk(name, text)
 
 
-async def _wait_with_pause(
-    task: "asyncio.Future[_T]", timeout: float, suspend_key: str | None
-) -> _T:
+async def _wait_with_pause[T](
+    task: asyncio.Future[T], timeout: float, suspend_key: str | None
+) -> T:
     """Await a task, pausing the countdown while a broker call is in flight.
 
     A shim blocked on the broker — waiting on a human, an OAuth round trip, or
@@ -50,7 +54,7 @@ async def _wait_with_pause(
             return await asyncio.wait_for(
                 asyncio.shield(task), timeout=min(remaining, _TICK_SECONDS)
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             if is_timeout_suspended(suspend_key):
                 continue
             remaining -= _TICK_SECONDS
@@ -91,14 +95,14 @@ async def _run_docker(
     ))
     try:
         await _wait_with_pause(task, timeout, suspend_key)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         proc.kill()
         await proc.wait()
         raise SandboxTimeout(
             f"Docker command timed out after {timeout}s: docker {' '.join(args)}",
             stdout=out.decode("utf-8", errors="replace"),
             stderr=err.decode("utf-8", errors="replace"),
-        )
+        ) from None
 
     return ExecResult(
         stdout=out.decode("utf-8", errors="replace"),
@@ -145,12 +149,12 @@ async def ensure_docker_available() -> None:
     except FileNotFoundError:
         raise SandboxUnavailableError(
             "Docker CLI not found. Install Docker or ensure it's on your PATH."
-        )
+        ) from None
     except SandboxError:
         raise SandboxUnavailableError(
             "Docker is not responding. Start your container runtime "
             "and try again, or ask the user to start it."
-        )
+        ) from None
     if result.returncode != 0:
         raise SandboxUnavailableError(
             "Docker is not running. Start your container runtime "

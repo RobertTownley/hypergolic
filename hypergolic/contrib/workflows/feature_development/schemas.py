@@ -1,7 +1,6 @@
 """Output schemas for the feature-development workflow."""
 from __future__ import annotations
 
-
 PRD_SCHEMA = {
     "type": "object",
     "properties": {

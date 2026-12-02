@@ -4,9 +4,14 @@ from fastapi import APIRouter, HTTPException
 
 from hypergolic.files.search import search_file_contents, search_file_names
 from hypergolic.files.tree import get_repo_root
-from hypergolic.search.schemas import FileMatch, SessionMatch, UnifiedSearchRequest, UnifiedSearchResponse
-from hypergolic.sessions.search import search_sessions
 from hypergolic.harness.app.state import get_app
+from hypergolic.search.schemas import (
+    FileMatch,
+    SessionMatch,
+    UnifiedSearchRequest,
+    UnifiedSearchResponse,
+)
+from hypergolic.sessions.search import search_sessions
 
 router = APIRouter(prefix="/api/search", tags=["search"])
 
@@ -55,7 +60,7 @@ def unified_search(req: UnifiedSearchRequest):
                 session_id=m.session_id,
                 project_id=m.project_id,
                 project_name=m.project_name,
-                model_tier=m.model_tier,
+                model=m.model,
                 created_at=m.created_at,
                 updated_at=m.updated_at,
                 message_count=m.message_count,

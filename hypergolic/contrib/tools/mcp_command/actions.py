@@ -22,6 +22,7 @@ from hypergolic.harness.primitives.approval import ApprovalContext, ToolApproval
 from hypergolic.harness.primitives.eval_behavior import EvalBehavior
 from hypergolic.harness.primitives.results import CommandResult
 from hypergolic.harness.primitives.tool import ToolContext
+from hypergolic.json_types import JsonObject
 from hypergolic.mcptools.sessions import (
     get_enabled_servers,
     sessions_using,
@@ -78,11 +79,11 @@ async def mcp_eval_behavior(ctx: ApprovalContext) -> EvalBehavior:
     return EvalBehavior.EXECUTE
 
 
-def _server_rows(project_path: str | None, enabled: set[str]) -> list[dict]:
+def _server_rows(project_path: str | None, enabled: set[str]) -> list[JsonObject]:
     from hypergolic.mcptools.client.manager import get_mcp_manager
 
     manager = get_mcp_manager()
-    rows = []
+    rows: list[JsonObject] = []
     for name, (config, source) in manager.get_available_servers(project_path).items():
         server = manager.get_connected_server(name)
         rows.append(

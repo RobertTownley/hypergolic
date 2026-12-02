@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from hypergolic.commands import approval_bus
@@ -35,7 +35,7 @@ class Invocation:
     parent_tool_use_id: str | None = None
     id: str = field(default_factory=new_id)
     status: str = RUNNING
-    started_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     finished_at: datetime | None = None
     exit_code: int | None = None
     stdout: str = ""
@@ -123,7 +123,7 @@ async def _broadcast(inv: Invocation) -> None:
         await channel.broadcast(BroadcastEvent(
             type=EVENT_TYPE, role="system", content=[inv.wire()], session_id=inv.session_id,
         ))
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.debug("tool_invocation broadcast failed", exc_info=True)
 
 
@@ -145,7 +145,7 @@ async def finish(
 ) -> None:
     inv.status = status
     inv.exit_code = exit_code
-    inv.finished_at = datetime.now(timezone.utc)
+    inv.finished_at = datetime.now(UTC)
     if decided_by is not None:
         inv.decided_by = decided_by
     if denial_reason is not None:

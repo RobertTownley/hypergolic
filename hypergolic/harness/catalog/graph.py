@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Iterable
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
-from hypergolic.harness.catalog.schemas import BlockKind, BlockRef, BlockRelation, BuildingBlock
+from hypergolic.harness.catalog.schemas import (
+    BlockKind,
+    BlockRef,
+    BlockRelation,
+    BuildingBlock,
+)
 
 if TYPE_CHECKING:
     from hypergolic.harness.app.core import App

@@ -1,6 +1,11 @@
 from fastapi import APIRouter
 
-from hypergolic.docs.operations import DocContent, DocEntry, list_doc_entries, read_doc_content
+from hypergolic.docs.operations import (
+    DocContent,
+    DocEntry,
+    list_doc_entries,
+    read_doc_content,
+)
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 

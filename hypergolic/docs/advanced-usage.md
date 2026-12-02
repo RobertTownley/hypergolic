@@ -332,7 +332,7 @@ The assistant can search across past sessions using the `history` tool, which ru
 Drive one agent turn from the shell, no UI attached:
 
 ```bash
-hypergolic run --project my-project --model-tier EXTRA_HIGH \
+hypergolic run --project my-project --model fable \
     --message "Reply back with hello world"
 ```
 
@@ -358,8 +358,8 @@ hypergolic run --session CX... -m "Thanks, done" --conclude  # tear down
 ```
 
 `--json` emits machine-readable output (`session_id`, `outcome`, `content`,
-`stop_reason`); the exit code is non-zero when the turn errors. `--model-tier`
-defaults to HIGH, `--base-branch` to the project's current branch, and
+`stop_reason`); the exit code is non-zero when the turn errors. `--model`
+defaults to the App's `default_model`, `--base-branch` to the project's current branch, and
 `--content-json` accepts a content-block list when plain `--message` text
 isn't enough.
 

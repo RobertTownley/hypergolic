@@ -1,6 +1,6 @@
 import asyncio
 
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from hypergolic.attachments.processing import (
@@ -56,7 +56,7 @@ async def upload_attachment(file: UploadFile = File(...)):
     try:
         b64_data, final_media_type = await asyncio.to_thread(process_image, data, content_type)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
     return AttachmentResponse(
         type="image",

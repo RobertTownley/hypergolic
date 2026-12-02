@@ -5,16 +5,16 @@ Write approval is no longer gated in-process (files are edited via the sandbox
 surface is ``resolve_path`` and the ``decide_read`` path used by dispatch.
 """
 
-import hypergolic as hypergolic_pkg
 from pathlib import Path
 
 import pytest
 
+import hypergolic as hypergolic_pkg
 from hypergolic.contrib.tools.approvals.constants import READONLY_ALLOWLIST
 from hypergolic.contrib.tools.approvals.paths import (
-    in_project_or_readonly_allowlist,
     _is_within,
     _resolved_allowlist,
+    in_project_or_readonly_allowlist,
 )
 from hypergolic.schemas import Session
 from hypergolic.tools.paths import resolve_path

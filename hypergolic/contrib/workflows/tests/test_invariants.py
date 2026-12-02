@@ -78,7 +78,9 @@ def test_approval_view_fields_exist_in_schema(workflow: Workflow):
         for out in state.output_schemas:
             if out.approval_view is None:
                 continue
-            schema_fields = set(out.schema_def.get("properties", {}).keys())
+            properties = out.schema_def.get("properties", {})
+            assert isinstance(properties, dict)
+            schema_fields = set(properties.keys())
             for block in out.approval_view.blocks:
                 field = getattr(block, "field", None)
                 if not field or field == ".":

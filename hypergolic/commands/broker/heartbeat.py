@@ -1,5 +1,5 @@
 import asyncio
-from typing import AsyncIterator
+from collections.abc import AsyncIterator
 
 HEARTBEAT_SECONDS = 15.0
 PING = b'{"type": "ping"}\n'

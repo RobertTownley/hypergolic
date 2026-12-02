@@ -1,9 +1,9 @@
 """Tests for JSON-schema transforms in ``hypergolic.tools.json_schema``."""
 
-from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from hypergolic.json_types import JsonObject
 from hypergolic.tools.json_schema import (
     collapse_nullable_anyof,
     drop_default_null,
@@ -11,12 +11,11 @@ from hypergolic.tools.json_schema import (
     strip_schema_noise,
 )
 
-
 # --- collapse_nullable_anyof ------------------------------------------------
 
 
 def test_collapse_nullable_anyof_simple():
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "properties": {
             "max_depth": {
@@ -34,7 +33,7 @@ def test_collapse_nullable_anyof_simple():
 
 def test_collapse_nullable_anyof_preserves_non_null_anyof():
     """anyOf with no null branch should be left alone."""
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "properties": {
             "x": {"anyOf": [{"type": "integer"}, {"type": "string"}]}
@@ -47,7 +46,7 @@ def test_collapse_nullable_anyof_preserves_non_null_anyof():
 
 def test_collapse_nullable_anyof_preserves_complex_branch():
     """anyOf where a branch has more than just a ``type`` key should be left alone."""
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "properties": {
             "xs": {
@@ -64,7 +63,7 @@ def test_collapse_nullable_anyof_preserves_complex_branch():
 
 
 def test_collapse_nullable_anyof_recurses_into_nested():
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "properties": {
             "outer": {
@@ -86,7 +85,7 @@ def test_collapse_nullable_anyof_recurses_into_nested():
 
 def test_drop_default_null_on_nullable_type_list():
     """After collapse, ``type: [T, null]`` makes ``default: null`` redundant."""
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "properties": {
             "x": {"type": ["integer", "null"], "default": None}
@@ -98,7 +97,7 @@ def test_drop_default_null_on_nullable_type_list():
 
 def test_drop_default_null_on_anyof_null():
     """Pre-collapse shape: anyOf with null branch is also nullable."""
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "properties": {
             "x": {
@@ -113,7 +112,7 @@ def test_drop_default_null_on_anyof_null():
 
 def test_drop_default_null_preserves_non_null_defaults():
     """A real default (e.g. 0, False, '') must be preserved."""
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "properties": {
             "a": {"type": ["integer", "null"], "default": 0},
@@ -127,7 +126,7 @@ def test_drop_default_null_preserves_non_null_defaults():
 
 def test_drop_default_null_keeps_default_on_non_nullable():
     """``default: null`` on a non-nullable field is weird but keep it."""
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "properties": {
             "x": {"type": "integer", "default": None},
@@ -145,8 +144,8 @@ def test_optimize_schema_on_pydantic_optional_field():
 
     class MyInput(BaseModel):
         name: str
-        max_depth: Optional[int] = None
-        pattern: Optional[str] = Field(default=None, description="Glob pattern")
+        max_depth: int | None = None
+        pattern: str | None = Field(default=None, description="Glob pattern")
 
     schema = MyInput.model_json_schema()
     optimize_schema(schema)
@@ -169,7 +168,7 @@ def test_optimize_schema_on_pydantic_optional_field():
 
 def test_optimize_schema_resolves_refs():
     """``$ref`` fields are inlined and ``$defs`` dropped."""
-    schema = {
+    schema: JsonObject = {
         "$defs": {"MyEnum": {"enum": ["a", "b"], "type": "string"}},
         "properties": {"x": {"$ref": "#/$defs/MyEnum"}},
         "type": "object",
@@ -180,7 +179,7 @@ def test_optimize_schema_resolves_refs():
 
 
 def test_strip_schema_noise_keeps_typed_map_additional_properties():
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "properties": {
             "env": {"type": "object", "additionalProperties": {"type": "string"}},
@@ -194,7 +193,7 @@ def test_strip_schema_noise_keeps_typed_map_additional_properties():
 
 def test_strip_schema_noise_keeps_field_named_title():
     """A property *named* ``title`` is data, not schema noise (pull_request regression)."""
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "title": "PublishPrInput",
         "properties": {
@@ -210,7 +209,7 @@ def test_strip_schema_noise_keeps_field_named_title():
 
 
 def test_strip_schema_noise_drops_empty_description():
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "properties": {
             "branch": {"type": "string", "description": ""},

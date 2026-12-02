@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import re
 
-
 # Path portion must contain "/" or "." and start with a non-space so that
 # e.g. timestamps ("12:34:56 ...") never parse as matches. Bare extensionless
 # names (Makefile:5:...) deliberately fail this and pass through verbatim.

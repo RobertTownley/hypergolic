@@ -1,12 +1,17 @@
 """Aggregate payload for the merge-review UI: commits + per-file patches vs base."""
 
-from pathlib import Path
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Literal
 
 from hypergolic.git.commands import merge_base, run_git_command
 from hypergolic.git.merge_commit import inspect_merge
-from hypergolic.git.schemas import GitLogEntry, GitReviewResponse, MergeCandidate, ReviewFile
+from hypergolic.git.schemas import (
+    GitLogEntry,
+    GitReviewResponse,
+    MergeCandidate,
+    ReviewFile,
+)
 
 ReviewView = Literal["merge", "range"]
 

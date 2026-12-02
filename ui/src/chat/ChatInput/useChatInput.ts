@@ -1,5 +1,5 @@
 import { useRef, useCallback, useEffect, useLayoutEffect } from "react";
-import type { ContentBlock, ModelTier } from "@/types/api";
+import type { ContentBlock } from "@/types/api";
 import { useAppSelector, useAppDispatch } from "@/store";
 import { FOCUS_CHAT_EVENT } from "@/hooks/useKeyboardShortcuts";
 import { setSessionError } from "@/store/messagesSlice";
@@ -19,7 +19,7 @@ const MAX_TEXTAREA_HEIGHT = 84; /* 4 lines @ 14px * 1.5; keep in sync with .text
 
 interface UseChatInputArgs {
   sessionId: string;
-  onSend: (message: string, modelTier: ModelTier, contentBlocks?: ContentBlock[], workflowId?: string) => void;
+  onSend: (message: string, contentBlocks?: ContentBlock[], workflowId?: string) => void;
 }
 
 function attachmentBlocks(attachments: ReturnType<typeof useAttachments>["allAttachments"]): ContentBlock[] {
@@ -108,7 +108,7 @@ export function useChatInput({ sessionId, onSend }: UseChatInputArgs) {
       return;
     }
 
-    onSend(trimmed || " ", "Medium", blocks, workflowId ?? undefined);
+    onSend(trimmed || " ", blocks, workflowId ?? undefined);
     dispatch(clearDraft(sessionId));
   }, [text, onSend, attachments.allAttachments, workflowId, sessionId, dispatch, runSlashCommand, selectWorkflow]);
 

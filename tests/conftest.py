@@ -41,7 +41,7 @@ def make_session(
 ) -> str:
     session_id = sid or str(uuid.uuid4())
     session_rows.insert(DBSession(
-        **{"model_tier": "Medium", "worktree_status": "ready", **fields},
+        **{"model": "sonnet", "worktree_status": "ready", **fields},
         id=session_id, project_id=project_id, base_branch=base_branch,
         worktree_path=worktree_path or f"/tmp/hg-test-wt/{session_id}",
         worktree_branch=worktree_branch or f"{base_branch}-{session_id[:8]}",

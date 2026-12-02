@@ -1,7 +1,5 @@
 import type { ToolInfo } from "./tools";
 
-export type ModelTier = "Low" | "Medium" | "High" | "Extra High";
-
 export type SessionStatus =
   | "idle"
   | "thinking"
@@ -26,7 +24,7 @@ export interface SessionContext {
 
 export interface Session {
   id: string;
-  model_tier: ModelTier;
+  model: string;
   project_id: string;
   project_name: string;
   role: string;

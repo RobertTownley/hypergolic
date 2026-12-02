@@ -1,10 +1,10 @@
 import asyncio
 import logging
 import re
-from urllib.parse import parse_qs
 from contextlib import asynccontextmanager, suppress
 from importlib.metadata import version as pkg_version
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
@@ -13,26 +13,30 @@ from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from hypergolic.analytics.router import router as analytics_router
-from hypergolic.config.settings import settings
 from hypergolic.artifacts.router import router as artifacts_router
-from hypergolic.commands.broker import router as broker_router
 from hypergolic.attachments.router import router as attachments_router
 from hypergolic.auth import readonly_session, redeem_bootstrap_token, verify_token
+from hypergolic.commands.broker import router as broker_router
+from hypergolic.config.settings import settings
 from hypergolic.docs.router import router as docs_router
-from hypergolic.files.router import router as files_router
 from hypergolic.files.harness_router import router as harness_files_router
-from hypergolic.harness.catalog.router import router as harness_catalog_router
+from hypergolic.files.router import router as files_router
+from hypergolic.git.container_git import SandboxRepoUnavailable
+from hypergolic.git.harness_repo import ensure_harness_repo
 from hypergolic.git.router import router as git_router
 from hypergolic.harness.app.state import get_app
+from hypergolic.harness.catalog.router import router as harness_catalog_router
 from hypergolic.mcptools.client.manager import get_mcp_manager
 from hypergolic.mcptools.router import router as mcp_router
 from hypergolic.projects.router import router as projects_router
 from hypergolic.sandbox.manager.lifecycle import reconcile_sandbox_rows
 from hypergolic.sandbox.manager.maintenance import run_startup_maintenance
 from hypergolic.sandbox.manager.reap import bind_server_loop
-from hypergolic.git.harness_repo import ensure_harness_repo
-from hypergolic.sessions.recovery import recover_in_flight_sessions, recover_stranded_worktrees
-from hypergolic.git.container_git import SandboxRepoUnavailable
+from hypergolic.search.router import router as search_router
+from hypergolic.sessions.recovery import (
+    recover_in_flight_sessions,
+    recover_stranded_worktrees,
+)
 from hypergolic.sessions.router import router as sessions_router
 from hypergolic.system.loop_monitor import start_loop_lag_monitor
 from hypergolic.system.router import router as system_router
@@ -41,7 +45,6 @@ from hypergolic.telemetry.startup import launch_context
 from hypergolic.telemetry.tracing import tracer
 from hypergolic.websocket.router import router as websocket_router
 from hypergolic.workflows.router import router as workflows_router
-from hypergolic.search.router import router as search_router
 
 logger = logging.getLogger(__name__)
 
@@ -172,7 +175,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(AuthMiddleware)  # type: ignore[arg-type]
+app.add_middleware(AuthMiddleware)
 FastAPIInstrumentor.instrument_app(app, excluded_urls="/ws$,/api/health$")
 
 

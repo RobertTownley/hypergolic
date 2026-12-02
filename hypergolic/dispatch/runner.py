@@ -3,31 +3,42 @@ from __future__ import annotations
 import asyncio
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from anthropic.types import MessageParam, TextBlockParam
+from anthropic.types import (
+    DocumentBlockParam,
+    ImageBlockParam,
+    MessageParam,
+    TextBlockParam,
+)
 from sqlalchemy.exc import NoResultFound
 
-from hypergolic.sessions import session_rows
-from hypergolic.projects.operations import project_name
 from hypergolic.db.utils import to_iso_utc
+from hypergolic.dispatch import state as _state
 from hypergolic.dispatch.state import (
     DispatchResult,
     _child_to_parent,
     _finalize_on_auto_conclude,
     _pending_dispatches,
 )
-from hypergolic.sandbox.manager.lifecycle import schedule_session_sandbox_cleanup
-from hypergolic.enums import ModelTier, SessionStatus
-from hypergolic.messages.types import BroadcastEvent, BroadcastFn
-from hypergolic.sessions.operations import create_session, load_conducted_by, load_session
-from hypergolic.sessions.status import get_session_status, set_session_status
-from hypergolic.dispatch import state as _state
-from hypergolic.pins.runtime import pin_app, register_snapshot_use
+from hypergolic.enums import SessionStatus
 from hypergolic.git.commands import run_git_command
 from hypergolic.git.sandbox_repo import REPO_APP, REPO_HARNESS
 from hypergolic.harness.app.state import app_context, get_app
+from hypergolic.json_types import JsonObject
+from hypergolic.messages.types import BroadcastEvent, BroadcastFn
+from hypergolic.pins.runtime import pin_app, register_snapshot_use
+from hypergolic.projects.operations import project_name
+from hypergolic.sandbox.manager.lifecycle import schedule_session_sandbox_cleanup
 from hypergolic.schemas import Session
+from hypergolic.sessions import session_rows
+from hypergolic.sessions.operations import (
+    create_session,
+    load_conducted_by,
+    load_session,
+)
+from hypergolic.sessions.schemas import SessionResponse
+from hypergolic.sessions.status import get_session_status, set_session_status
 from hypergolic.tools import approval_delegate
 
 if TYPE_CHECKING:
@@ -36,29 +47,19 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def _build_child_session_payload(child_session_id: str) -> dict:
+def _build_child_session_payload(child_session_id: str) -> JsonObject:
     child_db = session_rows.fetch_one(child_session_id)
-
-    return {
-        "id": child_db.id,
-        "model_tier": child_db.model_tier,
-        "project_id": child_db.project_id,
-        "project_name": project_name(child_db.project_id),
-        "role": child_db.role,
-        "status": child_db.status,
-        "created_at": to_iso_utc(child_db.created_at),
-        "updated_at": to_iso_utc(child_db.updated_at),
-        "message_count": 0,
-        "workflow_id": None,
-        "workflow_name": None,
-        "workflow_state_id": None,
-        "workflow_state_name": None,
-        "parent_id": child_db.parent_id,
-        "description": None,
-        "conclusion_rating": None,
-        "conclusion_feedback": None,
-        "concluded_at": None,
-    }
+    return SessionResponse(
+        id=child_db.id,
+        model=child_db.model,
+        project_id=child_db.project_id,
+        project_name=project_name(child_db.project_id),
+        role=child_db.role,
+        status=child_db.status,
+        created_at=to_iso_utc(child_db.created_at),
+        updated_at=to_iso_utc(child_db.updated_at),
+        parent_id=child_db.parent_id,
+    ).model_dump(mode="json")
 
 
 async def send_turn(
@@ -150,12 +151,12 @@ def _host_base(project_path: Path, base: str | None) -> str:
 def _create_target(
     parent: Session,
     role: str,
-    model_tier: ModelTier | None,
+    model: str | None,
     dispatch_prompt: str | None,
     child: bool,
     project_id: str | None,
     repo_pins: dict[str, str],
-    pinned_app: "App | None",
+    pinned_app: App | None,
     parent_pin: str | None = None,
     base: str | None = None,
     conducted: bool = False,
@@ -177,13 +178,15 @@ def _create_target(
     else:
         base_branch, worktree_project_path = _host_base(Path(project.path), base), None
 
+    if model is None:
+        model = parent.model if app.find_model(parent.model) else app.default_model
     conducted_by = parent.id if conducted else parent.conducted_by if child else None
 
     def _create() -> Session:
         return create_session(
             project_id=target_project_id,
             base_branch=base_branch,
-            model_tier=model_tier or parent.model_tier,
+            model=model,
             role=role,
             parent_id=parent.id if child else None,
             dispatch_prompt=dispatch_prompt,
@@ -202,18 +205,18 @@ def _create_target(
 
 async def dispatch(
     parent_session_id: str,
-    content_blocks: list[dict[str, Any]],
+    content_blocks: list[TextBlockParam | ImageBlockParam | DocumentBlockParam],
     dispatch_prompt: str | None,
     broadcast: BroadcastFn,
     role: str,
-    model_tier: ModelTier | None = None,
+    model: str | None = None,
     *,
     child: bool = True,
     project_id: str | None = None,
     base: str | None = None,
     wait: bool = True,
     repo_pins: dict[str, str] | None = None,
-    pinned_app: "App | None" = None,
+    pinned_app: App | None = None,
     conducted: bool = False,
     app_overrides: dict[str, object] | None = None,
     keep_live: bool = False,
@@ -234,7 +237,7 @@ async def dispatch(
     )
     target = await asyncio.to_thread(
         _create_target,
-        parent_session, role, model_tier, dispatch_prompt, child, project_id, pins, pinned_app,
+        parent_session, role, model, dispatch_prompt, child, project_id, pins, pinned_app,
         parent_pin, base, conducted, app_overrides,
     )
     if pinned_app is not None:
@@ -244,10 +247,7 @@ async def dispatch(
 
     user_message: MessageParam = {
         "role": "user",
-        "content": [
-            TextBlockParam(type="text", text=b["text"])
-            for b in content_blocks if b.get("type") == "text"
-        ],
+        "content": list(content_blocks),
     }
 
     if not wait:

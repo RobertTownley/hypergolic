@@ -14,13 +14,15 @@ from typing import Any, cast
 
 from anthropic.types import MessageParam
 
+from hypergolic.json_types import JsonObject, JsonValue
 from hypergolic.messages.block_guards import is_tool_use_block
+
 logger = logging.getLogger(__name__)
 
 FORGOTTEN_STUB = "[forgotten]"
 
 
-def _try_parse_json_string(value: str) -> list | dict | None:
+def _try_parse_json_string(value: str) -> list[JsonValue] | JsonObject | None:
     """Attempt to parse a string as a JSON array or object, stripping trailing garbage if needed."""
     try:
         parsed = json.loads(value)

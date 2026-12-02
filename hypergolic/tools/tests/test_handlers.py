@@ -1,10 +1,11 @@
-import pytest
 from typing import Any, cast
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from anthropic.types import ToolUseBlock, TextBlock
+import pytest
+from anthropic.types import TextBlock, ToolUseBlock
 from pydantic import BaseModel
 
+from hypergolic.git.worktree_lifecycle import WorktreeUnavailableError
 from hypergolic.harness.primitives.approval import ToolApprovalDecision
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
@@ -15,10 +16,9 @@ from hypergolic.tools.handlers import (
     _process_single_tool,
     handle_tool_use,
 )
+from tests._factories import build_app
 from tests._factories import build_session as _session
 from tests.helpers.blocks import all_texts, first_text
-from tests._factories import build_app
-from hypergolic.git.worktree_lifecycle import WorktreeUnavailableError
 
 
 class _DummyInput(BaseModel):

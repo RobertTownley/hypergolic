@@ -16,7 +16,10 @@ from hypergolic.db.engine import get_db, run_db
 from hypergolic.db.models import DBSandbox, DBSession
 from hypergolic.enums import SessionStatus
 from hypergolic.sandbox.manager import docker
-from hypergolic.sandbox.manager.lifecycle import _list_compose_projects, remove_gitdir_volume
+from hypergolic.sandbox.manager.lifecycle import (
+    _list_compose_projects,
+    remove_gitdir_volume,
+)
 from hypergolic.sandbox.manager.provisioning import (
     _cleanup_resolved_config,
     _resolved_config_path,

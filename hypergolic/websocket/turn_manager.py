@@ -7,8 +7,8 @@ disconnect never does.
 """
 import asyncio
 import logging
-from collections.abc import Coroutine
-from typing import Any, Callable
+from collections.abc import Callable, Coroutine
+from typing import Any
 
 from hypergolic.tools.handlers import ApprovalResponse
 
@@ -51,7 +51,7 @@ class TurnManager:
 
         try:
             await asyncio.wait_for(existing_task, timeout=CANCEL_GRACE)
-        except (asyncio.TimeoutError, Exception):
+        except (TimeoutError, Exception):
             existing_task.cancel()
             try:
                 await existing_task

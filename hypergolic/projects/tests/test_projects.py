@@ -1,12 +1,16 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
 
-from hypergolic.projects.operations import latest_session_times, list_all_projects, project_name
+from hypergolic.projects.operations import (
+    latest_session_times,
+    list_all_projects,
+    project_name,
+)
 from tests.conftest import make_project, make_session
 
-T0 = datetime(2024, 1, 1, tzinfo=timezone.utc)
+T0 = datetime(2024, 1, 1, tzinfo=UTC)
 
 
 def _names(activity: dict[str, datetime]) -> list[str]:

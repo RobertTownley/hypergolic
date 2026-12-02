@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 import anyio
 import pytest
 from mcp import types as mcp_types
+from mcp.client.session import MessageHandlerFnT
 from mcp.shared.exceptions import MCPError
 
 from hypergolic.config.schemas import MCPServerConfig
@@ -43,7 +44,7 @@ def _manager_with_server(tools: list[str]) -> tuple[MCPManager, MagicMock, Conne
     return manager, session, server
 
 
-def _live_session(tools: list[str] = ["t"]) -> MagicMock:
+def _live_session(tools: tuple[str, ...] = ("t",)) -> MagicMock:
     session = MagicMock()
     session.initialize = AsyncMock()
     session.list_tools = AsyncMock(
@@ -57,7 +58,7 @@ def _tool_result(text: str) -> mcp_types.CallToolResult:
 
 
 @asynccontextmanager
-async def _tracked_transport(state: dict):
+async def _tracked_transport(state: dict[str, bool]):
     state["open"] = True
     try:
         yield
@@ -65,13 +66,13 @@ async def _tracked_transport(state: dict):
         state["open"] = False
 
 
-def _live_manager(monkeypatch, sessions: list[MagicMock]) -> tuple[MCPManager, list[dict]]:
+def _live_manager(monkeypatch, sessions: list[MagicMock]) -> tuple[MCPManager, list[dict[str, bool]]]:
     """A manager whose one server hands out ``sessions`` in order."""
     manager = _manager_for(monkeypatch)
-    transports: list[dict] = []
+    transports: list[dict[str, bool]] = []
 
     async def fake_connect(srv_name, cfg, exit_stack, message_handler=None):
-        state: dict = {}
+        state: dict[str, bool] = {}
         transports.append(state)
         await exit_stack.enter_async_context(_tracked_transport(state))
         return sessions.pop(0)
@@ -143,7 +144,7 @@ async def test_connect_wires_handler_that_refreshes(monkeypatch):
         return mcp_types.ListToolsResult(tools=[_tool(n) for n in names])
 
     session.list_tools = fake_list_tools
-    captured: dict = {}
+    captured: dict[str, MessageHandlerFnT | None] = {}
 
     async def fake_connect(srv_name, cfg, exit_stack, message_handler=None):
         captured["handler"] = message_handler
@@ -154,7 +155,9 @@ async def test_connect_wires_handler_that_refreshes(monkeypatch):
     server = await manager.connect("srv")
     assert [t.name for t in server.tools] == ["meta1", "meta2"]
 
-    await captured["handler"](TOOL_LIST_CHANGED)
+    handler = captured["handler"]
+    assert handler is not None
+    await handler(TOOL_LIST_CHANGED)
     await asyncio.sleep(0)
     assert [t.name for t in server.tools] == ["meta1", "meta2", "sub1", "sub2"]
 
@@ -267,7 +270,7 @@ async def test_an_unknown_transport_is_a_connect_failure(monkeypatch):
 
 async def test_sse_servers_connect_through_the_sse_transport(monkeypatch):
     manager = _manager_for(monkeypatch, MCPServerConfig(transport="sse", url="http://localhost:8080/sse"))
-    session = _live_session(["sse-tool"])
+    session = _live_session(("sse-tool",))
 
     async def fake_connect_sse(srv_name, cfg, exit_stack, message_handler=None):
         return session
@@ -349,7 +352,7 @@ async def test_a_caller_that_gives_up_mid_connect_stops_the_session_task(monkeyp
     The session task used to keep running without an owner: still in its OAuth
     wait and holding the callback port, so the retry failed to bind it."""
     manager = _manager_for(monkeypatch)
-    waiting: dict = {}
+    waiting: dict[str, bool] = {}
     entered = asyncio.Event()
 
     async def fake_connect(srv_name, cfg, exit_stack, message_handler=None):

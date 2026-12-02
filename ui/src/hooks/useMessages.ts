@@ -16,7 +16,7 @@ import {
   clearAllPendingApprovals,
 } from "@/store/messagesSlice";
 import { useWebSocket } from "@/api/WebSocketProvider";
-import type { ModelTier, ContentBlock } from "@/types/api";
+import type { ContentBlock } from "@/types/api";
 
 /**
  * Hook for accessing messages for a specific session.
@@ -80,7 +80,7 @@ export function useSendMessage(sessionId: string | null) {
   const { send, sendApprovalResponse } = useWebSocket();
 
   const sendMessage = useCallback(
-    async (message: string, modelTier: ModelTier, contentBlocks?: ContentBlock[], workflowId?: string) => {
+    async (message: string, contentBlocks?: ContentBlock[], workflowId?: string) => {
       if (!sessionId) return;
 
       dispatch(setSessionError({ sessionId, error: null }));
@@ -88,7 +88,7 @@ export function useSendMessage(sessionId: string | null) {
       dispatch(setSessionStreaming({ sessionId, streaming: true }));
 
       try {
-        await send(message, sessionId, modelTier, contentBlocks, workflowId);
+        await send(message, sessionId, contentBlocks, workflowId);
       } catch {
         dispatch(setSessionError({ sessionId, error: "Failed to connect to server" }));
         dispatch(setSessionStreaming({ sessionId, streaming: false }));

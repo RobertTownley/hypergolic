@@ -8,10 +8,10 @@ from importlib.metadata import version as pkg_version
 
 from opentelemetry import context as otel_context
 from opentelemetry import metrics, trace
+from opentelemetry._logs import get_logger_provider, set_logger_provider
 from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-from opentelemetry._logs import get_logger_provider, set_logger_provider
 from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler, ReadableLogRecord
 from opentelemetry.sdk._logs.export import (
     BatchLogRecordProcessor,
@@ -34,9 +34,9 @@ from opentelemetry.sdk.trace.export import (
 
 from hypergolic.config.settings import settings
 from hypergolic.telemetry.db_calls import DbCallerProcessor
+from hypergolic.telemetry.exec_metrics import enable_cpu_reads
 from hypergolic.telemetry.export_stats import ExportStats
 from hypergolic.telemetry.log_context import ContextFilter
-from hypergolic.telemetry.exec_metrics import enable_cpu_reads
 from hypergolic.telemetry.process_metrics import register_process_metrics
 from hypergolic.telemetry.sandbox_metrics import register_sandbox_gauges
 from hypergolic.telemetry.session_trace import SessionIdGenerator
@@ -158,7 +158,7 @@ class _CountingLoggingHandler(LoggingHandler):
     seen = 0
     emitted = 0
 
-    def handle(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
+    def handle(self, record: logging.LogRecord) -> bool:
         self.seen += 1
         return bool(super().handle(record))
 

@@ -9,7 +9,6 @@ const STATUS_LABEL: Record<string, string> = {
   A: "added",
   D: "deleted",
   R: "renamed",
-  "?": "new",
 };
 
 export function FileCard({ file, defaultCollapsed = false }: { file: GitReviewFile; defaultCollapsed?: boolean }) {

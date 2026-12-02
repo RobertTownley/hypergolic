@@ -35,11 +35,11 @@ def process_image(data: bytes, media_type: str) -> tuple[str, str]:
     quality = 95
     while quality >= 20:
         buf = io.BytesIO()
-        save_kwargs: dict = {"format": output_format}
+        save_kwargs: dict[str, int | bool] = {}
         if output_format == "JPEG":
             save_kwargs["quality"] = quality
             save_kwargs["optimize"] = True
-        img.save(buf, **save_kwargs)
+        img.save(buf, format=output_format, **save_kwargs)
         raw = buf.getvalue()
         if len(raw) <= ANTHROPIC_MAX_BYTES:
             return base64.standard_b64encode(raw).decode("ascii"), output_media
@@ -49,11 +49,11 @@ def process_image(data: bytes, media_type: str) -> tuple[str, str]:
         new_size = (int(img.width * scale), int(img.height * scale))
         scaled = img.resize(new_size, Image.Resampling.LANCZOS)
         buf = io.BytesIO()
-        save_kwargs = {"format": output_format}
+        save_kwargs = {}
         if output_format == "JPEG":
             save_kwargs["quality"] = 60
             save_kwargs["optimize"] = True
-        scaled.save(buf, **save_kwargs)
+        scaled.save(buf, format=output_format, **save_kwargs)
         raw = buf.getvalue()
         if len(raw) <= ANTHROPIC_MAX_BYTES:
             return base64.standard_b64encode(raw).decode("ascii"), output_media

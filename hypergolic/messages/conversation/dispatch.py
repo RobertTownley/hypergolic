@@ -1,15 +1,21 @@
 import asyncio
-from typing import Callable
+from collections.abc import Callable
 
 from anthropic.types import Message, StopReason
 
 from hypergolic.enums import SessionStatus
+from hypergolic.harness.primitives.tool import Tool
 from hypergolic.invocations import recorder
 from hypergolic.messages.content_blocks import serialize_content_blocks
 from hypergolic.messages.conversation.interrupts import persist_interrupt_tool_results
 from hypergolic.messages.conversation.stop_reasons import handle_continue
 from hypergolic.messages.persistence import persist_messages
-from hypergolic.messages.types import BroadcastEvent, BroadcastFn, ModelRefusal, UserInterrupt
+from hypergolic.messages.types import (
+    BroadcastEvent,
+    BroadcastFn,
+    ModelRefusal,
+    UserInterrupt,
+)
 from hypergolic.schemas import Session
 from hypergolic.sessions.status import set_session_status_and_broadcast
 from hypergolic.tools.handlers import (
@@ -25,7 +31,7 @@ from hypergolic.workflows.engine import (
 
 async def handle_tool_use_stop(
     response: Message,
-    tools: list,
+    tools: list[Tool],
     session: Session,
     broadcast: BroadcastFn,
     approval_callback: ApprovalCallback | None,
@@ -104,7 +110,7 @@ async def dispatch_stop_reason(
     stop_reason: StopReason,
     response: Message,
     message_id: str,
-    tools: list,
+    tools: list[Tool],
     session: Session,
     broadcast: BroadcastFn,
     approval_callback: ApprovalCallback | None,
@@ -135,7 +141,7 @@ async def dispatch_stop_reason(
         if stop_reason == "tool_use":
             discard_pending_context_actions(session.id)
             await persist_interrupt_tool_results(session.id, response)
-        raise UserInterrupt()
+        raise UserInterrupt() from None
     except Exception:
         # Generic exceptions intentionally do NOT synthesize tool_results here.
         # The load-time repair layer (repair_message_sequence) appends synthetic

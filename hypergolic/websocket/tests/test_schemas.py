@@ -83,4 +83,4 @@ def test_connect_message_optional_fields():
     assert msg.project_id is None
     assert msg.content_blocks is None
     assert msg.workflow_id is None
-    assert msg.model_tier is None
+    assert msg.model is None

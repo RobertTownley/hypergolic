@@ -3,13 +3,13 @@ from typing import Any
 
 from pydantic import BaseModel, create_model
 
-from hypergolic.harness.primitives.bundles import OutputSchema
-from hypergolic.schemas import Session
 from hypergolic.harness.primitives.approval import always
+from hypergolic.harness.primitives.bundles import OutputSchema
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
-from hypergolic.workflows.resolver import get_session_workflow, get_workflow
+from hypergolic.schemas import Session
 from hypergolic.workflows.engine import handle_workflow_transition
+from hypergolic.workflows.resolver import get_session_workflow, get_workflow
 
 logger = logging.getLogger(__name__)
 

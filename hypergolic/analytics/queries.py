@@ -1,14 +1,12 @@
 from collections.abc import Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import text
 
 from hypergolic.analytics.schemas import AnalyticsSummary, TimeseriesPoint, ToolCount
+from hypergolic.config.models import find_model
 from hypergolic.db.engine import get_db
-from hypergolic.enums import ModelTier
-from hypergolic.providers import tier_pricing
-
 
 # Analytics runs raw SQL for JSON aggregation (->> operators,
 # json_array_elements, to_char).
@@ -40,7 +38,7 @@ def _period_expr(granularity: str) -> str:
 def date_filter(days: int | None) -> datetime | None:
     if days is None:
         return None
-    return datetime.now(timezone.utc) - timedelta(days=days)
+    return datetime.now(UTC) - timedelta(days=days)
 
 
 def compute_cost(
@@ -48,10 +46,12 @@ def compute_cost(
     output_tokens: int,
     cache_write_tokens: int,
     cache_read_tokens: int,
-    model_tier: str,
+    model_key: str,
 ) -> float:
-    tier = next((t for t in ModelTier if t.value == model_tier), ModelTier.HIGH)
-    rates = tier_pricing(tier)
+    model = find_model(model_key)
+    if model is None:
+        return 0.0
+    rates = model.pricing
     return (
         input_tokens * rates.input
         + output_tokens * rates.output
@@ -65,10 +65,10 @@ def build_where_clause(
     cutoff: datetime | None,
     *,
     extra: list[str] | None = None,
-) -> tuple[str, dict]:
+) -> tuple[str, dict[str, str]]:
     """Build a shared WHERE clause and params dict used by all analytics endpoints."""
     where_clauses: list[str] = list(extra) if extra else []
-    params: dict = {}
+    params: dict[str, str] = {}
     if project_id:
         where_clauses.append("s.project_id = :project_id")
         params["project_id"] = project_id
@@ -85,7 +85,7 @@ def _as_ints(*values: Any) -> tuple[int, ...]:
 
 
 def _aggregate_summary_rows(rows: Sequence[Sequence[Any]]) -> AnalyticsSummary:
-    """Aggregate per-tier rows into a single AnalyticsSummary."""
+    """Aggregate per-model rows into a single AnalyticsSummary."""
     total_sessions = 0
     total_messages = 0
     total_cost = 0.0
@@ -95,7 +95,7 @@ def _aggregate_summary_rows(rows: Sequence[Sequence[Any]]) -> AnalyticsSummary:
     total_cr = 0
 
     for row in rows:
-        tier, sess_count, msg_count, inp, out, cw, cr = row
+        model_key, sess_count, msg_count, inp, out, cw, cr = row
         inp, out, cw, cr = _as_ints(inp, out, cw, cr)
         total_sessions += sess_count
         total_messages += msg_count
@@ -103,7 +103,7 @@ def _aggregate_summary_rows(rows: Sequence[Sequence[Any]]) -> AnalyticsSummary:
         total_output += out
         total_cw += cw
         total_cr += cr
-        total_cost += compute_cost(inp, out, cw, cr, tier)
+        total_cost += compute_cost(inp, out, cw, cr, model_key)
 
     return AnalyticsSummary(
         total_sessions=total_sessions,
@@ -117,10 +117,10 @@ def _aggregate_summary_rows(rows: Sequence[Sequence[Any]]) -> AnalyticsSummary:
 
 
 def _aggregate_timeseries_rows(rows: Sequence[Sequence[Any]]) -> list[TimeseriesPoint]:
-    """Aggregate per-tier/period rows into TimeseriesPoint list."""
+    """Aggregate per-model/period rows into TimeseriesPoint list."""
     period_data: dict[str, TimeseriesPoint] = {}
     for row in rows:
-        period, tier, sess_count, msg_count, inp, out, cw, cr = row
+        period, model_key, sess_count, msg_count, inp, out, cw, cr = row
         inp, out, cw, cr = _as_ints(inp, out, cw, cr)
         if period not in period_data:
             period_data[period] = TimeseriesPoint(
@@ -140,7 +140,7 @@ def _aggregate_timeseries_rows(rows: Sequence[Sequence[Any]]) -> list[Timeseries
         pt.output_tokens += out
         pt.cache_write_tokens += cw
         pt.cache_read_tokens += cr
-        pt.cost += compute_cost(inp, out, cw, cr, tier)
+        pt.cost += compute_cost(inp, out, cw, cr, model_key)
 
     for pt in period_data.values():
         pt.cost = round(pt.cost, 4)
@@ -158,7 +158,7 @@ def query_summary(
     inp, out, cw, cr = (_usage_sum(k) for k in _USAGE_KEYS)
     sql = f"""
         SELECT
-            s.model_tier,
+            s.model,
             COUNT(DISTINCT s.id) as session_count,
             COUNT(m.id) as message_count,
             {inp} as input_tokens,
@@ -168,7 +168,7 @@ def query_summary(
         FROM sessions s
         LEFT JOIN messages m ON m.session_id = s.id AND m.usage IS NOT NULL
         {where_sql}
-        GROUP BY s.model_tier
+        GROUP BY s.model
     """
 
     with get_db() as db:
@@ -191,7 +191,7 @@ def query_timeseries(
     sql = f"""
         SELECT
             {period_expr} as period,
-            s.model_tier,
+            s.model,
             COUNT(DISTINCT s.id) as session_count,
             COUNT(m.id) as message_count,
             {inp} as input_tokens,
@@ -201,7 +201,7 @@ def query_timeseries(
         FROM sessions s
         LEFT JOIN messages m ON m.session_id = s.id AND m.usage IS NOT NULL
         {where_sql}
-        GROUP BY period, s.model_tier
+        GROUP BY period, s.model
         ORDER BY period
     """
 

@@ -7,14 +7,15 @@ dispatch future lives in memory, so module-level maps are sufficient.
 from __future__ import annotations
 
 import shutil
-from typing import TYPE_CHECKING, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import hypergolic.config.settings as config
 
 if TYPE_CHECKING:
     from hypergolic.harness.app.core import App
 
-_pinned_apps: dict[str, "App"] = {}
+_pinned_apps: dict[str, App] = {}
 _snapshot_users: dict[str, set[str]] = {}  # sha -> sessions claiming it
 _snapshot_evict_hooks: list[Callable[[str], object]] = []
 
@@ -46,12 +47,12 @@ def release_harness_snapshots(session_id: str) -> None:
                 hook(path.name)
 
 
-def pin_app(session_id: str, app: "App") -> None:
+def pin_app(session_id: str, app: App) -> None:
     """Route *session_id*'s turns through *app* (a pinned-harness App)."""
     _pinned_apps[session_id] = app
 
 
-def pinned_app(session_id: str) -> "App | None":
+def pinned_app(session_id: str) -> App | None:
     return _pinned_apps.get(session_id)
 
 

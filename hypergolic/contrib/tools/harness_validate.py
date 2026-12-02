@@ -4,9 +4,9 @@ import shutil
 import sys
 from pathlib import Path
 
+from hypergolic.git.harness_repo import harness_workspace_path
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
-from hypergolic.git.harness_repo import harness_workspace_path
 
 
 def _harness_root(session_id: str) -> Path:

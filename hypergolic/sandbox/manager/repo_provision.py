@@ -7,12 +7,13 @@ are recorded per session (:mod:`.repo_report`). See docs/sandbox-lifecycle.md.
 from __future__ import annotations
 
 import asyncio
-
 import logging
 from pathlib import Path
 
+from hypergolic.git.archive import archive_sha
 from hypergolic.git.commands import async_run_git_command
 from hypergolic.git.eval_source import eval_source_path, seed_eval_source
+from hypergolic.git.harness_repo import harness_base_branch
 from hypergolic.git.quarantine import quarantine_mount
 from hypergolic.git.sandbox_repo import (
     REPO_APP,
@@ -21,11 +22,10 @@ from hypergolic.git.sandbox_repo import (
     heal_script,
     repo_opens,
 )
-from hypergolic.git.harness_repo import harness_base_branch
 from hypergolic.harness.app.state import get_app
 from hypergolic.harness.project import Project
-from hypergolic.sandbox.manager.exec import exec_in_sandbox
 from hypergolic.sandbox.manager.compose_env import settings_harness_gitdir
+from hypergolic.sandbox.manager.exec import exec_in_sandbox
 from hypergolic.sandbox.manager.repo_report import (
     RepoProvisionError,
     RepoStep,
@@ -39,6 +39,7 @@ from hypergolic.sandbox.model.constants import (
     WORKSPACE_MOUNT,
 )
 from hypergolic.schemas import Session
+from hypergolic.sessions.pins import record_app_sha
 
 logger = logging.getLogger(__name__)
 
@@ -163,9 +164,14 @@ async def _ensure_app_repo(session: Session, project: Project) -> RepoStep:
         return RepoStep(REPO_APP, "clone", False, str(e), fix)
     branch = await asyncio.to_thread(_checkout_name, session)
     pin = session.repo_pins.get(REPO_APP)
+    start = await _start_sha(project, pin or base_ref)
+    if start is not None:
+        await asyncio.to_thread(_record_start, session, project, start)
     if session.conducted_by:
         try:
-            await _seed_eval_source(session, project, base_ref, branch, pin)
+            if start is None:
+                raise RepoProvisionError(f"cannot resolve {pin or base_ref}")
+            await seed_eval_source(session.id, Path(project.path), branch, start)
         except Exception as e:
             return RepoStep(REPO_APP, "clone", False, f"eval source: {e}", fix)
         base_ref, pin = f"refs/heads/{branch}", None
@@ -181,15 +187,20 @@ async def _ensure_app_repo(session: Session, project: Project) -> RepoStep:
     )
 
 
-async def _seed_eval_source(
-    session: Session, project: Project, base_ref: str, branch: str, pin: str | None,
-) -> None:
-    host = Path(project.path)
+async def _start_sha(project: Project, ref: str) -> str | None:
     rev = await async_run_git_command(
-        "rev-parse", "--verify", "--quiet", f"{pin or base_ref}^{{commit}}",
-        cwd=host, check=True,
+        "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", cwd=Path(project.path),
     )
-    await seed_eval_source(session.id, host, branch, rev.stdout.strip())
+    sha = rev.stdout.strip()
+    return sha if rev.returncode == 0 and sha else None
+
+
+def _record_start(session: Session, project: Project, sha: str) -> None:
+    try:
+        archive_sha(project.path, session.id, "start", sha, keep_first=True)
+        record_app_sha(session.id, sha)
+    except Exception:
+        logger.warning("Could not record the start commit of %s", session.id, exc_info=True)
 
 
 async def _ensure_harness_repo(session: Session, project: Project) -> RepoStep:

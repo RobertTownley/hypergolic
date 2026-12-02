@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
-import type { Session, SessionContext, SessionStatus, ModelTier } from "@/types/api";
+import type { Session, SessionContext, SessionStatus } from "@/types/api";
 import * as api from "@/api/sessions";
 import { dedupeCondition } from "@/store/dedupeThunk";
 import { setAll } from "@/store/entities";
@@ -80,15 +80,15 @@ export const addSession = createAsyncThunk(
   async ({
     projectId,
     baseBranch,
-    modelTier = "High",
+    model,
     role = "generalist",
   }: {
     projectId: string;
     baseBranch: string;
-    modelTier?: ModelTier;
+    model?: string;
     role?: string;
   }) => {
-    return api.createSession(projectId, baseBranch, modelTier, role);
+    return api.createSession(projectId, baseBranch, model, role);
   },
 );
 

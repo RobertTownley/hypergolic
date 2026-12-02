@@ -1,10 +1,12 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
+
 from hypergolic.enums import SessionStatus
 from hypergolic.messages.conversation.loop import create_message
 from tests._factories import build_assistant_message, build_session
 from tests.conftest import make_project, make_session
+
 
 def _seed(sid="s1", parent_id=None):
     make_project("p1", "Proj", "/tmp/p")

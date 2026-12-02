@@ -3,8 +3,8 @@ from unittest.mock import patch
 import pytest
 import sqlalchemy as sa
 
-from hypergolic.config.settings import settings
 from hypergolic.cli.setup import _package_root
+from hypergolic.config.settings import settings
 from hypergolic.db.engine import sync_url
 from hypergolic.db.models import Base
 from tests.helpers.pg import scratch_database

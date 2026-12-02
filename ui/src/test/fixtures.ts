@@ -13,7 +13,7 @@ export type TestStore = ReturnType<typeof createTestStore>;
 export function makeSession(overrides: Partial<Session> = {}): Session {
   return {
     id: "s-1",
-    model_tier: "High",
+    model: "opus",
     project_id: "p1",
     project_name: "Test",
     role: "generalist",

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import inspect
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, cast
+from typing import Any, cast
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -13,7 +13,9 @@ from hypergolic.harness.primitives.approval import (
     ApprovalPolicy,
     always,
 )
-from hypergolic.harness.primitives.results import CommandExample
+from hypergolic.harness.primitives.eval_behavior import EvalBehaviorFn
+from hypergolic.harness.primitives.results import CommandExample, ToolResult
+from hypergolic.harness.primitives.validation import ValidationResult
 from hypergolic.messages.types import BroadcastFn
 from hypergolic.schemas import Session
 from hypergolic.tools.approval_view import ApprovalView
@@ -106,10 +108,10 @@ class Tool(BaseModel):
     approval: ApprovalPolicy | ApprovalDecision = Field(
         default_factory=lambda: always("ALLOW")
     )
-    run: Callable | None = None
-    eval_behavior: Callable | None = None
+    run: Callable[..., Awaitable[ToolResult]] | None = None
+    eval_behavior: EvalBehaviorFn | None = None
     #: ``async (input, ctx) -> ValidationResult`` run before approval; INVALID fails the call unprompted.
-    validate_tool_call: Callable | None = None
+    validate_tool_call: Callable[..., Awaitable[ValidationResult]] | None = None
     #: Argv -> ``input_schema``. Left unset, the registry derives one.
     parse: Callable[[list[str]], BaseModel | None] | None = None
     #: Builds ``parse`` from ``input_schema`` at registration, so a per-session
@@ -151,7 +153,7 @@ class Tool(BaseModel):
         return {**data, **patch} if patch else data
 
     @model_validator(mode="after")
-    def _validate(self) -> "Tool":
+    def _validate(self) -> Tool:
         if self.run is not None and not inspect.iscoroutinefunction(self.run):
             fn_name = getattr(self.run, "__name__", "<unknown>")
             raise ValueError(
@@ -186,7 +188,7 @@ class Tool(BaseModel):
         """
         target = self.run or self.approval_policy
         try:
-            path = inspect.getsourcefile(target)  # type: ignore[arg-type]
+            path = inspect.getsourcefile(target)
         except TypeError:
             return None
         return Path(path) if path else None

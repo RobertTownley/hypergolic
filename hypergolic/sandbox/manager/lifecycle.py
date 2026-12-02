@@ -1,19 +1,18 @@
 import asyncio
+import contextlib
 import logging
 
-
+from hypergolic.commands.materialize import discard as discard_tools
 from hypergolic.git.sandbox_repo import GITDIR_VOLUME
-from hypergolic.sandbox.manager import docker
-from hypergolic.sandbox.manager import sandbox_rows
-from hypergolic.sessions.status import session_ended
+from hypergolic.sandbox.exec_env import discard_session_token
+from hypergolic.sandbox.manager import docker, sandbox_rows
 from hypergolic.sandbox.manager.provisioning import (
     _cleanup_resolved_config,
     _resolved_config_path,
 )
 from hypergolic.sandbox.manager.start import _compose_down, _start_lock
 from hypergolic.sandbox.manager.types import SandboxError
-from hypergolic.commands.materialize import discard as discard_tools
-from hypergolic.sandbox.exec_env import discard_session_token
+from hypergolic.sessions.status import session_ended
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +47,7 @@ async def stop_sandbox(
         )
 
 
-_cleanup_tasks: set[asyncio.Task] = set()
+_cleanup_tasks: set[asyncio.Task[None]] = set()
 
 
 def schedule_session_sandbox_cleanup(session_id: str) -> None:
@@ -92,10 +91,8 @@ async def remove_session_gitdir_volumes(session_id: str) -> None:
 
 
 async def remove_gitdir_volume(compose_project: str) -> None:
-    try:
+    with contextlib.suppress(SandboxError, OSError):
         await docker._run_docker("volume", "rm", "-f", f"{compose_project}_{GITDIR_VOLUME}", timeout=30)
-    except (SandboxError, OSError):
-        pass
 
 
 async def _list_compose_projects(*, label: str | None = None) -> set[str] | None:

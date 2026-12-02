@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from hypergolic.json_types import JsonObject
 from hypergolic.workflows.rendering import render_artifact_text
 
 
@@ -40,7 +41,7 @@ def test_render_artifact_text_nonstring_value_bolded(key, value, expected_headin
 
 
 def test_render_artifact_text_multiple_keys():
-    content = {"title": "Hello", "tags": ["a", "b"], "score": 99}
+    content: JsonObject = {"title": "Hello", "tags": ["a", "b"], "score": 99}
     result = render_artifact_text("art-x", content, "2025-01-01")
     assert "# Artifact: art-x (2025-01-01)" in result
     # All entries should appear

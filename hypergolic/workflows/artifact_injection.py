@@ -5,6 +5,8 @@ import logging
 
 from anthropic.types import MessageParam, TextBlockParam
 
+from hypergolic.artifacts import artifact_rows
+from hypergolic.json_types import JsonObject
 from hypergolic.messages.persistence import persist_messages
 from hypergolic.messages.types import (
     ARTIFACT_MESSAGE_PREFIX,
@@ -14,13 +16,11 @@ from hypergolic.messages.types import (
 from hypergolic.schemas import Session
 from hypergolic.workflows.rendering import render_artifact_text
 
-from hypergolic.artifacts import artifact_rows
-
 
 def load_artifacts(
     session_id: str,
     artifact_ids: list[str],
-) -> list[tuple[str, dict, str]]:
+) -> list[tuple[str, JsonObject, str]]:
     return [
         (row.artifact_id, row.content, str(row.created_at))
         for row in artifact_rows.find(session_id=session_id)
@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 def build_artifacts_message_text(
-    artifacts: list[tuple[str, dict, str]],
+    artifacts: list[tuple[str, JsonObject, str]],
 ) -> str:
     parts = [ARTIFACT_MESSAGE_PREFIX]
     for artifact_id, content, created_at in artifacts:

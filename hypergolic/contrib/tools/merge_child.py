@@ -2,29 +2,29 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, Field
 
-from hypergolic.sessions import session_rows
+from hypergolic.commands.argv import positional
+from hypergolic.enums import SessionStatus
 from hypergolic.git.commands import async_run_git_command
+from hypergolic.git.parent_land import PARENT_PIN_PREFIX
 from hypergolic.git.sandbox_integrate import (
     SandboxGitError,
     assert_sandbox_worktree_clean,
     fetch_child_ref,
 )
-from hypergolic.git.parent_land import PARENT_PIN_PREFIX
 from hypergolic.git.sandbox_repo import delete_hypergolic_ref
 from hypergolic.harness.app.state import get_app
 from hypergolic.harness.primitives.approval import always
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.schemas import Session
+from hypergolic.sessions import session_rows
 from hypergolic.sessions.operations import clear_session_worktree_fields
-from hypergolic.enums import SessionStatus
-from hypergolic.commands.argv import positional
 
 logger = logging.getLogger(__name__)
 
@@ -65,14 +65,14 @@ def describe_candidates(summary: str, candidates: list[MergeCandidate]) -> str:
 
 
 def child_input_schema(candidates: list[MergeCandidate]) -> Any:
-    SessionIdEnum = Enum(  # type: ignore[misc]
+    SessionIdEnum = Enum(
         "SessionIdEnum",
         {c.session_id: c.session_id for c in candidates},
         type=str,
     )
 
     class ChildInput(InputSchema):
-        child_session_id: SessionIdEnum  # type: ignore[valid-type]
+        child_session_id: SessionIdEnum
 
     return ChildInput
 
@@ -191,7 +191,7 @@ async def _cleanup_merged(
     project_path: Path,
 ) -> None:
     await async_run_git_command("update-ref", "-d", merge_source, cwd=project_path)
-    await _delete_host_child_ref(parent_session, candidate.worktree_branch)
+    await _delete_host_child_ref(parent_session, candidate.worktree_branch, candidate.session_id)
     await asyncio.to_thread(clear_session_worktree_fields, candidate.session_id, clear_branch=True)
 
 
@@ -206,7 +206,7 @@ async def _run(
     branch = candidate.worktree_branch
 
     if discard:
-        await _delete_host_child_ref(parent_session, branch)
+        await _delete_host_child_ref(parent_session, branch, candidate.session_id)
         clear_session_worktree_fields(candidate.session_id, clear_branch=True)
         return ToolResult.text(f"Discarded branch `{branch}` without merging.")
 
@@ -229,10 +229,11 @@ async def _run(
     return ToolResult.text(f"Squash-merged `{branch}` and cleaned up the branch.")
 
 
-async def _delete_host_child_ref(parent_session: Session, branch: str) -> None:
+async def _delete_host_child_ref(parent_session: Session, branch: str, child_id: str) -> None:
     await asyncio.to_thread(
         delete_hypergolic_ref,
         parent_session.project_path, parent_session.project_id, branch,
+        archive_for=child_id,
     )
 
 

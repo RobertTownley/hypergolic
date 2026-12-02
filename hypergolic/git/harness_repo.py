@@ -19,9 +19,9 @@ import logging
 import shutil
 from pathlib import Path
 
-from hypergolic.git.commands import run_git_command
 import hypergolic.config.settings as config
 from hypergolic.cli.init_cmd import setup_gitignore
+from hypergolic.git.commands import run_git_command
 
 logger = logging.getLogger(__name__)
 

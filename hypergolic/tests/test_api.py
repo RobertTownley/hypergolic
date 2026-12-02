@@ -1,4 +1,5 @@
 from unittest.mock import patch
+
 import hypergolic.auth as auth_module
 
 

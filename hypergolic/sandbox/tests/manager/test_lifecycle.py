@@ -1,6 +1,5 @@
 from unittest.mock import patch
 
-
 from hypergolic.sandbox.manager.lifecycle import stop_sandbox
 
 from .conftest import make_sandbox_row

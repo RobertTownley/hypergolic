@@ -1,21 +1,21 @@
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import WebSocket
 
-from hypergolic.sessions import session_rows
+from hypergolic.dispatch.child_end import end_children
 from hypergolic.dispatch.conclude import (
     BranchPreservationError,
     teardown_worktree_at_conclude,
 )
-from hypergolic.dispatch.child_end import end_children
 from hypergolic.dispatch.lifecycle import cancel_child_dispatches
 from hypergolic.dispatch.state import DispatchResult, resolve_dispatch
 from hypergolic.enums import SessionStatus
+from hypergolic.messages.types import BroadcastEvent, BroadcastFn
 from hypergolic.pins.runtime import release_harness_snapshots
 from hypergolic.sandbox.manager.lifecycle import schedule_session_sandbox_cleanup
-from hypergolic.messages.types import BroadcastEvent, BroadcastFn
+from hypergolic.sessions import session_rows
 from hypergolic.sessions.operations import load_session
 from hypergolic.telemetry.events import emit
 from hypergolic.websocket.schemas import ConcludeSessionMessage
@@ -80,7 +80,7 @@ async def _finish_conclusion(
 ) -> None:
     session_id = msg.session_id
     status = SessionStatus.CONCLUDED
-    concluded_at = datetime.now(timezone.utc)
+    concluded_at = datetime.now(UTC)
     await _write_conclusion(msg, status, concluded_at)
     await broadcast(BroadcastEvent(
         type="session_status_change",

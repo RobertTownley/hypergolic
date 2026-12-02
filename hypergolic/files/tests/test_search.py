@@ -2,11 +2,9 @@
 
 from pathlib import Path
 
-
 from hypergolic.files.search import (
     _parse_search_output,
 )
-
 
 # ── search_file_names ───────────────────────────────────────────────
 

@@ -29,7 +29,7 @@ export function useSlashCommands(sessionId: string) {
           dispatch(addUserMessage({ sessionId: forked.id, text: args, contentBlocks }));
           dispatch(setSessionStreaming({ sessionId: forked.id, streaming: true }));
           try {
-            await send(args || " ", forked.id, "Medium", contentBlocks);
+            await send(args || " ", forked.id, contentBlocks);
           } catch {
             dispatch(setSessionStreaming({ sessionId: forked.id, streaming: false }));
             dispatch(setSessionError({ sessionId: forked.id, error: "Failed to connect to server" }));

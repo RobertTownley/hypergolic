@@ -1,4 +1,3 @@
-from tests.conftest import make_message, make_session
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -18,6 +17,7 @@ from hypergolic.sessions.description.text import (
     extract_text,
     get_user_text_preview,
 )
+from tests.conftest import make_message, make_session
 
 
 def test_count_user_text_chars_counts_only_visible_user_text():

@@ -7,18 +7,23 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import anyio
 import pytest
 
+from hypergolic.commands.docs import approval_label
 from hypergolic.commands.parsers import UsageError
 from hypergolic.config.schemas import MCPServerConfig
 from hypergolic.contrib.tools.mcp_command.actions import approve_mcp, run_mcp
 from hypergolic.contrib.tools.mcp_command.command import mcp_command
-from hypergolic.contrib.tools.mcp_command.parse import McpInput, _align_to_schema, parse_mcp
+from hypergolic.contrib.tools.mcp_command.parse import (
+    McpInput,
+    _align_to_schema,
+    parse_mcp,
+)
 from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision
 from hypergolic.harness.primitives.tool import ToolContext
+from hypergolic.json_types import JsonObject
 from tests._factories import build_session
-from hypergolic.commands.docs import approval_label
-import anyio
 
 
 @pytest.fixture
@@ -26,7 +31,7 @@ def ctx(broadcast) -> ToolContext:
     return ToolContext(session=build_session(), broadcast=broadcast, tool_id="mcp")
 
 
-def _tool(name: str, schema: dict | None = None):
+def _tool(name: str, schema: JsonObject | None = None):
     return SimpleNamespace(name=name, description="d", input_schema=schema or {})
 
 
@@ -133,7 +138,7 @@ def test_mcp_exec_accepts_yaml_mapping():
 
 
 def test_mcp_align_walks_dotted_flags_against_nested_schema():
-    schema = {
+    schema: JsonObject = {
         "properties": {
             "meta": {
                 "type": "object",
@@ -243,14 +248,14 @@ async def test_a_failed_connection_is_a_nonzero_exit_not_an_exception(ctx):
 
 
 async def test_schema_prints_what_the_agent_must_satisfy(ctx):
-    schema = {"type": "object", "properties": {"chart_id": {"type": "string"}}}
+    schema: JsonObject = {"type": "object", "properties": {"chart_id": {"type": "string"}}}
     manager = _manager(connected={"a": _server(_tool("query_chart", schema))})
     result = await _run(McpInput(action="schema", server="a", tool="query_chart"), ctx, manager)
     assert json.loads(result.stdout) == schema
 
 
 async def test_schema_prints_compact_json_without_the_dialect_marker(ctx):
-    schema = {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object"}
+    schema: JsonObject = {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object"}
     manager = _manager(connected={"a": _server(_tool("t", schema))})
     result = await _run(McpInput(action="schema", server="a", tool="t"), ctx, manager)
     assert result.stdout == '{"type":"object"}\n'
@@ -324,7 +329,7 @@ async def test_a_tool_error_becomes_a_nonzero_exit(ctx):
 
 
 async def test_a_failed_call_shows_how_to_call_it_and_what_was_off_schema(ctx):
-    schema = {"type": "object", "required": ["channel_id"],
+    schema: JsonObject = {"type": "object", "required": ["channel_id"],
         "properties": {"channel_id": {"type": "string"}, "limit": {"type": "integer"}}}
     manager = _manager(
         connected={"a": _server(_tool("read", schema))},
@@ -349,7 +354,7 @@ async def test_a_failed_call_shows_how_to_call_it_and_what_was_off_schema(ctx):
     ids=["dash-to-snake", "snake-to-dash", "exact", "unknown-passes-through", "no-schema"],
 )
 def test_the_published_schema_decides_how_a_flag_is_spelled(given, properties, expected):
-    schema = {"type": "object", "properties": properties} if properties else {}
+    schema: JsonObject = {"type": "object", "properties": properties} if properties else {}
     assert _align_to_schema(given, schema) == expected
 
 
@@ -387,12 +392,12 @@ def test_the_published_schema_decides_how_a_flag_is_spelled(given, properties, e
     ],
 )
 def test_the_published_schema_decides_how_a_flag_is_typed(given, properties, expected):
-    schema = {"type": "object", "properties": properties} if properties else {}
+    schema: JsonObject = {"type": "object", "properties": properties} if properties else {}
     assert _align_to_schema(given, schema) == expected
 
 
 async def test_exec_sends_a_string_timestamp_as_text(ctx):
-    schema = {
+    schema: JsonObject = {
         "type": "object",
         "properties": {"reply_ts": {"type": "string"}, "message": {"type": "string"}},
     }
@@ -410,7 +415,7 @@ async def test_exec_sends_a_string_timestamp_as_text(ctx):
 async def test_exec_spells_arguments_the_way_the_server_declared_them(ctx):
     """The gateway names its servers with dashes; guessing at parse time
     silently sent `issue_tracker` and the enable was a no-op."""
-    schema = {"type": "object", "properties": {"issue-tracker": {"type": "boolean"}}}
+    schema: JsonObject = {"type": "object", "properties": {"issue-tracker": {"type": "boolean"}}}
     manager = _manager(connected={"g": _server(_tool("configure", schema))})
     inp = McpInput(action="exec", server="g", tool="configure", arguments={"issue_tracker": True})
 
@@ -454,7 +459,7 @@ async def test_another_session_still_using_a_server_keeps_it_connected(ctx):
 def test_the_policy_judges_the_arguments_the_server_will_receive():
     """Aligning after the approval decision would let a policy inspect
     `force_push` while the wire carried `force-push`."""
-    schema = {"type": "object", "properties": {"force-push": {"type": "boolean"}}}
+    schema: JsonObject = {"type": "object", "properties": {"force-push": {"type": "boolean"}}}
     manager = _manager(connected={"g": _server(_tool("run", schema))})
     inp = McpInput(action="exec", server="g", tool="run", arguments={"force_push": True})
 
@@ -484,7 +489,7 @@ def test_alignment_at_approval_time_survives_an_unconnected_server():
 
 
 _SWITCH = "set-toolsets"
-_SWITCH_SCHEMA = {"properties": {"chat": {"type": "boolean"}, "metrics": {"type": "boolean"}}}
+_SWITCH_SCHEMA: JsonObject = {"properties": {"chat": {"type": "boolean"}, "metrics": {"type": "boolean"}}}
 
 
 def _gateway(*tools):

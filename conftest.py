@@ -48,36 +48,42 @@ def _forbid_docker_popen(self, args, *rest, **kwargs):
 
 subprocess.Popen.__init__ = _forbid_docker_popen
 
-from tests.helpers.pg import ensure_test_database  # noqa: E402
+from tests.helpers.pg import ensure_test_database
+
 ensure_test_database()
 
-from collections.abc import Generator  # noqa: E402
-from contextlib import contextmanager  # noqa: E402
-from unittest.mock import patch  # noqa: E402
-
-import pytest  # noqa: E402
-from starlette.testclient import TestClient  # noqa: E402
-
-from hypergolic.api import app  # noqa: E402
-from hypergolic.config.settings import settings  # noqa: E402
-from sqlalchemy import event  # noqa: E402
-from sqlalchemy.engine import Engine  # noqa: E402
-
-from hypergolic.db.engine import get_engine  # noqa: E402
-from hypergolic.db.models import Base  # noqa: E402
-from hypergolic.harness.app.core import App  # noqa: E402
-from hypergolic.harness.app.state import set_app  # noqa: E402
-import threading  # noqa: E402
-from tests._factories import build_app  # noqa: E402
-from unittest.mock import AsyncMock  # noqa: E402
-from hypergolic.git import worktree_lifecycle  # noqa: E402
-from tests.conftest import make_project  # noqa: E402
-from tests.helpers.tables import (  # noqa: E402
-    FakeArtifactRows, FakeAuditRows, FakeInvocationRows, FakeMessageRows, FakeSessionRows,
-    FakeWorkflowRows, MemoryTables,
+import threading
+import traceback
+from collections.abc import Generator
+from contextlib import contextmanager
+from unittest.mock import (
+    AsyncMock,
+    patch,
 )
-import traceback  # noqa: E402
 
+import pytest
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
+from starlette.testclient import TestClient
+
+from hypergolic.api import app
+from hypergolic.config.settings import settings
+from hypergolic.db.engine import get_engine
+from hypergolic.db.models import Base
+from hypergolic.git import worktree_lifecycle
+from hypergolic.harness.app.core import App
+from hypergolic.harness.app.state import set_app
+from tests._factories import build_app
+from tests.conftest import make_project
+from tests.helpers.tables import (
+    FakeArtifactRows,
+    FakeAuditRows,
+    FakeInvocationRows,
+    FakeMessageRows,
+    FakeSessionRows,
+    FakeWorkflowRows,
+    MemoryTables,
+)
 
 _schema_created = False
 _db_touched = True

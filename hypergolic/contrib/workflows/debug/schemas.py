@@ -1,7 +1,6 @@
 """Output schemas for the debug workflow."""
 from __future__ import annotations
 
-
 INVESTIGATION_SCHEMA = {
     "type": "object",
     "properties": {

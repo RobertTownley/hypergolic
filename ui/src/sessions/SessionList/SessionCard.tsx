@@ -2,6 +2,7 @@ import { Tooltip } from "@/shared/components/Tooltip";
 import { Trash2Icon } from "lucide-react";
 import { useAppSelector } from "@/store";
 import type { Session } from "@/types/api";
+import { modelLabel, selectModels } from "@/store/uiSlice";
 import { StatusIndicator } from "@/shared/components/StatusIndicator";
 import styles from "./SessionCard.module.css";
 
@@ -32,6 +33,7 @@ interface SessionCardProps {
 }
 
 export function SessionCard({ session, isActive, pulse, hasActiveChildren, onSelect, onDelete }: SessionCardProps) {
+  const models = useAppSelector(selectModels);
   const clientMessageCount = useAppSelector(
     (s) => s.messages.bySessionId[session.id]?.length ?? 0,
   );
@@ -72,7 +74,7 @@ export function SessionCard({ session, isActive, pulse, hasActiveChildren, onSel
           <span className={styles.cardProjectName}>{session.project_name}</span>
         </div>
         <div className={styles.cardTagsRow}>
-          <span className={styles.cardTier}>{session.model_tier}</span>
+          <span className={styles.cardModel}>{modelLabel(models, session.model)}</span>
           <span className={styles.cardMessages}>{messageCount} msgs</span>
           <span className={styles.cardSpacer} />
           <span className={styles.cardRole}>{session.role}</span>

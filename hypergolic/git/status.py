@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from hypergolic.git.changes import untracked_additions, untracked_paths
 from hypergolic.git.commands import git_repo_root, merge_base, run_git_command
 from hypergolic.git.schemas import ChangedFile, GitStatusResponse
 
@@ -31,10 +32,9 @@ def _all_changes_against_base(repo: Path, base_branch: str) -> list[ChangedFile]
 
     Combines committed work on the branch with uncommitted edits in the
     working tree (``git diff <merge-base>`` covers both), plus untracked
-    files (folded in via ``--no-index`` numstat would be noisy, so they
-    are listed with zero counts). The result is a single flat list — in
-    this mode the staged/unstaged distinction is meaningless because the
-    diff spans commits.
+    files, reported as added. The result is a single flat list — in this
+    mode the staged/unstaged distinction is meaningless because the diff
+    spans commits.
     """
     base = merge_base(repo, base_branch)
     if base is None:
@@ -62,15 +62,11 @@ def _all_changes_against_base(repo: Path, base_branch: str) -> list[ChangedFile]
         ))
         seen.add(filepath)
 
-    untracked = run_git_command(
-        "ls-files", "--others", "--exclude-standard", cwd=repo,
-    )
-    for filepath in untracked.stdout.splitlines():
-        filepath = filepath.strip()
-        if filepath and filepath not in seen:
+    for filepath in untracked_paths(repo):
+        if filepath not in seen:
             changes.append(ChangedFile(
-                path=filepath, status="?", staged=False,
-                additions=0, deletions=0,
+                path=filepath, status="A", staged=False,
+                additions=untracked_additions(repo, filepath), deletions=0,
             ))
 
     changes.sort(key=lambda c: c.path)

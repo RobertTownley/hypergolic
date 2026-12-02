@@ -1,5 +1,4 @@
 import asyncio
-from typing import Any
 
 from anthropic.types import (
     Message,
@@ -9,23 +8,17 @@ from anthropic.types import (
     ToolUseBlock,
 )
 
-from hypergolic.messages import message_rows
 from hypergolic.db.models import DBMessage
+from hypergolic.messages import message_rows
 from hypergolic.messages.persistence import persist_messages
 from hypergolic.messages.types import INTERRUPTED_SUFFIX
 
 
-def _extract_partial_text(stream: Any) -> str | None:
-    try:
-        snapshot = stream.current_message_snapshot
-    except Exception:
-        return None
-    if not snapshot or not snapshot.content:
+def _extract_partial_text(snapshot: Message | None) -> str | None:
+    if snapshot is None:
         return None
     text_parts = [
-        block.text
-        for block in snapshot.content
-        if getattr(block, "type", None) == "text" and getattr(block, "text", None)
+        block.text for block in snapshot.content if block.type == "text" and block.text
     ]
     return "\n\n".join(text_parts) if text_parts else None
 

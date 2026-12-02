@@ -1,7 +1,7 @@
 from sqlalchemy import select, update
 
 from hypergolic.db.engine import get_db
-from hypergolic.db.models import DBMessage, MESSAGE_ORDER, MESSAGE_ORDER_DESC
+from hypergolic.db.models import MESSAGE_ORDER, MESSAGE_ORDER_DESC, DBMessage
 
 
 def for_session(session_id: str) -> list[DBMessage]:

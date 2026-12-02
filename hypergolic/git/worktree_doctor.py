@@ -9,11 +9,11 @@ from pathlib import Path
 from sqlalchemy import select
 
 import hypergolic.config.settings as config
-from hypergolic.sessions import session_rows
+from hypergolic.db.engine import get_db
 from hypergolic.db.models import DBSandbox
 from hypergolic.git.sandbox_repo import GITDIR_VOLUME
-from hypergolic.db.engine import get_db
 from hypergolic.git.worktree import worktrees_root
+from hypergolic.sessions import session_rows
 
 logger = logging.getLogger(__name__)
 

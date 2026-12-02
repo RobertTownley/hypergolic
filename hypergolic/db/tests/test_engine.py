@@ -13,8 +13,8 @@ async def test_run_db_commits_writes_and_returns_results():
             DBSession(
                 worktree_path="/tmp/hg-test-wt", worktree_branch="main-S", base_branch="main", worktree_status="ready",
                 id="s-run-db",
-                model_tier="Medium",
-               
+                model="sonnet",
+
                 project_id="p-1",
             )
         )

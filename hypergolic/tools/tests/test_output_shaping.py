@@ -9,7 +9,7 @@ PATHS = "src/a.py\nsrc/b.py\nsrc/c.py\n"
 
 
 def test_applies_grep_and_path_shaping():
-    text = shape_tool_output(ToolResult.text(GREP + "--\n" + PATHS)).content[0]["text"]
+    text = shape_tool_output(ToolResult.text(GREP + "--\n" + PATHS)).first_text()
     assert "src/a.py\n1:x = 1" in text
     assert "src/\na.py\nb.py\nc.py" in text
 

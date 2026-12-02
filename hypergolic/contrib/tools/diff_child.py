@@ -11,9 +11,10 @@ preserved ``refs/hypergolic`` ref from the host repo.
 from __future__ import annotations
 
 import logging
-from typing import Any
 from pathlib import Path
+from typing import Any
 
+from hypergolic.commands.argv import positional
 from hypergolic.contrib.tools.diff_format import (
     EXCLUDED_NOTE,
     EXCLUDED_PATHSPECS,
@@ -32,7 +33,6 @@ from hypergolic.harness.primitives.approval import always
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.schemas import Session
-from hypergolic.commands.argv import positional
 
 logger = logging.getLogger(__name__)
 

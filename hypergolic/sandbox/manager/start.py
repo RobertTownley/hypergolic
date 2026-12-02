@@ -1,12 +1,11 @@
 import asyncio
 import logging
+from collections.abc import Coroutine
 from pathlib import Path
 
 from hypergolic.config.settings import settings
-from hypergolic.sandbox.manager import docker
+from hypergolic.sandbox.manager import docker, sandbox_rows
 from hypergolic.sandbox.manager.converge import _is_sandbox_ready, ensure_up
-from hypergolic.sandbox.manager import sandbox_rows
-from hypergolic.sessions.status import session_ended
 from hypergolic.sandbox.manager.provisioning import (
     _cleanup_resolved_config,
     _compose_project_name,
@@ -14,16 +13,17 @@ from hypergolic.sandbox.manager.provisioning import (
     _prepare_run_config,
 )
 from hypergolic.sandbox.manager.types import SandboxError
+from hypergolic.sessions.status import session_ended
 from hypergolic.telemetry.tracing import tracer
 
 logger = logging.getLogger(__name__)
 
 _start_locks: dict[str, asyncio.Lock] = {}
 
-_detached_tasks: set[asyncio.Task] = set()
+_detached_tasks: set[asyncio.Task[None]] = set()
 
 
-def _detach(coro) -> asyncio.Task:
+def _detach(coro: Coroutine[object, object, None]) -> asyncio.Task[None]:
     task = asyncio.ensure_future(coro)
     _detached_tasks.add(task)
     task.add_done_callback(_detached_tasks.discard)

@@ -21,7 +21,7 @@ def _collapse_hooks(lines: list[str]) -> list[str]:
 def _collapse_progress(lines: list[str]) -> list[str]:
     out: list[str] = []
     run: list[str] = []
-    for line in lines + [""]:
+    for line in [*lines, ""]:
         key = _SHAPE_KEY.sub("#", line)
         if run and _PROGRESS.search(line) and _SHAPE_KEY.sub("#", run[-1]) == key:
             run.append(line)

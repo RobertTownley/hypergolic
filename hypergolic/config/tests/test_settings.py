@@ -3,9 +3,7 @@
 from pathlib import Path
 from unittest.mock import patch
 
-
-from hypergolic.config.settings import Settings, settings
-from hypergolic.config.settings import PROMPTS_DIR
+from hypergolic.config.settings import PROMPTS_DIR, Settings, settings
 
 
 def test_settings_is_singleton_instance():

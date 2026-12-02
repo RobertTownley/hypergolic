@@ -46,7 +46,7 @@ class MCPManager:
     def get_available_servers(self, project_path: str | None = None) -> dict[str, tuple[MCPServerConfig, str]]:
         raw_servers = get_app()._mcp_servers
         return {
-            name: (MCPServerConfig(**config), "user")
+            name: (MCPServerConfig.model_validate(config), "user")
             for name, config in raw_servers.items()
         }
 

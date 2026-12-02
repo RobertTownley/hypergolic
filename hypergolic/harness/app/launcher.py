@@ -6,7 +6,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-
 from typing import TYPE_CHECKING
 
 import uvicorn
@@ -17,10 +16,10 @@ from rich.prompt import Confirm
 
 from hypergolic.auth import init_bootstrap_token
 from hypergolic.cli.setup import run_migrations
-from hypergolic.db import container as db_container
-from hypergolic.system.docker import ContainerError
 from hypergolic.config.settings import settings
+from hypergolic.db import container as db_container
 from hypergolic.logging import uvicorn_log_config
+from hypergolic.system.docker import ContainerError
 from hypergolic.telemetry.startup import (
     set_launch_span,
     start_telemetry,

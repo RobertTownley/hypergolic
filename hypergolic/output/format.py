@@ -174,6 +174,8 @@ class OutputFormat:
 
     def parse(self, text: str) -> ParsedOutput | None:
         raw_text = text.strip()
+        if raw_text.startswith("```") and raw_text.endswith("```"):
+            raw_text = raw_text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
         if not raw_text:
             return None
         try:

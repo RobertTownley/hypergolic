@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from anthropic.types import TextBlock, ToolUseBlock
 
+from hypergolic.messages import message_rows
 from hypergolic.messages.conversation.interrupts import (
     _build_interrupt_tool_results,
     _extract_partial_text,
@@ -10,69 +11,36 @@ from hypergolic.messages.conversation.interrupts import (
     persist_interrupt_tool_results,
 )
 from hypergolic.messages.types import INTERRUPTED_SUFFIX
-from hypergolic.messages import message_rows
 from tests._factories import build_assistant_message
 from tests.conftest import make_project, make_session
 
 
 def test_extract_partial_text_with_text_block():
-    stream = MagicMock()
-    snapshot = MagicMock()
-    block = MagicMock()
-    block.type = "text"
-    block.text = "partial response"
-    snapshot.content = [block]
-    stream.current_message_snapshot = snapshot
-
-    result = _extract_partial_text(stream)
-    assert result == "partial response"
+    snapshot = build_assistant_message(text="partial response")
+    assert _extract_partial_text(snapshot) == "partial response"
 
 
 def test_extract_partial_text_multiple_text_blocks():
-    stream = MagicMock()
-    snapshot = MagicMock()
-    block1 = MagicMock()
-    block1.type = "text"
-    block1.text = "first"
-    block2 = MagicMock()
-    block2.type = "text"
-    block2.text = "second"
-    snapshot.content = [block1, block2]
-    stream.current_message_snapshot = snapshot
-
-    result = _extract_partial_text(stream)
-    assert result == "first\n\nsecond"
+    snapshot = build_assistant_message(content=[
+        TextBlock(type="text", text="first"),
+        TextBlock(type="text", text="second"),
+    ])
+    assert _extract_partial_text(snapshot) == "first\n\nsecond"
 
 
 def test_extract_partial_text_no_text_blocks():
-    stream = MagicMock()
-    snapshot = MagicMock()
-    block = MagicMock()
-    block.type = "tool_use"
-    block.text = None
-    snapshot.content = [block]
-    stream.current_message_snapshot = snapshot
-
-    result = _extract_partial_text(stream)
-    assert result is None
+    snapshot = build_assistant_message(content=[
+        ToolUseBlock(type="tool_use", id="t1", name="cmd", input={}),
+    ])
+    assert _extract_partial_text(snapshot) is None
 
 
 def test_extract_partial_text_empty_snapshot():
-    stream = MagicMock()
-    snapshot = MagicMock()
-    snapshot.content = []
-    stream.current_message_snapshot = snapshot
-
-    result = _extract_partial_text(stream)
-    assert result is None
+    assert _extract_partial_text(build_assistant_message(content=[])) is None
 
 
 def test_extract_partial_text_none_snapshot():
-    stream = MagicMock()
-    stream.current_message_snapshot = None
-
-    result = _extract_partial_text(stream)
-    assert result is None
+    assert _extract_partial_text(None) is None
 
 
 def test_extract_partial_text_stream_raises_exception():

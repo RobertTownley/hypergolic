@@ -3,11 +3,11 @@ from typing import Any
 
 from anthropic.types.tool_result_block_param import Content
 from sqlalchemy import (
+    JSON,
     DateTime,
     ForeignKey,
     Index,
     Integer,
-    JSON,
     String,
     UniqueConstraint,
     event,
@@ -17,11 +17,11 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from hypergolic.enums import (
-    ModelTier,
     SessionStatus,
     WorkflowOutcome,
 )
 from hypergolic.ids import new_id
+from hypergolic.json_types import JsonObject
 
 
 class Base(DeclarativeBase):
@@ -45,7 +45,7 @@ class Base(DeclarativeBase):
 class DBSession(Base):
     __tablename__ = "sessions"
 
-    model_tier: Mapped[ModelTier] = mapped_column(String, nullable=False)
+    model: Mapped[str] = mapped_column(String, nullable=False)
     role: Mapped[str] = mapped_column(String, nullable=False, default="generalist")
     status: Mapped[SessionStatus] = mapped_column(
         String, nullable=False, default=SessionStatus.IDLE
@@ -173,7 +173,7 @@ class DBArtifact(Base):
     state_id: Mapped[str] = mapped_column(String, nullable=False)
     outcome: Mapped[WorkflowOutcome] = mapped_column(String, nullable=False)
     artifact_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
-    content: Mapped[dict] = mapped_column(JSON, nullable=False)
+    content: Mapped[JsonObject] = mapped_column(JSON, nullable=False)
 
 
 class DBError(Base):
@@ -279,7 +279,7 @@ class DBApprovalEvent(Base):
 
 
 @event.listens_for(DBMessage, "before_insert")
-def _assign_message_sequence(mapper, connection, target: "DBMessage") -> None:
+def _assign_message_sequence(mapper, connection, target: DBMessage) -> None:
     """Assign a per-session, monotonically increasing sequence at insert time.
 
     Message order is defined by this sequence rather than ``created_at`` (which

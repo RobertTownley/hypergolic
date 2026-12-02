@@ -1,8 +1,8 @@
 """Token counting for tool outputs, using tiktoken with an offline fallback."""
 
-from functools import lru_cache
 import logging
 import re
+from functools import lru_cache
 from typing import Any
 
 logger = logging.getLogger(__name__)

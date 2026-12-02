@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from collections.abc import Generator
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -13,7 +13,7 @@ _current_app: App | None = None
 
 #: Context-scoped override: lets a pinned harness App drive a turn
 #: without touching the process-wide App every other session resolves.
-_context_app: ContextVar["App | None"] = ContextVar("hypergolic_context_app", default=None)
+_context_app: ContextVar[App | None] = ContextVar("hypergolic_context_app", default=None)
 
 
 def set_app(app: App) -> None:

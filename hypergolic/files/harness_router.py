@@ -9,11 +9,16 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
+
 from hypergolic.config.settings import HARNESS_DIR
+from hypergolic.files.router import (
+    FileContentResponse,
+    FileTreeResponse,
+    read_file_response,
+)
 from hypergolic.files.tree import build_file_tree, get_repo_root
-from hypergolic.files.router import FileContentResponse, FileTreeResponse, read_file_response
-from hypergolic.tools.file_walker import walk_files
 from hypergolic.harness.app.state import get_app
+from hypergolic.tools.file_walker import walk_files
 
 logger = logging.getLogger(__name__)
 

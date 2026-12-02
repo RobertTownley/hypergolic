@@ -8,7 +8,11 @@ window holds. See hypergolic.auth for the token model.
 from hypergolic.auth import mint_readonly_token
 from hypergolic.config.settings import settings
 from hypergolic.harness.primitives.approval import always
-from hypergolic.harness.primitives.results import CommandExample, InputSchema, ToolResult
+from hypergolic.harness.primitives.results import (
+    CommandExample,
+    InputSchema,
+    ToolResult,
+)
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 
 

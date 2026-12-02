@@ -1,9 +1,9 @@
 import asyncio
 import subprocess
-from typing import Optional
 
 from pydantic import Field
 
+from hypergolic.commands.argv import host_argv
 from hypergolic.harness.primitives.approval import always
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
@@ -14,12 +14,11 @@ from hypergolic.tools.approval_view import (
     ForEachBlock,
 )
 from hypergolic.tools.subprocess_util import format_exec_output, run_subprocess
-from hypergolic.commands.argv import host_argv
 
 
 class CommandInput(InputSchema):
     commands: list[str] = Field(min_length=1)
-    working_directory: Optional[str] = None
+    working_directory: str | None = None
     timeout: int = Field(default=60, gt=0)
 
 
@@ -41,7 +40,7 @@ async def _run_one(command: str, cwd: str, timeout: int) -> tuple[str, bool]:
     except FileNotFoundError:
         return f"Working directory not found: {cwd}", False
     except Exception as e:
-        return f"Error executing command: {str(e)}", False
+        return f"Error executing command: {e!s}", False
 
 
 async def run_command(inp: CommandInput, ctx: ToolContext) -> ToolResult:
@@ -56,7 +55,7 @@ async def run_command(inp: CommandInput, ctx: ToolContext) -> ToolResult:
     all_ok = all(ok for _, ok in results)
     text = "\n\n".join(
         f"$ {command}\n{output}"
-        for command, (output, _) in zip(inp.commands, results)
+        for command, (output, _) in zip(inp.commands, results, strict=True)
     )
     return ToolResult.text(text, is_error=not all_ok)
 

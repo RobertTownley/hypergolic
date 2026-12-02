@@ -22,6 +22,11 @@ function splitMessage(message: string | null): [string | null, string | null] {
   return [subject, body || null];
 }
 
+function commitLabel(mode: unknown, isMerge: boolean): string {
+  if (isMerge) return "Merge commit";
+  return mode === "fast-forward" ? "Fast-forward" : "Squash commit";
+}
+
 function approvalLabel(approval: PendingApproval): string {
   const branch = (approval.toolInput?.arguments as { branch?: string } | undefined)?.branch;
   return branch ? `Merge into ${branch}` : "Merge approval requested";
@@ -103,8 +108,8 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
   const totalDels = files.reduce((n, f) => n + f.deletions, 0);
   const commitMessage = (approval?.toolInput?.commit_message as string) ?? null;
   const [msgSubject, msgBody] = splitMessage(commitMessage);
-  const [msgExpanded, setMsgExpanded] = useState(false);
   const description = ((approval?.toolInput?.description as string) ?? "").trim();
+  const [msgExpanded, setMsgExpanded] = useState(!description);
 
   return (
     <div className={styles.root} aria-label="Merge review">
@@ -151,7 +156,9 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
 
       {msgSubject && (
         <div className={styles.commitMsgBar}>
-          <span className={styles.commitMsgLabel}>Merge commit</span>
+          <span className={styles.commitMsgLabel}>
+            {commitLabel(approval?.toolInput?.mode, !!review?.merge)}
+          </span>
           <div className={styles.commitMsgContent}>
             <span className={styles.commitMsgSubject}>{msgSubject}</span>
             {msgExpanded && msgBody && (
@@ -169,7 +176,7 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
         </div>
       )}
 
-      {description && <MergeDescription text={description} />}
+      {(description || (msgSubject && !msgBody)) && <MergeDescription text={description} />}
 
       {review?.merge && (
         <MergeCandidateBar merge={review.merge} view={view} onViewChange={setView} />

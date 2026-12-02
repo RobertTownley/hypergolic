@@ -17,7 +17,11 @@ from hypergolic.contrib.tools.traces.render import (
     trace_table,
 )
 from hypergolic.harness.primitives.approval import always
-from hypergolic.harness.primitives.results import CommandExample, CommandResult, InputSchema
+from hypergolic.harness.primitives.results import (
+    CommandExample,
+    CommandResult,
+    InputSchema,
+)
 from hypergolic.harness.primitives.tool import HOST, Tool, ToolContext
 from hypergolic.telemetry.session_trace import session_trace_id_hex
 from hypergolic.telemetry.status import telemetry_status

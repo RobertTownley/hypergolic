@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -41,7 +41,7 @@ async def test_writes_are_rejected_without_leaking_read_only_onto_the_app():
     make_project()
     for query in [
         "INSERT INTO messages (id, session_id, role, content, created_at) VALUES ('x', 's', 'user', '[]', now())",
-        "UPDATE sessions SET model_tier = 'hacked'",
+        "UPDATE sessions SET model = 'hacked'",
         "DROP TABLE sessions",
     ]:
         result, _ = await _run(query)
@@ -97,7 +97,7 @@ def test_jsonable_values():
 
     from hypergolic.contrib.tools.history import _jsonable
 
-    when = datetime(2025, 1, 2, tzinfo=timezone.utc)
+    when = datetime(2025, 1, 2, tzinfo=UTC)
     assert [_jsonable(v) for v in (when, Decimal("1.5"), b"hi", b"\xff", 7)] == [
         when.isoformat(), "1.5", "hi", "ff", 7]
 

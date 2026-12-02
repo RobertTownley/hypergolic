@@ -8,8 +8,7 @@ from alembic.script import ScriptDirectory
 
 def _alembic_config() -> Config:
     ini_path = Path(__file__).resolve().parent.parent / "alembic.ini"
-    config = Config(str(ini_path))
-    return config
+    return Config(str(ini_path))
 
 
 def test_only_single_head_revision_in_migrations():

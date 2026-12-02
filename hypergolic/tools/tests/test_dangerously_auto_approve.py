@@ -7,27 +7,27 @@ The flag has four effects, each covered here:
 """
 
 from typing import Any
+from unittest.mock import patch
 
 import pytest
-from unittest.mock import patch
 from pydantic import BaseModel
 
+from hypergolic.commands.registry import sandbox_shell
 from hypergolic.config.settings import Settings, settings
 from hypergolic.contrib.roles.registry import ALL_CONTRIB_ROLES
-from hypergolic.contrib.tools.command import dangerous_command_tool
 from hypergolic.contrib.skills.registry import ALL_CONTRIB_SKILLS
+from hypergolic.contrib.tools.command import dangerous_command_tool
 from hypergolic.contrib.tools.registry import UNIVERSAL_TOOLS
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
+from hypergolic.prompts.builder import _sandbox_context_lines
 from hypergolic.sandbox.manager.start import start_sandbox
 from hypergolic.sandbox.manager.types import SandboxError
-from hypergolic.commands.registry import sandbox_shell
 from hypergolic.tools.approval import resolve_approval_decision
 from tests._factories import build_session, commands_for
-from hypergolic.prompts.builder import _sandbox_context_lines
 
 
 @pytest.fixture

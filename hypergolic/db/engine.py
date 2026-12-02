@@ -1,10 +1,9 @@
 import threading
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from typing import TypeVar
 
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
-from sqlalchemy import create_engine, Engine
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
@@ -18,7 +17,6 @@ _async_engine: AsyncEngine | None = None
 _engine_lock = threading.Lock()
 _async_engine_lock = threading.Lock()
 
-_T = TypeVar("_T")
 
 
 def _async_url(url: str) -> str:
@@ -89,17 +87,16 @@ def get_async_engine() -> AsyncEngine:
 
 @contextmanager
 def get_db() -> Generator[Session]:
-    with Session(get_engine(), expire_on_commit=False) as session:
-        with session.begin():
-            yield session
+    with Session(get_engine(), expire_on_commit=False) as session, session.begin():
+        yield session
 
 
-def _run_sync_in_session(session: Session, fn: Callable[[Session], _T]) -> _T:
+def _run_sync_in_session[T](session: Session, fn: Callable[[Session], T]) -> T:
     with session.begin():
         return fn(session)
 
 
-async def run_db(fn: Callable[[Session], _T]) -> _T:
+async def run_db[T](fn: Callable[[Session], T]) -> T:
     """Run *fn* against a DB session, off the event loop.
 
     *fn* is written against the synchronous ``Session`` API — query

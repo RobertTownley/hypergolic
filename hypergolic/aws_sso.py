@@ -1,4 +1,4 @@
-"""Automatic AWS SSO session recovery for Bedrock-backed tiers.
+"""Automatic AWS SSO session recovery for Bedrock-backed providers.
 
 botocore refreshes SSO access tokens on its own (starting 15 minutes before
 expiry), but a refresh is rejected outright once the IAM Identity Center

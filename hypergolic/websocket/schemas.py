@@ -2,13 +2,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from hypergolic.enums import ModelTier
-
 
 class ConnectMessage(BaseModel):
     type: Literal["chat"] = "chat"
     message: str = Field(..., min_length=1)
-    model_tier: ModelTier | None = Field(default=None)
+    model: str | None = Field(default=None)
     session_id: str | None = None
     project_id: str | None = None
     base_branch: str | None = Field(

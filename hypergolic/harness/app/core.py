@@ -2,34 +2,37 @@ from __future__ import annotations
 
 import copy
 import logging
-from collections.abc import Iterable
-from typing import Callable
+from collections.abc import Callable, Iterable
 
 from hypergolic.config.models import (
+    DEFAULT_MODEL_KEY,
     DEFAULT_MODELS,
     DEFAULT_WORKING_HOURS_MESSAGE,
+    UTILITY_MODEL_KEY,
+    Model,
     SsoConfig,
-    TierModel,
     WorkingHours,
 )
 from hypergolic.config.settings import (
     DEFAULT_TRUNCATE_TOKEN_THRESHOLD,
     DEFAULT_TURN_COMPACTION_FLOOR_TOKENS,
 )
-from hypergolic.enums import ModelTier
+from hypergolic.contrib.roles.registry import ALL_CONTRIB_ROLES
+from hypergolic.contrib.skills.registry import ALL_CONTRIB_SKILLS
+from hypergolic.contrib.tools.registry import UNIVERSAL_TOOLS
 from hypergolic.gates.model import Gate
 from hypergolic.harness.app.lookup import find_skill
 from hypergolic.harness.app.overrides import OverridesMixin
 from hypergolic.harness.app.prompts import _UNSET, SystemPromptMixin
 from hypergolic.harness.app.run import expand_paths, run_app
 from hypergolic.harness.app.validation import validate_app
-from hypergolic.harness.primitives.approval import MCPApprovalContext, ToolApprovalDecision
+from hypergolic.harness.primitives.approval import (
+    MCPApprovalContext,
+    ToolApprovalDecision,
+)
 from hypergolic.harness.primitives.bundles import Role, Skill, Workflow
 from hypergolic.harness.primitives.tool import Tool, ToolRegistryMixin
 from hypergolic.harness.project import Project
-from hypergolic.contrib.roles.registry import ALL_CONTRIB_ROLES
-from hypergolic.contrib.skills.registry import ALL_CONTRIB_SKILLS
-from hypergolic.contrib.tools.registry import UNIVERSAL_TOOLS
 
 MCPApprovalPolicy = Callable[[MCPApprovalContext], ToolApprovalDecision]
 
@@ -42,19 +45,23 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
     def __init__(
         self,
         truncate_token_threshold: int = DEFAULT_TRUNCATE_TOKEN_THRESHOLD,
-        default_model_tier: ModelTier = ModelTier.MEDIUM,
         shape_grep_output: bool = True,
-        harness_merge_gates: "list[Gate] | None" = None,
+        harness_merge_gates: list[Gate] | None = None,
         max_dispatch_depth: int = 3,
-        models: dict[ModelTier, TierModel] | None = None,
+        max_chain_depth: int | None = None,
+        models: Iterable[Model] | None = None,
+        default_model: str = DEFAULT_MODEL_KEY,
+        utility_model: str = UTILITY_MODEL_KEY,
         turn_compaction_floor_tokens: int = DEFAULT_TURN_COMPACTION_FLOOR_TOKENS,
         sso: SsoConfig | None = None,
         working_hours: Iterable[WorkingHours] | None = None,
         working_hours_message: str = DEFAULT_WORKING_HOURS_MESSAGE,
     ) -> None:
         self.truncate_token_threshold = truncate_token_threshold
-        self.default_model_tier = default_model_tier
-        self.models = {**DEFAULT_MODELS, **(models or {})}
+        self.models: tuple[Model, ...] = tuple(models) if models is not None else DEFAULT_MODELS
+        self._models_by_key = _index_models(self.models)
+        self.default_model = _require_model_key(self._models_by_key, "default_model", default_model)
+        self.utility_model = _require_model_key(self._models_by_key, "utility_model", utility_model)
         self.turn_compaction_floor_tokens = turn_compaction_floor_tokens
         self.sso = sso or SsoConfig()
         self.working_hours = tuple(working_hours) if working_hours is not None else None
@@ -72,15 +79,19 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
         # Longest dispatch chain, counting the top-level session: 3 lets a
         # child dispatch a grandchild, and the grandchild dispatches nothing.
         self.max_dispatch_depth = max_dispatch_depth
+        self.max_chain_depth = max_chain_depth if max_chain_depth is not None else 2 * max_dispatch_depth
         self.projects: list[Project] = []
         self.tools = []
         self.roles: list[Role] = []
         self.skills: list[Skill] = []
         self.workflows: list[Workflow] = []
-        self._mcp_servers: dict[str, dict] = {}
+        self._mcp_servers: dict[str, dict[str, object]] = {}
         self.mcp_approval_policy: MCPApprovalPolicy | None = None
         self._system_prompt = _UNSET
         self._appended_prompts = []
+
+    def find_model(self, key: str) -> Model | None:
+        return self._models_by_key.get(key)
 
     def register_project(self, project: Project) -> None:
         self.projects.append(project)
@@ -146,3 +157,23 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
 def _own(role: Role) -> Role:
     lists = ("skills", "tools", "workflows", "dispatch_targets")
     return role.model_copy(update={f: list(getattr(role, f)) for f in lists})
+
+
+def _index_models(models: tuple[Model, ...]) -> dict[str, Model]:
+    if not models:
+        raise ValueError("models must be a non-empty sequence of Model")
+    by_key: dict[str, Model] = {}
+    for model in models:
+        if not isinstance(model, Model):
+            raise ValueError("models must be a non-empty sequence of Model")
+        if model.key in by_key:
+            raise ValueError(f"Duplicate model key '{model.key}'")
+        by_key[model.key] = model
+    return by_key
+
+
+def _require_model_key(by_key: dict[str, Model], option: str, key: str) -> str:
+    if key not in by_key:
+        configured = ", ".join(by_key)
+        raise ValueError(f"{option} '{key}' is not a configured model; configured: {configured}")
+    return key

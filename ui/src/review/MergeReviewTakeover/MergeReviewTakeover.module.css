@@ -134,6 +134,11 @@
   overflow-y: auto;
   font-size: 13px;
 }
+.descriptionEmpty {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--color-text-tertiary);
+}
 .commitMsgToggle {
   background: none;
   border: none;

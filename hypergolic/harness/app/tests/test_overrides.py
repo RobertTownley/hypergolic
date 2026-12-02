@@ -2,10 +2,10 @@
 import pytest
 
 from hypergolic import App, Tool
+from hypergolic.contrib.roles.registry import generalist_role
+from hypergolic.harness.primitives.approval import ApprovalContext, TotalPolicy
 from hypergolic.harness.primitives.bundles import Role, Skill, resolve_prompt
 from tests._factories import build_skill
-from hypergolic.harness.primitives.approval import ApprovalContext, TotalPolicy
-from hypergolic.contrib.roles.registry import generalist_role
 
 
 async def _noop(inp, ctx):  # pragma: no cover - never executed

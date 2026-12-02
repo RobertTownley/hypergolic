@@ -3,10 +3,10 @@ import logging
 
 from anthropic.types import MessageParam, TextBlockParam
 
-from hypergolic.messages import message_rows
 from hypergolic.config.settings import DEFAULT_TRUNCATE_TOKEN_THRESHOLD
 from hypergolic.enums import SessionStatus
 from hypergolic.harness.app.state import get_app
+from hypergolic.messages import message_rows
 from hypergolic.messages.persistence import (
     load_session_messages,
     persist_agent_message,
@@ -18,9 +18,9 @@ from hypergolic.messages.summarization import (
     extract_summary_text,
 )
 from hypergolic.messages.types import (
+    CONVERSATION_SUMMARY_PREFIX,
     BroadcastEvent,
     BroadcastFn,
-    CONVERSATION_SUMMARY_PREFIX,
 )
 from hypergolic.schemas import Session
 from hypergolic.sessions.status import set_session_status_and_broadcast
@@ -89,7 +89,7 @@ async def truncate_with_summary(
         return
 
     try:
-        response = await call_summarization_model(session.model_tier, messages)
+        response = await call_summarization_model(session.model, messages)
     except Exception:
         logger.exception(
             "Summarization failed for session %s; falling back to a raw "

@@ -8,12 +8,11 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from hypergolic.contrib.tools.host_resources._sh import sh
 from hypergolic.db.engine import run_db
 from hypergolic.db.models import DBSandbox, DBSession
 from hypergolic.harness.primitives import InputSchema, Tool, ToolContext, ToolResult
 from hypergolic.sandbox.manager.provisioning import COMPOSE_PROJECT_PREFIX
-
-from hypergolic.contrib.tools.host_resources._sh import sh
 
 _UNITS = {"b": 1 / 2**20, "kib": 1 / 1024, "kb": 1 / 1024, "mib": 1, "mb": 1, "gib": 1024, "gb": 1024}
 _NO_PROJECT = "(no compose project)"
@@ -91,7 +90,7 @@ async def _collect() -> dict[str, _Project] | str:
     project_of: dict[str, str] = {}
     status_of: dict[str, str] = {}
     for line in ps.splitlines():
-        name, proj, status = (line.split("\t") + ["", ""])[:3]
+        name, proj, status = ([*line.split("\t"), "", ""])[:3]
         project_of[name] = proj or _NO_PROJECT
         status_of[name] = status
     stats = await sh("docker", "stats", "--no-stream", "--format", "{{json .}}", timeout=60)
@@ -119,7 +118,7 @@ async def run_docker(inp: HostDockerInput, ctx: ToolContext) -> ToolResult:
     db_err = None
     try:
         sess = await run_db(_sessions({p for p in per if p.startswith(COMPOSE_PROJECT_PREFIX)}))
-    except Exception as e:  # noqa: BLE001 - DB is optional context here
+    except Exception as e:
         sess, db_err = {}, str(e)[:200]
 
     def state(proj: str) -> str:

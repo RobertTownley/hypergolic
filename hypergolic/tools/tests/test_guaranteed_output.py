@@ -37,7 +37,7 @@ def test_sessions_isolated_and_blank_posts_dropped():
     post(a, "for a")
     post(b, "   \n")
     assert len(append_pending(ToolResult.text(""), b).content) == 1
-    assert "for a" in append_pending(ToolResult.text(""), a).content[-1]["text"]
+    assert "for a" in list(append_pending(ToolResult.text(""), a).iter_text_blocks())[-1]["text"]
 
 
 def test_survives_until_a_tool_result_drains_it():

@@ -7,12 +7,14 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from hypergolic.cli.app import app, _version_callback
+from hypergolic.cli.app import _version_callback, app
 from hypergolic.cli.setup import (
     build_ui,
     run_migrations,
 )
 from hypergolic.cli.version import get_version
+
+
 # version.py
 def test_get_version_returns_string():
     v = get_version()

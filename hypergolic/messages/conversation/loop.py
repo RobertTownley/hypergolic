@@ -78,8 +78,8 @@ async def create_message(
         # state transition or a just-started sandbox reaches the next LLM turn.
         prompt = to_text_blocks(frozen + await live_prompt_blocks(session))
 
-        # Pass None so stream_response resolves the client for this
-        # session's model tier (per-tier provider selection).
+        # Pass None so stream_response resolves the client from this
+        # session's model provider.
         response = await stream_response(
             None, session, prompt, schemas,
             messages, broadcast, _check_cancelled,

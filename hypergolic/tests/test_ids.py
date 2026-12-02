@@ -4,12 +4,12 @@ from __future__ import annotations
 import re
 import time
 
+import hypergolic.ids as ids_mod
 from hypergolic.ids import (
-    ID_LENGTH,
     _ALPHABET,
+    ID_LENGTH,
     new_id,
 )
-import hypergolic.ids as ids_mod
 
 _ALPHABET_RE = re.compile(f"^[{_ALPHABET}]+$")
 

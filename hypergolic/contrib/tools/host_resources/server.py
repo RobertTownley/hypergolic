@@ -5,10 +5,9 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from hypergolic.contrib.tools.host_resources._sh import mib, sh
 from hypergolic.harness.primitives import InputSchema, Tool, ToolContext, ToolResult
 from hypergolic.logging import BACKUP_COUNT, ERROR_LOG_PATH
-
-from hypergolic.contrib.tools.host_resources._sh import mib, sh
 
 _TS = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
 _STALL = re.compile(r"Event loop stalled for (\d+)ms(?: in (.+))?")
@@ -21,11 +20,11 @@ class ServerProcessInput(InputSchema):
     top_n: int = 5
 
 
-def _scan_log(since: datetime) -> tuple[list[tuple[int, str]], Counter, Counter, Counter]:
+def _scan_log(since: datetime) -> tuple[list[tuple[int, str]], Counter[str], Counter[str], Counter[str]]:
     stalls: list[tuple[int, str]] = []
-    repair_sessions: Counter = Counter()
-    repair_kinds: Counter = Counter()
-    loggers: Counter = Counter()
+    repair_sessions: Counter[str] = Counter()
+    repair_kinds: Counter[str] = Counter()
+    loggers: Counter[str] = Counter()
     # Rotated files first (oldest .N to .1), then the live file.
     paths = [ERROR_LOG_PATH.with_name(f"{ERROR_LOG_PATH.name}.{i}") for i in range(BACKUP_COUNT, 0, -1)]
     for path in [*paths, ERROR_LOG_PATH]:
@@ -36,7 +35,7 @@ def _scan_log(since: datetime) -> tuple[list[tuple[int, str]], Counter, Counter,
 
 def _scan_file(
     path: Path, since: datetime, stalls: list[tuple[int, str]],
-    repair_sessions: Counter, repair_kinds: Counter, loggers: Counter,
+    repair_sessions: Counter[str], repair_kinds: Counter[str], loggers: Counter[str],
 ) -> None:
     with path.open(errors="replace") as f:
         for line in f:

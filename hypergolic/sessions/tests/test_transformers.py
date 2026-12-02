@@ -1,25 +1,24 @@
 """Tests for hypergolic.sessions.transformers — pure helpers extracted from the router."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
-from hypergolic.enums import ModelTier, SessionStatus
+from hypergolic.enums import SessionStatus
 from hypergolic.harness.primitives.approval import ToolApprovalDecision
 from hypergolic.harness.primitives.results import InputSchema
 from hypergolic.harness.primitives.tool import Tool
-from tests._factories import policy
 from hypergolic.sessions.transformers import (
-    build_skill_infos,
     build_tool_info,
     session_response,
 )
+from tests._factories import policy
 
 
 def _make_db_session(**overrides):
-    now = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    now = datetime(2025, 1, 1, tzinfo=UTC)
     defaults = dict(
         id="sess-1",
-        model_tier=ModelTier.MEDIUM,
+        model="sonnet",
         project_id="proj-1",
         role="generalist",
         status=SessionStatus.IDLE,
@@ -70,7 +69,7 @@ def test_session_response_basic():
     resp = session_response(row, "My Project")
     assert resp.id == "sess-1"
     assert resp.project_name == "My Project"
-    assert resp.model_tier == ModelTier.MEDIUM
+    assert resp.model == "sonnet"
     assert resp.role == "generalist"
     assert resp.status == SessionStatus.IDLE
     assert resp.message_count == 0
@@ -98,7 +97,7 @@ def test_session_response_with_workflow():
 
 
 def test_session_response_with_conclusion():
-    concluded = datetime(2025, 6, 15, 12, 0, tzinfo=timezone.utc)
+    concluded = datetime(2025, 6, 15, 12, 0, tzinfo=UTC)
     row = _make_db_session(
         description="test desc",
         conclusion_rating=4,
@@ -136,7 +135,9 @@ def test_build_tool_info_prices_the_input_schema():
         _tool(run=_noop_run_with_input, input_schema=MyInput), "base"
     )
     assert with_schema.input_schema is not None
-    assert "x" in with_schema.input_schema["properties"]
+    properties = with_schema.input_schema["properties"]
+    assert isinstance(properties, dict)
+    assert "x" in properties
     assert with_schema.token_estimate > schemaless.token_estimate
 
 
@@ -151,22 +152,3 @@ def test_build_tool_info_per_argument_policy_reports_as_gated():
 
     tool = _tool(approval=per_argument)
     assert build_tool_info(tool, "base").requires_approval is True
-
-
-# --- build_skill_infos ---
-
-
-def test_build_skill_infos_empty():
-    assert build_skill_infos([]) == []
-
-
-def test_build_skill_infos_maps_fields():
-    skills = [
-        {"id": "s1", "name": "Skill 1", "description": "d1", "source": "base"},
-        {"id": "s2", "name": "Skill 2", "description": "d2", "source": "user"},
-    ]
-    result = build_skill_infos(skills)
-    assert [(s.id, s.name, s.description, s.source) for s in result] == [
-        ("s1", "Skill 1", "d1", "base"),
-        ("s2", "Skill 2", "d2", "user"),
-    ]

@@ -1,8 +1,7 @@
 import { ZapIcon } from "lucide-react";
-import type { ModelTier } from "@/types/api";
 import { Modal } from "@/shared/components/Modal";
 import { BranchSelect } from "@/shared/components";
-import { useNewSessionModal, MODEL_TIERS, PROJECT_SHORTCUTS, ROLE_SHORTCUTS } from "./useNewSessionModal";
+import { useNewSessionModal, PROJECT_SHORTCUTS, ROLE_SHORTCUTS } from "./useNewSessionModal";
 import styles from "./NewSessionModal.module.css";
 
 interface OptionItem {
@@ -12,13 +11,14 @@ interface OptionItem {
 
 interface NewSessionModalProps {
   onClose: () => void;
-  onCreate: (projectId: string, baseBranch: string, modelTier: ModelTier, role: string) => void;
+  onCreate: (projectId: string, baseBranch: string, model: string, role: string) => void;
 }
 
 export function NewSessionModal({ onClose, onCreate }: NewSessionModalProps) {
   const {
     selectedProjectId, setSelectedProjectId,
-    modelTier, setModelTier,
+    model, setModel,
+    modelOptions,
     role, setRole,
     baseBranch, setBaseBranch,
     branches, branchesLoading,
@@ -52,7 +52,7 @@ export function NewSessionModal({ onClose, onCreate }: NewSessionModalProps) {
           <button
             className={styles.createBtn}
             disabled={!canSubmit}
-            onClick={() => onCreate(selectedProjectId, baseBranch, modelTier, role)}
+            onClick={() => onCreate(selectedProjectId, baseBranch, model, role)}
           >
             Create Session
           </button>
@@ -79,16 +79,20 @@ export function NewSessionModal({ onClose, onCreate }: NewSessionModalProps) {
         </div>
 
         <div className={styles.column}>
-          <label className={styles.label}>Model Tier</label>
-          <div className={styles.optionList}>
-            {MODEL_TIERS.map((tier) => (
+          <label className={styles.label}>Model</label>
+          <div className={`${styles.optionList} ${styles.scrollList}`}>
+            {modelOptions.map((opt) => (
               <button
-                key={tier.value}
-                className={`${styles.optionBtn} ${tier.value === modelTier ? styles.active : ""}`}
-                onClick={() => setModelTier(tier.value)}
+                key={opt.value}
+                className={`${styles.optionBtn} ${opt.value === model ? styles.active : ""}`}
+                onClick={() => setModel(opt.value)}
+                title={`${opt.label} · ${opt.provider} · ${opt.price}`}
               >
-                <kbd className={styles.kbd}>{tier.shortcut}</kbd>
-                <span className={styles.optionLabel}>{tier.label}</span>
+                {opt.shortcut && <kbd className={styles.kbd}>{opt.shortcut}</kbd>}
+                <span className={styles.optionText}>
+                  <span className={styles.optionLabel}>{opt.label}</span>
+                  <span className={styles.optionMeta}>{opt.provider} · {opt.price}</span>
+                </span>
               </button>
             ))}
           </div>

@@ -7,21 +7,21 @@ from typing import Literal, cast
 
 from anthropic.types import MessageParam
 
-from hypergolic.messages import message_rows
 from hypergolic.config.settings import (
     DEFAULT_TURN_COMPACTION_FLOOR_TOKENS,
     PROMPTS_DIR,
 )
-from hypergolic.harness.app.state import get_app
 from hypergolic.db.models import DBMessage
+from hypergolic.harness.app.state import get_app
+from hypergolic.messages import message_rows
 from hypergolic.messages.summarization import (
     call_summarization_model,
     extract_summary_text,
 )
 from hypergolic.messages.types import (
+    TURN_SUMMARY_PREFIX,
     BroadcastEvent,
     BroadcastFn,
-    TURN_SUMMARY_PREFIX,
 )
 from hypergolic.schemas import Session
 
@@ -32,7 +32,7 @@ COMPACT_TURN_MAX_TOKENS = 1024
 APPROX_CHARS_PER_TOKEN = 4
 
 _locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
-_tasks: dict[str, asyncio.Task] = {}
+_tasks: dict[str, asyncio.Task[None]] = {}
 
 
 @dataclass
@@ -61,7 +61,7 @@ def schedule_turn_compaction(session: Session, broadcast: BroadcastFn) -> None:
     task = asyncio.create_task(_compact_last_turn(session, broadcast))
     _tasks[session.id] = task
 
-    def _forget(done: asyncio.Task) -> None:
+    def _forget(done: asyncio.Task[None]) -> None:
         if _tasks.get(session.id) is done:
             del _tasks[session.id]
 
@@ -154,7 +154,7 @@ async def _compact_last_turn(session: Session, broadcast: BroadcastFn) -> None:
         return
     try:
         response = await call_summarization_model(
-            session.model_tier,
+            session.model,
             turn.messages,
             COMPACT_TURN_PROMPT_PATH,
             closing="Compact this turn now.",

@@ -1,11 +1,12 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from hypergolic.sessions.schemas import SessionSearchMatch, SessionSearchResponse
 from hypergolic.sessions.search import extract_text
 from tests.conftest import make_message, make_project, make_session
 
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(UTC)
 
 
 def _session(sid: str, *messages: tuple[str, str], project_id: str = "proj-1", hours_ago: int = 0) -> None:
@@ -14,10 +15,10 @@ def _session(sid: str, *messages: tuple[str, str], project_id: str = "proj-1", h
         make_message(sid, role, text)
 
 
-def _search(api_client, **body) -> list[dict]:
+def _search(api_client, **body) -> list[SessionSearchMatch]:
     resp = api_client.post("/api/sessions/search", json=body)
     assert resp.status_code == 200
-    return resp.json()["matches"]
+    return SessionSearchResponse.model_validate(resp.json()).matches
 
 
 @pytest.mark.db
@@ -29,11 +30,11 @@ def test_search_matches_each_session_once_newest_first(api_client):
     _session("s-miss", ("user", "nothing here"))
 
     matches = _search(api_client, query="target")
-    assert [m["session_id"] for m in matches] == ["s-new", "s-mid", "s-old"]
+    assert [m.session_id for m in matches] == ["s-new", "s-mid", "s-old"]
     new, mid, _ = matches
-    assert (new["project_name"], new["model_tier"], new["message_count"]) == ("TestProject", "Medium", 3)
-    assert (new["match_role"], len(new["match_text"]), new["first_message"]) == ("assistant", 200, "first ask")
-    assert mid["first_message"] is None
+    assert (new.project_name, new.model, new.message_count) == ("TestProject", "sonnet", 3)
+    assert (new.match_role, len(new.match_text), new.first_message) == ("assistant", 200, "first ask")
+    assert mid.first_message is None
     assert _search(api_client, query="zzzznotfound") == []
 
 
@@ -45,7 +46,7 @@ def test_search_filters_by_project_and_caps_results(api_client):
         _session(f"a{i}", ("user", "common keyword"), project_id="p1")
     _session("b", ("user", "common keyword"), project_id="p2")
 
-    assert [m["session_id"] for m in _search(api_client, query="common", project_id="p2")] == ["b"]
+    assert [m.session_id for m in _search(api_client, query="common", project_id="p2")] == ["b"]
     assert len(_search(api_client, query="common", max_results=2)) == 2
 
 

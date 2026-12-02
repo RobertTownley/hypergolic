@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 from hypergolic.commands.parsers import UsageError, parse_mapping, take_flags
 from hypergolic.harness.primitives.results import InputSchema
+from hypergolic.json_types import JsonObject
 from hypergolic.mcptools.json_schema import declared_types
 
 ACTIONS = ("list", "activate", "deactivate", "schema", "exec")
@@ -37,9 +38,9 @@ class McpInput(InputSchema):
 
 
 class McpOutput(InputSchema):
-    servers: list[dict] = []
-    input_schema: dict = {}
-    content: list[dict] = []
+    servers: list[JsonObject] = []
+    input_schema: JsonObject = {}
+    content: list[JsonObject] = []
 
 
 def _typed_value(raw: str, prop_schema: Any) -> Any:
@@ -117,7 +118,7 @@ def _set_dotted(
 
 
 def _align_to_schema(
-    arguments: dict[str, Any], schema: dict, literal: list[str] | None = None
+    arguments: dict[str, Any], schema: JsonObject, literal: list[str] | None = None
 ) -> dict[str, Any]:
     """Spell and type the arguments the way the schema the server published does.
 
@@ -130,7 +131,8 @@ def _align_to_schema(
     for it. Values from the YAML/JSON escape hatch are already typed by the
     caller; dotted flags (``--meta.priority=1``) walk nested ``properties``.
     """
-    properties = schema.get("properties") or {}
+    declared = schema.get("properties")
+    properties = declared if isinstance(declared, dict) else {}
     verbatim = set(arguments) if literal is None else set(literal)
     aligned: dict[str, Any] = {}
     dotted: list[tuple[str, Any, bool]] = []

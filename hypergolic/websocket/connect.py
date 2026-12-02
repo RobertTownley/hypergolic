@@ -6,18 +6,21 @@ from anthropic.types import MessageParam, TextBlockParam
 from hypergolic.enums import SessionStatus
 from hypergolic.messages.persistence import persist_messages
 from hypergolic.messages.turn_compaction import compaction_lock
-from hypergolic.messages.types import UNSUMMARIZED_CONTENT_PREFIX
-from hypergolic.messages.types import BroadcastFn
+from hypergolic.messages.types import UNSUMMARIZED_CONTENT_PREFIX, BroadcastFn
 from hypergolic.sessions.description.generate import maybe_generate_description
+from hypergolic.sessions.errors import (
+    format_error_detail,
+    persist_error,
+    persist_error_message,
+)
 from hypergolic.sessions.operations import create_session, load_session
 from hypergolic.sessions.status import set_session_status_and_broadcast
-from hypergolic.tools.handlers import ApprovalCallback
-from hypergolic.sessions.errors import format_error_detail, persist_error, persist_error_message
-from hypergolic.websocket.helpers import build_content_blocks
-from hypergolic.websocket.schemas import ConnectMessage
 from hypergolic.sessions.turn import NotifyFn, run_session_turn
 from hypergolic.telemetry.events import emit
-from hypergolic.workflows.engine import activate_workflow, WorkflowError
+from hypergolic.tools.handlers import ApprovalCallback
+from hypergolic.websocket.helpers import build_content_blocks
+from hypergolic.websocket.schemas import ConnectMessage
+from hypergolic.workflows.engine import WorkflowError, activate_workflow
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +67,7 @@ async def handle_connect(
                 create_session,
                 project_id=request.project_id,
                 base_branch=request.base_branch,
-                model_tier=request.model_tier,
+                model=request.model,
             )
 
         session_id = session.id

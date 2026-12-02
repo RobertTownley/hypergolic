@@ -8,19 +8,19 @@ describe("ToolParams", () => {
       <ToolParams
         schema={{
           properties: {
-            model_tier: {
+            model: {
               anyOf: [
-                { enum: ["Low", "Medium", "High", "Extra High"], type: "string" },
+                { enum: ["haiku", "sonnet", "opus", "fable"], type: "string" },
                 { type: "null" },
               ],
-              description: "Defaults to your tier",
+              description: "Defaults to your model",
             },
           },
         }}
       />,
     );
     expect(
-      screen.getByText('"Low" | "Medium" | "High" | "Extra High"'),
+      screen.getByText('"haiku" | "sonnet" | "opus" | "fable"'),
     ).toBeTruthy();
   });
 

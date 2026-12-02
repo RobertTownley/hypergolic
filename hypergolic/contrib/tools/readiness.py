@@ -1,25 +1,25 @@
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
+from hypergolic.commands.argv import positional
+from hypergolic.harness.app.state import get_app
+from hypergolic.harness.primitives.results import InputSchema, ToolResult
+from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.readiness.probes import (
     ProbeResult,
     render_scorecard,
     run_smoke_probes,
     run_static_probes,
 )
-from hypergolic.harness.app.state import get_app
-from hypergolic.harness.primitives.results import InputSchema, ToolResult
-from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.sandbox.manager.types import SandboxError, SandboxUnavailableError
 from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID
-from hypergolic.commands.argv import positional
 
 _SANDBOX_KEY = SANDBOX_TOOL_ID
 _EXEC_TIMEOUT = 60
 
 
-class ProbeTier(str, Enum):
+class ProbeTier(StrEnum):
     static = "static"
     smoke = "smoke"
     all = "all"

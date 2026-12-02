@@ -2,9 +2,8 @@ import asyncio
 import logging
 
 from hypergolic.harness.app.state import get_app
-from hypergolic.sandbox.manager import docker
+from hypergolic.sandbox.manager import docker, sandbox_rows
 from hypergolic.sandbox.manager.compose_env import compose_env
-from hypergolic.sandbox.manager import sandbox_rows
 from hypergolic.sandbox.manager.provisioning import (
     _cleanup_resolved_config,
     _config_hash,

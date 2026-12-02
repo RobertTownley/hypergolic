@@ -14,12 +14,12 @@ export interface TokenTotals {
   cacheWriteCost: number;
   cacheReadCost: number;
   totalCost: number;
-  modelTier: string;
+  modelLabel: string;
 }
 
 export interface ChildSessionCost {
   sessionId: string;
-  modelTier: string;
+  modelLabel: string;
   totals: TokenTotals;
 }
 
@@ -65,7 +65,7 @@ export function TokenCostModal({ totals, childCosts, onClose }: TokenCostModalPr
       width={420}
       badge={
         <Badge variant="primary" uppercase>
-          Model Tier: {totals.modelTier}
+          Model: {totals.modelLabel}
         </Badge>
       }
     >
@@ -109,7 +109,7 @@ export function TokenCostModal({ totals, childCosts, onClose }: TokenCostModalPr
               <div key={child.sessionId} className={styles.childRow}>
                 <span className={styles.childLabel}>
                   {child.sessionId.slice(0, 8)}
-                  <span className={styles.childTier}>{child.modelTier}</span>
+                  <span className={styles.childModel}>{child.modelLabel}</span>
                 </span>
                 <span className={styles.childCost}>
                   {formatDollars(child.totals.totalCost)}

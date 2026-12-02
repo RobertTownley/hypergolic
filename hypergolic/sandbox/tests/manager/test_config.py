@@ -2,9 +2,15 @@ import re
 
 import pytest
 
-from hypergolic.sandbox.manager.provisioning import _compose_project_name, _expose_targets, _find_default_service, _inject_dynamic_port_publishing, _label_value
-from hypergolic.sandbox.manager.types import SandboxError
-from hypergolic.sandbox.manager.provisioning import _external_volume_names
+from hypergolic.sandbox.manager.provisioning import (
+    _compose_project_name,
+    _expose_targets,
+    _external_volume_names,
+    _find_default_service,
+    _inject_dynamic_port_publishing,
+    _label_value,
+)
+from hypergolic.sandbox.manager.types import ComposeConfig, ComposeService, SandboxError
 
 
 @pytest.mark.parametrize("session_id, sandbox_id, expected", [
@@ -26,10 +32,13 @@ def test_compose_project_name(session_id, sandbox_id, expected):
     (None, ["hypergolic.role=proxy"]),
 ])
 def test_find_default_service_resolves_app(app_labels, proxy_labels):
-    services = {}
+    services: dict[str, ComposeService] = {}
     if proxy_labels is not None:
         services["proxy"] = {"image": "nginx", "labels": proxy_labels}
-    services["app"] = {"image": "ubuntu"} | ({"labels": app_labels} if app_labels else {})
+    app: ComposeService = {"image": "ubuntu"}
+    if app_labels:
+        app["labels"] = app_labels
+    services["app"] = app
     services.setdefault("db", {"image": "postgres"})
     assert _find_default_service({"services": services}) == "app"
 
@@ -44,7 +53,7 @@ def test_find_default_service_no_suitable_service(services):
 
 
 def test_expose_targets_and_publishing():
-    config = {"services": {
+    config: ComposeConfig = {"services": {
         "api": {"labels": {"hypergolic.expose": "api=8000,metrics=9000"}},
         "db": {"labels": {"hypergolic.description": "db"}},
     }}
@@ -64,7 +73,7 @@ def test_label_value_handles_list_and_dict():
 
 
 def test_external_volume_names():
-    config = {"volumes": {
+    config: ComposeConfig = {"volumes": {
         "uv-cache": {"name": "hypergolic-shared-uv-cache", "external": True},
         "unnamed-ext": {"external": True},
         "scratch": {},

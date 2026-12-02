@@ -1,8 +1,10 @@
 import json
-from typing import Any
+from collections.abc import Mapping
+
+from hypergolic.json_types import JsonValue
 
 
-def render_artifact_text(artifact_id: str, content: dict[str, Any], created_at: str) -> str:
+def render_artifact_text(artifact_id: str, content: Mapping[str, JsonValue], created_at: str) -> str:
     parts = [f"# Artifact: {artifact_id} ({created_at})"]
     for key, value in content.items():
         if isinstance(value, str):

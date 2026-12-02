@@ -2,13 +2,14 @@
 
 from unittest.mock import patch
 
-from hypergolic.skills.resolver import resolve_roles, resolve_session_skills
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.bundles import Role, Workflow, WorkflowState
-from hypergolic.output import CHAT_OUTPUT, TASK_OUTPUT
-from tests._factories import build_session as _session, build_skill as _skill
 from hypergolic.harness.primitives.tool import Tool
+from hypergolic.output import CHAT_OUTPUT, TASK_OUTPUT
+from hypergolic.skills.resolver import resolve_roles, resolve_session_skills
+from tests._factories import build_session as _session
+from tests._factories import build_skill as _skill
 
 
 def _app(*, roles=(), skills=(), workflows=()) -> App:
@@ -28,7 +29,7 @@ def _session_skill_ids(session, workflow=None) -> list[str]:
     with patch(
         "hypergolic.skills.resolver.get_session_workflow", return_value=workflow
     ):
-        return [s["id"] for s in resolve_session_skills(session)]
+        return [s.id for s in resolve_session_skills(session)]
 
 
 def test_resolve_roles_empty():

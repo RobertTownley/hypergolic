@@ -5,9 +5,18 @@ from typing import Any
 from pydantic import Field
 
 from hypergolic.commands.docs import approval_label, index_line, index_markdown, readme
-from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision, always
-from hypergolic.harness.primitives.results import CommandExample, CommandResult, InputSchema
+from hypergolic.harness.primitives.approval import (
+    ApprovalContext,
+    ToolApprovalDecision,
+    always,
+)
+from hypergolic.harness.primitives.results import (
+    CommandExample,
+    CommandResult,
+    InputSchema,
+)
 from hypergolic.harness.primitives.tool import Tool, container_domain
+from hypergolic.json_types import JsonObject
 
 
 class QueryInput(InputSchema):
@@ -16,7 +25,7 @@ class QueryInput(InputSchema):
 
 
 class QueryOutput(InputSchema):
-    rows: list[dict] = []
+    rows: list[JsonObject] = []
 
 
 async def _run(_inp, _ctx):

@@ -4,9 +4,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Literal
 
-from hypergolic.harness.primitives import InputSchema, Tool, ToolContext, ToolResult
-
 from hypergolic.contrib.tools.host_resources._sh import mib, sh
+from hypergolic.harness.primitives import InputSchema, Tool, ToolContext, ToolResult
 
 # (group, regex on the full command path). First match wins.
 _GROUPS = [
@@ -59,7 +58,7 @@ async def run_host(inp: HostProcessesInput, ctx: ToolContext) -> ToolResult:
     for line in raw.splitlines():
         parts = line.split(None, 5)
         if len(parts) == 6:
-            pid, ppid, cpu, rss, etime, cmd = parts
+            pid, _ppid, cpu, rss, etime, cmd = parts
             rows.append((int(pid), float(cpu), int(rss), etime, cmd))
 
     groups: dict[str, _Group] = defaultdict(_Group)

@@ -80,10 +80,10 @@ def decide_read(
 
     - All paths inside scope or on the readonly allowlist: ALLOW.
     - Dispatched session with any out-of-scope path: DENY with message
-      (no user to approve).
+      (no user to approve). A conducted session asks its conductor instead.
     - Otherwise, any out-of-scope path: REQUIRE_APPROVAL.
     """
-    dispatched = session.parent_id is not None
+    dispatched = session.is_dispatched()
     for p in raw_paths:
         if not in_project_or_readonly_allowlist(p, session):
             if dispatched:

@@ -1,13 +1,14 @@
 from typing import Literal
 
-from mcp.shared.auth import OAuthClientInformationFull
-from pydantic import AnyUrl
-
 import httpx2
 import pytest
+from mcp.shared.auth import OAuthClientInformationFull, OAuthClientMetadata
+from pydantic import AnyUrl
 
-from hypergolic.mcptools.client.auth import BrowserOAuthClientProvider, StrictOAuthClientProvider
-from mcp.shared.auth import OAuthClientMetadata
+from hypergolic.mcptools.client.auth import (
+    BrowserOAuthClientProvider,
+    StrictOAuthClientProvider,
+)
 
 
 def make_provider(

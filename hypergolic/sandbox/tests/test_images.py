@@ -35,8 +35,11 @@ async def test_sentinel_becomes_image_block():
     assert out == "before\n[image attached: /tmp/shot.png]\nafter"
     (block,) = blocks
     assert block["type"] == "image"
-    assert block["source"]["media_type"] == "image/png"
-    Image.open(io.BytesIO(base64.b64decode(block["source"]["data"])))
+    source = block["source"]
+    assert isinstance(source, dict)
+    data = source["data"]
+    assert source["media_type"] == "image/png" and isinstance(data, str)
+    Image.open(io.BytesIO(base64.b64decode(data)))
 
 
 async def test_fetch_failure_becomes_note():

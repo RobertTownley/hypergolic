@@ -29,20 +29,19 @@ def _flush(run: list[str], out: list[str]) -> bool:
         out.extend(run)
         run.clear()
         return False
-    else:
-        groups: dict[str, list[str]] = {}
-        for d, p in zip(dirs, run):
-            groups.setdefault(d, []).append(p[len(d):])
-        # Blank lines delimit multi-file blocks; singletons stay plain lines.
-        text = ""
-        prev_block = False
-        for d, names in groups.items():
-            block = len(names) > 1
-            if text:
-                text += "\n\n" if block or prev_block else "\n"
-            text += f"{d}\n" + "\n".join(names) if block else d + names[0]
-            prev_block = block
-        out.append(text)
+    groups: dict[str, list[str]] = {}
+    for d, p in zip(dirs, run, strict=True):
+        groups.setdefault(d, []).append(p[len(d):])
+    # Blank lines delimit multi-file blocks; singletons stay plain lines.
+    text = ""
+    prev_block = False
+    for d, names in groups.items():
+        block = len(names) > 1
+        if text:
+            text += "\n\n" if block or prev_block else "\n"
+        text += f"{d}\n" + "\n".join(names) if block else d + names[0]
+        prev_block = block
+    out.append(text)
     run.clear()
     return prev_block
 

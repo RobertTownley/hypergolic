@@ -14,7 +14,7 @@ import {
   loadSessions,
 } from "@/store/sessionsSlice";
 import { setLeftTab } from "@/store/uiSlice";
-import type { ModelTier, Session } from "@/types/api";
+import type { Session } from "@/types/api";
 
 /**
  * Hook for accessing and managing the active session
@@ -54,11 +54,11 @@ export function useSessions() {
     async (
       projectId: string,
       baseBranch: string,
-      modelTier: ModelTier = "High",
+      model?: string,
       role: string = "generalist",
     ) => {
       const result = await dispatch(
-        addSession({ projectId, baseBranch, modelTier, role }),
+        addSession({ projectId, baseBranch, model, role }),
       );
       if (addSession.fulfilled.match(result)) {
         dispatch(setActiveSession(result.payload.id));

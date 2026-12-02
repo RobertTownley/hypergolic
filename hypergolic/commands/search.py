@@ -13,6 +13,11 @@ SKILL.md answers every question. The coverage multiplier keeps a command that
 answers most of the query above one that shares a single generic word with it —
 without it, `harness-tools` beats `history` on "how the harness gets used",
 because ids like `harness-*` donate a word every harness question contains.
+
+A word that exactly equals a whole id or one of its hyphenated parts scores above
+any tag: a tool named `slack` must outrank every skill that merely tags "slack".
+Prefix hits on an id score as tags. Ties go to more words answered, then more
+words matched exactly in their best field, then invocable commands, then id.
 """
 
 from __future__ import annotations
@@ -25,10 +30,10 @@ from hypergolic.harness.primitives.tool import Tool
 #: Words that carry no signal in a task description. Small on purpose — a long
 #: list starts eating query terms that happen to be command vocabulary.
 _STOPWORDS = frozenset(
-    """a an and any are as at be by can do does for from get give has have how i if
-    in into is it its me my not of on or so that the their then there this to up use
-    used using want was what when where which who why will with without you your""".split()
+    ["a", "an", "and", "any", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "get", "give", "has", "have", "how", "i", "if", "in", "into", "is", "it", "its", "me", "my", "not", "of", "on", "or", "so", "that", "the", "their", "then", "there", "this", "to", "up", "use", "used", "using", "want", "was", "what", "when", "where", "which", "who", "why", "will", "with", "without", "you", "your"]
 )
+
+_ID_WEIGHT = 30
 
 _SUFFIXES = ("ing", "ers", "er", "ies", "es", "ed", "s")
 
@@ -82,15 +87,16 @@ def stems(*texts: str) -> set[str]:
     return {_stem(word) for text in texts for word in _words(text)}
 
 
-def _weighted_fields(command: Tool) -> list[tuple[int, set[str]]]:
-    """Searchable text by how directly it declares purpose."""
+def _weighted_fields(command: Tool) -> list[tuple[int, set[str], bool]]:
+    """Searchable text by how directly it declares purpose, and whether prefixes count."""
     examples = " ".join(f"{e.command} {e.note}" for e in command.examples)
     return [
-        (20, stems(command.id, *command.tags)),
-        (8, stems(command.name)),
-        (6, stems(command.description)),
-        (3, stems(command.usage, examples)),
-        (1, stems(command.guidance)),
+        (_ID_WEIGHT, stems(command.id), False),
+        (20, stems(command.id, *command.tags), True),
+        (8, stems(command.name), True),
+        (6, stems(command.description), True),
+        (3, stems(command.usage, examples), True),
+        (1, stems(command.guidance), True),
     ]
 
 
@@ -119,6 +125,7 @@ class Match:
     command: Tool
     score: int
     hits: tuple[str, ...]
+    exact_in_best: int = 0
 
     @property
     def strong(self) -> bool:
@@ -128,16 +135,25 @@ class Match:
 def score(command: Tool, query_terms: Iterable[str]) -> Match:
     fields = _weighted_fields(command)
     total = 0
+    exact = 0
     hits: list[str] = []
     for term in query_terms:
-        best = max((weight for weight, field in fields if matches_word(term, field)), default=0)
-        if best:
-            total += best
+        found = next(
+            (
+                (weight, field)
+                for weight, field, prefix in fields
+                if (matches_word(term, field) if prefix else term in field)
+            ),
+            None,
+        )
+        if found:
+            total += found[0]
+            exact += term in found[1]
             hits.append(term)
-    return Match(command=command, score=total * len(hits), hits=tuple(hits))
+    return Match(command=command, score=total * len(hits), hits=tuple(hits), exact_in_best=exact)
 
 
-def search(commands: Iterable[Tool], query: str, limit: int = 10) -> list[Match]:
+def search(commands: Iterable[Tool], query: str, limit: int | None = 10) -> list[Match]:
     """Commands answering *query*, best first. Empty when nothing matched."""
     query_terms = terms(query)
     if not query_terms:
@@ -151,5 +167,5 @@ def search(commands: Iterable[Tool], query: str, limit: int = 10) -> list[Match]
     # the alternative is a miss, and a miss makes the agent believe nothing exists.
     floor = max(m.score for m in found) // 4
     found = [m for m in found if m.score >= floor]
-    found.sort(key=lambda m: (-m.score, -len(m.hits), m.command.id))
+    found.sort(key=lambda m: (-m.score, -len(m.hits), -m.exact_in_best, not m.command.invocable, m.command.id))
     return found[:limit]

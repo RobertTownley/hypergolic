@@ -10,7 +10,6 @@ from hypergolic.tools.approval_view import (
 )
 from hypergolic.tools.approval_view_resolver import resolve_approval_view
 
-
 # ── Single-block resolution ────────────────────────────────────────
 
 

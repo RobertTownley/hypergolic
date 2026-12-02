@@ -25,7 +25,6 @@ from hypergolic.tools.approval_view import (
     TextBlock,
 )
 
-
 _LANG_BY_EXT: dict[str, str] = {
     "ts": "typescript", "tsx": "tsx", "js": "javascript", "jsx": "jsx",
     "py": "python", "rs": "rust", "go": "go", "rb": "ruby",

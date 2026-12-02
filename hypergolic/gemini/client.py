@@ -18,7 +18,7 @@ class GeminiStream:
         self._response: httpx2.Response | None = None
         self._acc: Accumulator | None = None
 
-    async def __aenter__(self) -> "GeminiStream":
+    async def __aenter__(self) -> GeminiStream:
         request = self._http.build_request("POST", "interactions", json=self._body)
         try:
             response = await self._http.send(request, stream=True)

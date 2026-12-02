@@ -1,8 +1,8 @@
 """Tests for hypergolic.tools.subprocess_util."""
 
 import subprocess
+import sys
 from unittest.mock import MagicMock, patch
-
 
 from hypergolic.tools.subprocess_util import (
     _build_env,
@@ -10,7 +10,6 @@ from hypergolic.tools.subprocess_util import (
     has_ripgrep,
     run_subprocess,
 )
-import sys
 
 
 def test_build_env_all_none_returns_none():

@@ -1,6 +1,8 @@
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from typing import Any
 
+from hypergolic.json_types import JsonObject
 
 # Up to MAX_STREAM_RETRIES + 1 total attempts. Delays between attempts are
 # exponential with jitter, capped at RETRY_MAX_DELAY:
@@ -53,7 +55,7 @@ class BroadcastEvent:
     model: str | None = None
     stop_reason: str | None = None
     message_id: str | None = None
-    usage: dict | None = None
+    usage: JsonObject | None = None
 
 
 BroadcastFn = Callable[[BroadcastEvent], Awaitable[None]]

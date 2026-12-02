@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import Any, cast
 from unittest.mock import AsyncMock
 
-
 from hypergolic.contrib.tools.merge_child import (
     build_merge_child_tool,
     find_merge_candidates,
@@ -12,8 +11,8 @@ from hypergolic.contrib.tools.merge_child import (
 from hypergolic.contrib.tools.tests._helpers import (
     seed_parent_and_child,
 )
-from tests._factories import approval_of, build_session
 from hypergolic.harness.primitives.tool import ToolContext
+from tests._factories import approval_of, build_session
 from tests.conftest import make_project, make_session
 
 

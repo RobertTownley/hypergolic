@@ -4,7 +4,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from hypergolic.sandbox.manager.docker import _run_docker, ensure_docker_available
-from hypergolic.sandbox.manager.types import ExecResult, SandboxError, SandboxTimeout, SandboxUnavailableError
+from hypergolic.sandbox.manager.types import (
+    ExecResult,
+    SandboxError,
+    SandboxTimeout,
+    SandboxUnavailableError,
+)
 
 from .conftest import patch_docker
 

@@ -4,10 +4,11 @@ import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from hypergolic.config.settings import HARNESS_DIR
-from hypergolic.telemetry.log_context import ContextFilter
-
 from uvicorn.config import LOGGING_CONFIG
+
+from hypergolic.config.settings import HARNESS_DIR
+from hypergolic.json_types import JsonObject
+from hypergolic.telemetry.log_context import ContextFilter
 
 ERROR_LOG_PATH = HARNESS_DIR / "errors.log"
 SERVER_LOG_PATH = HARNESS_DIR / "server.log"
@@ -61,7 +62,7 @@ def get_server_handler() -> RotatingFileHandler:
     return _server_handler
 
 
-def uvicorn_log_config() -> dict:
+def uvicorn_log_config() -> JsonObject:
     """Uvicorn applies its config via non-incremental dictConfig at startup,
     wiping any handlers attached earlier; inject ours into the config instead.
     The ``()`` factory reuses the singleton handler so root and uvicorn share

@@ -15,28 +15,27 @@ from hypergolic.git.actions import (
     git_stage,
     git_unstage,
 )
-from hypergolic.git.commands import GitCommandError
+from hypergolic.git.changes import get_git_changes
+from hypergolic.git.commands import GitCommandError, run_git_command
 from hypergolic.git.diff import get_git_diff
 from hypergolic.git.log import get_git_commit_detail, get_git_log
-from hypergolic.git.status import get_git_status
+from hypergolic.git.review import ReviewView, get_candidate_review, get_git_review
 from hypergolic.git.schemas import (
     GitBranchesResponse,
     GitChangesResponse,
-    GitStatusResponse,
+    GitCommitDetailResponse,
     GitDiffResponse,
     GitLogResponse,
-    GitCommitDetailResponse,
     GitReviewResponse,
+    GitStatusResponse,
 )
-from hypergolic.git.commands import run_git_command
-from hypergolic.git.changes import get_git_changes
-from hypergolic.git.review import ReviewView, get_candidate_review, get_git_review
+from hypergolic.git.status import get_git_status
 from hypergolic.sessions.repo_resolver import (
     RepoScope,
     available_repos,
+    resolve_repo_path,
     resolve_scoped_host_repo_and_base,
     resolve_scoped_repo_and_base,
-    resolve_repo_path,
 )
 
 _SHA_RE = re.compile(r"^[0-9a-f]{40}$")

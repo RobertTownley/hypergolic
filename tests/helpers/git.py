@@ -3,6 +3,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+
 class FakeGit:
     def __init__(self, responses: dict[tuple[str, ...], str] | None = None) -> None:
         self.responses = dict(responses or {})

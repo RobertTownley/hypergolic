@@ -8,13 +8,11 @@ execution order; :class:`Parallel` is the only concurrency primitive.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from enum import StrEnum
 from typing import Any, Literal
-from collections.abc import Sequence
 
 from pydantic import BaseModel, Field, field_validator, model_validator
-
-from hypergolic.enums import ModelTier
 
 #: What to do when the base branch moved while gates ran (GitHub's
 #: "require branches to be up to date", inverted; see the PRD).
@@ -78,7 +76,7 @@ class AgenticReview(_Gate):
     """A reviewer-role subagent pointed at the candidate diff."""
 
     focus: str = ""
-    model_tier: ModelTier | None = None
+    model: str | None = None
 
     @property
     def label(self) -> str:
@@ -104,7 +102,7 @@ class Parallel(_Gate):
         super().__init__(**kwargs)
 
     @model_validator(mode="after")
-    def _validate_children(self) -> "Parallel":
+    def _validate_children(self) -> Parallel:
         if not self.gates:
             raise ValueError("Parallel() needs at least one child gate")
         for child in self.gates:

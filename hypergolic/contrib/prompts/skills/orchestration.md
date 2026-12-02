@@ -1,7 +1,7 @@
 Split work across children and integrate what they return. You own your sandbox; the user owns their machine. A child's gated calls come to you, and you can approve only merges into your sandbox
 
 ## Start a child
-`dispatch <role> "<prompt>" [--tier T] [--attach PATH] [--pins JSON]`
+`dispatch <role> "<prompt>" [--model M] [--attach PATH] [--pins JSON]`
 - Commit first. The child's repo is cut from your committed tip, so uncommitted work does not travel
 - Write the prompt as the child's whole spec: goal, files, checks, what to hand back
 - `--pins '{"app":"<sha>"}'` roots the child at that sha on a pin branch in your sandbox

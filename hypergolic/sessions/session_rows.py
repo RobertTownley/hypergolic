@@ -1,6 +1,8 @@
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, delete as sa_delete, select, update as sa_update
+from sqlalchemy import CursorResult, select
+from sqlalchemy import delete as sa_delete
+from sqlalchemy import update as sa_update
 from sqlalchemy.exc import NoResultFound
 
 from hypergolic.db.engine import get_db, run_db

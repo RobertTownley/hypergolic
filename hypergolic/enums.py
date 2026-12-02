@@ -1,14 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class ModelTier(str, Enum):
-    LOW = "Low"
-    MEDIUM = "Medium"
-    HIGH = "High"
-    EXTRA_HIGH = "Extra High"
-
-
-class SessionStatus(str, Enum):
+class SessionStatus(StrEnum):
     IDLE = "idle"
     THINKING = "thinking"
     STREAMING = "streaming"
@@ -22,7 +15,7 @@ class SessionStatus(str, Enum):
     INTERRUPTED = "interrupted"
 
 
-class WorkflowOutcome(str, Enum):
+class WorkflowOutcome(StrEnum):
     SUCCESS = "success"
     FAILURE = "failure"
     SUPPRESSED = "suppressed"

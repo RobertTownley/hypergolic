@@ -1,21 +1,27 @@
-import logging
 import base64
+import logging
 import os
 import shlex
 from pathlib import Path
 
 from hypergolic.harness.primitives.results import ToolResult
-from hypergolic.sandbox.tool.images import extract_image_blocks
-from hypergolic.sandbox.tool.overflow import spill_long_output
 from hypergolic.harness.primitives.tool import ToolContext
+from hypergolic.json_types import JsonObject
 from hypergolic.messages.types import BroadcastEvent
-from hypergolic.tools.subprocess_util import format_exec_output
 from hypergolic.sandbox.manager import sandbox_rows
 from hypergolic.sandbox.manager.docker import OnChunk
 from hypergolic.sandbox.manager.exec import exec_in_sandbox
 from hypergolic.sandbox.manager.start import needs_start, start_sandbox
-from hypergolic.sandbox.manager.types import ExecResult, SandboxError, SandboxTimeout, SandboxUnavailableError
+from hypergolic.sandbox.manager.types import (
+    ExecResult,
+    SandboxError,
+    SandboxTimeout,
+    SandboxUnavailableError,
+)
 from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID
+from hypergolic.sandbox.tool.images import extract_image_blocks
+from hypergolic.sandbox.tool.overflow import spill_long_output
+from hypergolic.tools.subprocess_util import format_exec_output
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +43,7 @@ def default_timeout() -> int:
         return DEFAULT_TIMEOUT_SECONDS
 
 
-def _format_result(result: ExecResult, stdout: str, images: list[dict]) -> ToolResult:
+def _format_result(result: ExecResult, stdout: str, images: list[JsonObject]) -> ToolResult:
     text = format_exec_output(stdout, result.stderr, result.returncode)
     return ToolResult(
         content=[{"type": "text", "text": text}, *images],
@@ -61,7 +67,7 @@ def _chunk_emitter(ctx: ToolContext) -> OnChunk | None:
                 content=[{"tool_use_id": tool_use_id, "stream": stream, "text": text}],
                 session_id=ctx.session.id,
             ))
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.debug("tool_output_chunk broadcast failed", exc_info=True)
 
     return emit
@@ -104,7 +110,7 @@ async def run_in_sandbox(
                 content=[{"status": "running"}],
                 session_id=session_id,
             ))
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.debug("sandbox_status_change broadcast failed", exc_info=True)
 
     try:
@@ -170,7 +176,7 @@ def _format_timeout(e: SandboxTimeout, timeout: int) -> ToolResult:
     if e.stderr:
         parts.append(f"[stderr]\n{e.stderr}")
     text = (
-        "\n\n".join([note + " Output up to that point:"] + parts)
+        "\n\n".join([note + " Output up to that point:", *parts])
         if parts else note + " It produced no output."
     )
     return ToolResult(

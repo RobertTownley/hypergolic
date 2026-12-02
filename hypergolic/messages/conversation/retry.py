@@ -1,24 +1,33 @@
 import asyncio
 import logging
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable, cast
+from typing import Any, cast
 
 import httpx2
-from opentelemetry import trace
 from anthropic import APIConnectionError, APIStatusError, BadRequestError
 from anthropic.types import (
     Message,
     MessageParam,
     RawContentBlockStartEvent,
 )
+from opentelemetry import trace
 
+from hypergolic.aws_sso import (
+    actionable_sso_error,
+    attempt_sso_login,
+    ensure_sso_session,
+    sso_auth_errors,
+)
+from hypergolic.config.models import resolve_model
 from hypergolic.enums import SessionStatus
+from hypergolic.harness.app.state import role_output_format
+from hypergolic.messages.block_guards import iter_content_blocks
 from hypergolic.messages.conversation.interrupts import (
     _extract_partial_text,
     _persist_partial_assistant_message,
 )
-from hypergolic.messages.block_guards import iter_content_blocks
 from hypergolic.messages.streaming import handle_streaming_event
 from hypergolic.messages.types import (
     MAX_STREAM_RETRIES,
@@ -27,26 +36,10 @@ from hypergolic.messages.types import (
     BroadcastFn,
     UserInterrupt,
 )
-from hypergolic.aws_sso import (
-    actionable_sso_error,
-    attempt_sso_login,
-    ensure_sso_session,
-    sso_auth_errors,
-)
-from hypergolic.telemetry.tracing import tracer
-from hypergolic.providers import (
-    AsyncClient,
-    bedrock_profile_for_tier,
-    client_for_tier,
-    reset_client_cache,
-    tier_model,
-    tier_to_model_id,
-    tier_to_thinking_config,
-    uses_aws_auth,
-)
-from hypergolic.harness.app.state import role_output_format
+from hypergolic.providers import AsyncClient, Provider, reset_client_cache
 from hypergolic.schemas import Session
 from hypergolic.sessions.status import set_session_status_and_broadcast
+from hypergolic.telemetry.tracing import tracer
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +49,7 @@ logger = logging.getLogger(__name__)
 # propagates as a raw httpx2 error rather than an APIConnectionError.
 # RemoteProtocolError covers the "peer closed connection without sending a
 # complete message body (incomplete chunked read)" resets that dominate the
-# long-running extra-high tier (adaptive thinking) streams.
+# long-running adaptive-thinking streams.
 RETRYABLE_EXCEPTIONS = (
     APIConnectionError,
     httpx2.ReadTimeout,
@@ -162,6 +155,10 @@ class _StreamRequest:
     streaming_started: bool = False
 
 
+def _provider(session: Session) -> Provider:
+    return resolve_model(session.model).provider
+
+
 async def _resolve_client(
     client: AsyncClient | None, session: Session, is_aws: bool, sso_profile: Any
 ) -> AsyncClient:
@@ -171,7 +168,7 @@ async def _resolve_client(
         # A login just replaced the token cache; drop cached clients so
         # stale botocore token objects don't sign with the dead token.
         reset_client_cache()
-    return client_for_tier(session.model_tier)
+    return _provider(session).client()
 
 
 async def _on_stream_event(req: _StreamRequest, event: Any) -> None:
@@ -203,12 +200,14 @@ async def _stream_once(client: AsyncClient, req: _StreamRequest) -> Message:
     )
     if req.output_format is not None:
         extra["output_config"] = {"format": req.output_format}
-    model = tier_to_model_id(req.session.model_tier)
+    spec = resolve_model(req.session.model)
+    model = spec.id
     attributes = {"session.id": req.session.id, "gen_ai.request.model": model}
+    snapshot: Message | None = None
     try:
         with tracer.start_as_current_span("llm.stream", attributes=attributes) as span:
             async with client.messages.stream(
-                max_tokens=tier_model(req.session.model_tier).max_tokens,
+                max_tokens=spec.max_tokens,
                 model=model,
                 messages=_with_message_cache_breakpoint(req.messages),
                 system=req.prompt,
@@ -216,17 +215,18 @@ async def _stream_once(client: AsyncClient, req: _StreamRequest) -> Message:
                 **extra,
             ) as stream:
                 async for event in stream:
+                    snapshot = stream.current_message_snapshot
                     await _on_stream_event(req, event)
                 response = await stream.get_final_message()
             span.set_attributes(_usage_attributes(response))
         return response
     except UserInterrupt:
-        partial_text = _extract_partial_text(stream)
+        partial_text = _extract_partial_text(snapshot)
         if partial_text:
             await _persist_partial_assistant_message(
                 session_id=req.session.id, text=partial_text
             )
-        raise UserInterrupt(partial_text=partial_text)
+        raise UserInterrupt(partial_text=partial_text) from None
 
 
 def _output_format(
@@ -245,7 +245,7 @@ def _drop_rejected_thinking(req: _StreamRequest, exc: BadRequestError) -> bool:
         return False
     logger.warning(
         "Model %s rejected the thinking parameter; retrying without it: %s",
-        tier_to_model_id(req.session.model_tier),
+        resolve_model(req.session.model).id,
         exc,
     )
     req.thinking_config = None
@@ -290,17 +290,18 @@ async def stream_response(
     check_cancelled: Callable[[], None],
     tool_display_names: dict[str, str] | None = None,
 ) -> Message:
-    # Bedrock/Mantle tiers sign with AWS SSO credentials; an expired IAM
+    # Bedrock/Mantle providers sign with AWS SSO credentials; an expired IAM
     # Identity Center session is unrecoverable by botocore's silent refresh
     # and needs an interactive `aws sso login` (see hypergolic.aws_sso).
-    is_aws = uses_aws_auth(session.model_tier)
-    sso_profile = bedrock_profile_for_tier(session.model_tier) if is_aws else None
+    provider = _provider(session)
+    is_aws = provider.uses_aws_auth
+    sso_profile = provider.sso_profile if is_aws else None
     sso_errors = sso_auth_errors() if is_aws else ()
     client = await _resolve_client(client, session, is_aws, sso_profile)
     req = _StreamRequest(
         session, prompt, tool_schemas, messages, broadcast, check_cancelled,
-        tool_display_names, tier_to_thinking_config(session.model_tier),
-        _output_format(session.role, is_child=session.parent_id is not None),
+        tool_display_names, resolve_model(session.model).thinking_config(),
+        _output_format(session.role, is_child=session.is_dispatched()),
     )
     last_stream_error: Exception | None = None
 
@@ -325,7 +326,7 @@ async def stream_response(
             if not (can_retry and await attempt_sso_login(sso_profile)):
                 raise actionable_sso_error(sso_profile) from exc
             reset_client_cache()
-            client = client_for_tier(session.model_tier)
+            client = _provider(session).client()
 
     assert last_stream_error is not None
     raise last_stream_error

@@ -81,6 +81,30 @@
   white-space: nowrap;
 }
 
+.scrollList {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.optionMeta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-sm);
+  color: var(--color-text-tertiary);
+}
+
+.optionBtn.active .optionMeta {
+  color: var(--color-text-secondary);
+}
+
 .footerRow {
   display: flex;
   align-items: center;

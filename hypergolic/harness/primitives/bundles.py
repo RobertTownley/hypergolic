@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
 from hypergolic.harness.primitives.tool import Tool, ToolRegistryMixin
+from hypergolic.json_types import JsonObject
 from hypergolic.output.format import OutputFormat
 from hypergolic.tools.approval_view import ApprovalView
 
@@ -17,7 +19,7 @@ class OutputSchema(BaseModel):
     artifact_id: str | None = None
     requires_approval: bool = False
     approval_view: ApprovalView | None = None
-    schema_def: dict = Field(alias="schema")
+    schema_def: JsonObject = Field(alias="schema")
     next_state: str | None = None
 
 
@@ -38,7 +40,7 @@ class Skill(ToolRegistryMixin, BaseModel):
     prompt: str | None = None
     prompt_fn: Callable[..., str] | None = None
     tools: list[Tool] = Field(default_factory=list)
-    skills: list["Skill"] = Field(default_factory=list)
+    skills: list[Skill] = Field(default_factory=list)
 
     model_config = {"arbitrary_types_allowed": True}
 

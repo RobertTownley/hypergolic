@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import hypergolic.config.settings as config
-from hypergolic.pins.runtime import register_snapshot_use
 from hypergolic.git.commands import run_git_command
+from hypergolic.pins.runtime import register_snapshot_use
 
 if TYPE_CHECKING:
     from hypergolic.harness.app.core import App
@@ -17,7 +17,7 @@ def head_sha(repo: Path) -> str:
     return result.stdout.strip()
 
 
-def snapshot_app_for(pins: dict[str, str], session_id: str) -> "App | None":
+def snapshot_app_for(pins: dict[str, str], session_id: str) -> App | None:
     """The harness-snapshot App for a harness pin; None when unpinned or at tip."""
     sha = pins.get("harness")
     if sha is None or sha == head_sha(config.HARNESS_DIR):

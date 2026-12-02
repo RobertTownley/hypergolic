@@ -6,18 +6,21 @@ import pytest
 
 from hypergolic.db.models import DBMessage
 from hypergolic.harness.primitives.bundles import OutputSchema, Workflow, WorkflowState
+from hypergolic.workflows.artifact_injection import load_artifacts
 from hypergolic.workflows.engine import (
     WorkflowError,
     _pending_context_actions,
+    _PendingContextAction,
     activate_workflow,
     apply_pending_context_actions,
     deactivate_workflow,
     discard_pending_context_actions,
     handle_workflow_transition,
 )
-from hypergolic.workflows.artifact_injection import load_artifacts
 from tests._factories import (
     build_session as _session,
+)
+from tests._factories import (
     build_workflow as _workflow,
 )
 from tests.conftest import make_artifact, make_message, make_project, make_session
@@ -326,7 +329,7 @@ async def test_apply_pending_no_queue_is_noop(broadcast, session):
 
 
 def test_discard_pending():
-    _pending_context_actions["s-1"] = cast(list, [object()])  # type: ignore[assignment]
+    _pending_context_actions["s-1"] = [_PendingContextAction(truncate_on_entry=False, include_artifacts=[])]
     discard_pending_context_actions("s-1")
     assert "s-1" not in _pending_context_actions
 

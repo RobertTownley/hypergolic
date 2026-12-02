@@ -83,7 +83,7 @@
   gap: var(--space-2);
 }
 
-.childTier {
+.childModel {
   font-size: var(--font-xs);
   font-weight: 600;
   color: var(--color-text-tertiary);

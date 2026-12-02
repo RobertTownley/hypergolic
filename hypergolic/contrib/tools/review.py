@@ -30,13 +30,14 @@ from typing import Literal
 
 from pydantic import Field
 
+from hypergolic.commands.argv import positional
+from hypergolic.contrib.roles.review import parse_review
 from hypergolic.contrib.tools.diff_format import (
     EXCLUDED_NOTE,
     EXCLUDED_PATHSPECS,
     MAX_INLINE_DIFF_CHARS,
     fetch_diff_instruction,
 )
-from hypergolic.contrib.roles.review import parse_review
 from hypergolic.contrib.tools.dispatch import DISPATCH_PROMPT
 from hypergolic.git.commands import git_checked
 from hypergolic.git.harness_repo import (
@@ -45,11 +46,10 @@ from hypergolic.git.harness_repo import (
     harness_workspace_path,
 )
 from hypergolic.harness.app.state import get_app
-from hypergolic.tools import guaranteed_output
 from hypergolic.harness.primitives.approval import always
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
-from hypergolic.commands.argv import positional
+from hypergolic.tools import guaranteed_output
 
 logger = logging.getLogger(__name__)
 
@@ -226,7 +226,11 @@ async def _build_harness_request(*, session, context: str) -> str:
 
 
 async def _checkpoint_for_reviewer(session, repo: str) -> str:
-    from hypergolic.git.sandbox_integrate import SandboxGitError, refresh_slot_ref, slot_for
+    from hypergolic.git.sandbox_integrate import (
+        SandboxGitError,
+        refresh_slot_ref,
+        slot_for,
+    )
 
     project = get_app().find_project(session.project_id)
     assert project is not None
@@ -240,7 +244,10 @@ async def _checkpoint_for_reviewer(session, repo: str) -> str:
 
 async def _handle_review(inp: ReviewInput, ctx: ToolContext) -> ToolResult:
     from hypergolic.dispatch.runner import dispatch
-    from hypergolic.git.sandbox_integrate import SandboxGitError, assert_sandbox_worktree_clean
+    from hypergolic.git.sandbox_integrate import (
+        SandboxGitError,
+        assert_sandbox_worktree_clean,
+    )
 
     session = ctx.session
 

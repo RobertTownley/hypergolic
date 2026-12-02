@@ -24,10 +24,10 @@ from __future__ import annotations
 import secrets
 import threading
 from collections import Counter
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from time import time
-from collections.abc import Generator
 
 from opentelemetry import context as otel_context
 
@@ -47,7 +47,7 @@ TOOLS_BIN = "/tools/bin"
 #: between the agent (or a host-side repair such as ``tool/heredoc.py``) and
 #: the shell. ``eval`` rather than a nested ``sh -c`` so
 #: nothing depends on finding ``sh`` again under the PATH we just changed.
-PATH_PRELUDE = f'PATH="{TOOLS_BIN}:$PATH"; export PATH; eval "$1"'
+PATH_PRELUDE = f'PATH="{TOOLS_BIN}:$PATH"; export PATH; eval "$1" </dev/null'
 
 #: Stateful prelude (agent-facing ``cmd`` only; internal plumbing stays
 #: stateless so agent state can't leak into it). Snapshot via ``export -p`` in
@@ -62,7 +62,7 @@ def _persist_prelude(restore_cwd: bool) -> str:
         '[ -r "$HG_STATE/.hg_env" ] && . "$HG_STATE/.hg_env"; '
         f'case ":$PATH:" in *":{TOOLS_BIN}:"*) ;; *) PATH="{TOOLS_BIN}:$PATH";; esac; export PATH; '
         + (_RESTORE_CWD if restore_cwd else '')
-        + 'eval "$1"; hg_rc=$?; '
+        + 'eval "$1" </dev/null; hg_rc=$?; '
         '{ (unset HG_BROKER HG_TOKEN HG_EXEC_ID HG_STATE HG_STATE_DIR PWD OLDPWD; export -p) > "$HG_STATE/.hg_env.$$" '
         '&& mv "$HG_STATE/.hg_env.$$" "$HG_STATE/.hg_env"; '
         + ('pwd > "$HG_STATE/.hg_cwd"; ' if restore_cwd else '')

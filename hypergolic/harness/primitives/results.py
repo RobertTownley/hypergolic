@@ -3,7 +3,9 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any, cast
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SkipValidation
+
+from hypergolic.json_types import JsonObject
 
 if TYPE_CHECKING:
     from anthropic.types import TextBlockParam
@@ -27,19 +29,19 @@ class ToolResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    content: list[dict] = Field(default_factory=list)
+    content: SkipValidation[list[JsonObject]] = Field(default_factory=list)
     is_error: bool = False
-    meta: dict | None = None
+    meta: SkipValidation[JsonObject | None] = None
     exit_code: int | None = None
     stdout_size: int | None = None
     stderr_size: int | None = None
 
     @classmethod
-    def text(cls, text: str, *, is_error: bool = False, meta: dict | None = None) -> "ToolResult":
+    def text(cls, text: str, *, is_error: bool = False, meta: JsonObject | None = None) -> ToolResult:
         """Build a ToolResult containing a single text block."""
         return cls(content=[{"type": "text", "text": text}], is_error=is_error, meta=meta)
 
-    def append_text(self, text: str) -> "ToolResult":
+    def append_text(self, text: str) -> ToolResult:
         """Return a new ToolResult with an additional text block appended."""
         return self.model_copy(update={"content": [*self.content, {"type": "text", "text": text}]})
 
@@ -93,15 +95,15 @@ class CommandResult(BaseModel):
         return self.exit_code != 0
 
     @classmethod
-    def ok(cls, stdout: str = "", *, data: Any = None) -> "CommandResult":
+    def ok(cls, stdout: str = "", *, data: Any = None) -> CommandResult:
         return cls(stdout=stdout, data=data)
 
     @classmethod
-    def fail(cls, stderr: str, *, exit_code: int = 1) -> "CommandResult":
+    def fail(cls, stderr: str, *, exit_code: int = 1) -> CommandResult:
         return cls(stderr=stderr, exit_code=exit_code)
 
     @classmethod
-    def from_tool_result(cls, result: "ToolResult") -> "CommandResult":
+    def from_tool_result(cls, result: ToolResult) -> CommandResult:
         """Adapt a handler that answers in the model-facing shape.
 
         Handlers predate ``CommandResult`` and many still return a

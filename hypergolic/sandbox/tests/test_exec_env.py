@@ -5,8 +5,8 @@ import subprocess
 
 import pytest
 
-from hypergolic.sandbox import exec_env
 from hypergolic.config.settings import settings
+from hypergolic.sandbox import exec_env
 from hypergolic.sandbox.manager import docker
 
 
@@ -119,6 +119,27 @@ def test_the_command_reaches_the_shell_exactly_as_written():
     )
     assert result.stdout == "A && b\n"
     assert command in exec_env.exec_argv(command)
+
+
+@pytest.mark.parametrize("persist_state", [False, True])
+def test_commands_never_read_the_exec_pipe_but_inline_input_still_flows(persist_state, tmp_path):
+    """Pathless rg reads a piped stdin instead of searching cwd, so an open
+    compose pipe silently emptied or hung searches."""
+    argv = exec_env.exec_argv(
+        "cat; printf x | cat; cat <<E\ny\nE", persist_state=persist_state
+    )
+    proc = subprocess.Popen(
+        ["sh", *argv[1:]],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        env={"PATH": "/usr/bin:/bin", "HG_STATE_DIR": str(tmp_path)},
+    )
+    assert proc.stdin is not None
+    proc.stdin.write("leaked\n")
+    proc.stdin.flush()
+    out, _ = proc.communicate(timeout=5)
+    assert out == "xy\n"
 
 
 def test_broker_address_follows_the_configured_port(monkeypatch):

@@ -5,6 +5,7 @@ import pytest
 
 from hypergolic.harness.primitives.bundles import OutputSchema, Workflow, WorkflowState
 from hypergolic.harness.primitives.tool import ToolContext
+from hypergolic.json_types import JsonObject
 from hypergolic.workflows.tools import (
     _build_transition_tool,
     _json_schema_to_pydantic_fields,
@@ -18,7 +19,7 @@ def _output_schema(
     outcome: str = "done",
     next_state: str | None = None,
     requires_approval: bool = False,
-    properties: dict | None = None,
+    properties: JsonObject | None = None,
 ) -> OutputSchema:
     return OutputSchema(
         outcome=outcome,

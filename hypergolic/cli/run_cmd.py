@@ -17,14 +17,17 @@ import typer
 from anthropic.types import Message, MessageParam
 
 from hypergolic.cli.broker_server import start_broker
-from hypergolic.cli.harness_loader import HarnessLoadError, load_harness_app, prepare_app
+from hypergolic.cli.harness_loader import (
+    HarnessLoadError,
+    load_harness_app,
+    prepare_app,
+)
 from hypergolic.cli.setup import run_migrations
 from hypergolic.config.settings import settings
 from hypergolic.db import container as db_container
-from hypergolic.system.docker import ContainerError
 from hypergolic.dispatch.conclude import set_concluded_at
 from hypergolic.dispatch.state import register_turn_runner
-from hypergolic.enums import ModelTier, SessionStatus
+from hypergolic.enums import SessionStatus
 from hypergolic.git.commands import run_git_command
 from hypergolic.git.sandbox_repo import delete_hypergolic_ref
 from hypergolic.git.worktree_lifecycle import run_teardown, wait_for_ready
@@ -39,19 +42,8 @@ from hypergolic.sessions.operations import (
 )
 from hypergolic.sessions.status import set_session_status
 from hypergolic.sessions.turn import run_session_turn
+from hypergolic.system.docker import ContainerError
 from hypergolic.tools.approval import ApprovalResponse
-
-_TIER_ALIASES = {t.name: t for t in ModelTier} | {t.value.upper(): t for t in ModelTier}
-
-
-def _parse_tier(raw: str) -> ModelTier:
-    key = raw.strip().upper().replace("-", "_").replace(" ", "_")
-    try:
-        return _TIER_ALIASES[key]
-    except KeyError:
-        raise typer.BadParameter(
-            f"Unknown model tier {raw!r}; expected one of {', '.join(t.name for t in ModelTier)}"
-        )
 
 
 def _build_user_message(message: str | None, content_json: str | None) -> MessageParam:
@@ -62,7 +54,7 @@ def _build_user_message(message: str | None, content_json: str | None) -> Messag
     try:
         blocks = json.loads(content_json or "")
     except json.JSONDecodeError as exc:
-        raise typer.BadParameter(f"--content-json is not valid JSON: {exc}")
+        raise typer.BadParameter(f"--content-json is not valid JSON: {exc}") from exc
     if not isinstance(blocks, list):
         raise typer.BadParameter("--content-json must be a JSON list of content blocks")
     return {"role": "user", "content": blocks}
@@ -118,7 +110,7 @@ def _register_cli_turn_runner() -> None:
     """Let dispatch children run their turns in this process: same
     deny-approvals posture as the parent, output discarded (children report
     back through their dispatch future, not stdout)."""
-    tasks: set[asyncio.Task] = set()
+    tasks: set[asyncio.Task[None]] = set()
 
     async def _drop(payload: Any) -> None:
         pass
@@ -215,14 +207,13 @@ def run(
     message: str | None = typer.Option(None, "--message", "-m", help="User message text."),
     content_json: str | None = typer.Option(None, help="JSON content-block list for the user message."),
     session: str | None = typer.Option(None, "--session", "-s", help="Continue an open `hypergolic run` session."),
-    model_tier: str = typer.Option("HIGH", "--model-tier", "-t", help="LOW, MEDIUM, HIGH, or EXTRA_HIGH."),
+    model: str | None = typer.Option(None, "--model", "-M", help="Model key (default: the App's default_model)."),
     base_branch: str | None = typer.Option(None, help="Branch the worktree is based on (default: project HEAD)."),
     conclude: bool = typer.Option(True, help="Tear down worktree + sandbox after the turn. --no-conclude keeps them for follow-up runs."),
     json_output: bool = typer.Option(False, "--json", help="Machine-readable output."),
 ) -> None:
     """Run one headless agent turn against the current harness config."""
     user_message = _build_user_message(message, content_json)
-    tier = _parse_tier(model_tier)
 
     setup_logging()
     try:
@@ -230,7 +221,10 @@ def run(
         prepare_app(app)
     except HarnessLoadError as exc:
         typer.echo(str(exc), err=True)
-        raise typer.Exit(2)
+        raise typer.Exit(2) from exc
+    if model is not None and app.find_model(model) is None:
+        keys = ", ".join(m.key for m in app.models)
+        raise typer.BadParameter(f"Unknown model {model!r}; expected one of: {keys}")
     if "HYPERGOLIC_DATABASE_URL" not in settings.model_fields_set:
         if not db_container.docker_running():
             typer.echo("Docker is not running; start it and retry.", err=True)
@@ -239,7 +233,7 @@ def run(
             db_container.ensure_postgres()
         except ContainerError as exc:
             typer.echo(str(exc), err=True)
-            raise typer.Exit(2)
+            raise typer.Exit(2) from exc
     run_migrations()
 
     if session:
@@ -256,7 +250,7 @@ def run(
         make_session = lambda: create_session(  # noqa: E731
             project_id=project_obj.id,
             base_branch=resolved_base,
-            model_tier=tier,
+            model=model,
             origin="cli",
         )
 
@@ -266,5 +260,5 @@ def run(
         )
     except Exception as exc:  # e.g. worktree creation failed
         typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(1) from exc
     _emit(session_obj.id, response, payloads, json_output)

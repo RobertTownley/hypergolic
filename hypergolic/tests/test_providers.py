@@ -6,21 +6,39 @@ import httpx2
 import pytest
 from anthropic import BadRequestError
 
-from hypergolic import App, TierModel
-from hypergolic.config.settings import settings
-from hypergolic.harness.app.state import app_context
-from hypergolic.enums import ModelTier
-from hypergolic.providers import (
-    client_for_tier,
-    generate_text,
-    provider_for_tier,
-    reset_client_cache,
-    tier_to_model_id,
+from hypergolic import (
+    Anthropic,
+    Bedrock,
+    BedrockConverse,
+    Gemini,
+    Mantle,
+    Model,
+    Pricing,
 )
-from hypergolic.providers import _create_aws_client
-from hypergolic.providers import REQUEST_TIMEOUT
-from hypergolic.providers import tier_to_thinking_config
+from hypergolic.config.models import DEFAULT_MODELS
+from hypergolic.config.settings import settings
+from hypergolic.converse.client import AsyncConverse
 from hypergolic.gemini.client import AsyncGemini
+from hypergolic.providers import (
+    REQUEST_TIMEOUT,
+    AsyncClient,
+    Provider,
+    generate_text,
+    reset_client_cache,
+)
+
+_PRICING = Pricing(input=1.0, output=2.0, cache_write=1.0, cache_read=0.1)
+
+
+def _model(provider: Provider | None = None, **kwargs) -> Model:
+    return Model(
+        key=kwargs.pop("key", "m"),
+        label=kwargs.pop("label", "M"),
+        id=kwargs.pop("id", "m-1"),
+        provider=provider or Anthropic(),
+        pricing=_PRICING,
+        **kwargs,
+    )
 
 
 def _response(text: str = "result") -> MagicMock:
@@ -34,12 +52,14 @@ def _response(text: str = "result") -> MagicMock:
 
 async def _gen(create: AsyncMock, **kwargs):
     """Call generate_text with defaults against a mocked messages.create."""
-    with patch("hypergolic.providers.client_for_tier") as mock_client:
+    model = kwargs.pop("model", _model())
+    with patch.object(Anthropic, "client") as mock_client:
         mock_client.return_value.messages.create = create
         return await generate_text(
             system=kwargs.pop("system", "sys"),
             messages=kwargs.pop("messages", [{"role": "user", "content": "Hi"}]),
             max_tokens=kwargs.pop("max_tokens", 100),
+            model=model,
             **kwargs,
         )
 
@@ -53,75 +73,126 @@ def fresh_client_cache():
 
 def test_anthropic_client_disables_sdk_retries(fresh_client_cache):
     with patch("hypergolic.providers.AsyncAnthropic") as mock_cls:
-        client_for_tier(ModelTier.LOW)
+        Anthropic().client()
     kwargs = mock_cls.call_args.kwargs
     assert kwargs["max_retries"] == 0
     assert kwargs["timeout"] is REQUEST_TIMEOUT
     assert kwargs["default_headers"] is None
 
 
-def test_bedrock_tier_client(fresh_client_cache):
-    tier = TierModel(id="m", provider="bedrock", aws_region="us-west-2")
+def test_anthropic_explicit_credentials_override_settings(fresh_client_cache):
     with (
-        _app_with(HIGH=tier),
+        patch.object(settings, "HYPERGOLIC_API_KEY", "env-key"),
+        patch("hypergolic.providers.AsyncAnthropic") as mock_cls,
+    ):
+        Anthropic(api_key="k", base_url="https://proxy.example").client()
+        Anthropic().client()
+    first, second = mock_cls.call_args_list
+    assert first.kwargs["api_key"] == "k"
+    assert first.kwargs["base_url"] == "https://proxy.example"
+    assert second.kwargs["api_key"] == "env-key"
+
+
+def test_bedrock_client(fresh_client_cache):
+    with (
         patch.object(settings, "AWS_ACCESS_KEY_ID", "AKID"),
         patch.object(settings, "AWS_SECRET_ACCESS_KEY", "secret"),
         patch.object(settings, "AWS_SESSION_TOKEN", ""),
         patch("hypergolic.providers.AsyncAnthropicBedrock") as mock_cls,
     ):
-        client_for_tier(ModelTier.HIGH)
+        Bedrock(aws_region="us-west-2", aws_profile="sso").client()
     kwargs = mock_cls.call_args.kwargs
     assert kwargs["aws_region"] == "us-west-2"
     assert kwargs["aws_access_key"] == "AKID"
     assert kwargs["aws_secret_key"] == "secret"
     assert kwargs["aws_session_token"] is None
-    assert kwargs["aws_profile"] is None
+    assert kwargs["aws_profile"] == "sso"
     assert kwargs["max_retries"] == 0
     assert kwargs["timeout"] is REQUEST_TIMEOUT
 
 
-def test_gemini_tier_client(fresh_client_cache):
-    with (
-        _app_with(HIGH=TierModel(id="gemini-4-neon", provider="gemini", headers={"x-a": "1"})),
-        patch.object(settings, "GEMINI_API_KEY", "k"),
-    ):
-        client = client_for_tier(ModelTier.HIGH)
+def test_mantle_client_uses_mantle_sdk(fresh_client_cache):
+    with patch("hypergolic.providers.AsyncAnthropicBedrockMantle") as mock_cls:
+        Mantle(aws_profile="fable-sso").client()
+    assert mock_cls.call_args.kwargs["aws_profile"] == "fable-sso"
+
+
+def test_gemini_client(fresh_client_cache):
+    with patch.object(settings, "GEMINI_API_KEY", "k"):
+        client = Gemini(headers={"x-a": "1"}).client()
     assert isinstance(client, AsyncGemini)
     assert client.messages._http.headers["x-goog-api-key"] == "k"
     assert client.messages._http.headers["x-a"] == "1"
 
 
-def test_tier_headers_reach_client_and_split_cache(fresh_client_cache):
-    tier = TierModel(id="m", headers={"x-client": "hypergolic"})
-    with (
-        _app_with(HIGH=tier),
-        patch("hypergolic.providers.AsyncAnthropic") as mock_cls,
-    ):
-        client_for_tier(ModelTier.HIGH)
-        client_for_tier(ModelTier.LOW)
-    assert mock_cls.call_count == 2
-    assert mock_cls.call_args_list[0].kwargs["default_headers"] == {"x-client": "hypergolic"}
+def test_shared_provider_shares_client(fresh_client_cache):
+    provider = Anthropic(headers={"x-client": "hypergolic"})
+    a, b = _model(provider, key="a"), _model(provider, key="b")
+    with patch("hypergolic.providers.AsyncAnthropic") as mock_cls:
+        assert a.provider.client() is b.provider.client()
+    mock_cls.assert_called_once()
+    assert mock_cls.call_args.kwargs["default_headers"] == {"x-client": "hypergolic"}
 
 
-def test_tier_to_model_id_defaults():
-    # Defaults are the standard Anthropic model IDs, regardless of provider.
-    assert tier_to_model_id(ModelTier.LOW) == "claude-haiku-5-5"
-    assert tier_to_model_id(ModelTier.MEDIUM) == "claude-sonnet-5-5"
-    assert tier_to_model_id(ModelTier.HIGH) == "claude-opus-5-5"
+def test_headers_split_cache(fresh_client_cache):
+    with patch("hypergolic.providers.AsyncAnthropic") as mock_cls:
+        Anthropic(headers={"x-a": "1"}).client()
+        Anthropic(headers={"x-a": "2"}).client()
+        Anthropic().client()
+    assert mock_cls.call_count == 3
 
 
-def _app_with(**models: TierModel):
-    return app_context(App(models={ModelTier[k]: m for k, m in models.items()}))
+def test_equal_providers_share_client(fresh_client_cache):
+    with patch("hypergolic.providers.AsyncAnthropicBedrock", side_effect=lambda **kw: MagicMock()):
+        assert Bedrock(aws_profile="p").client() is Bedrock(aws_profile="p").client()
+        assert Bedrock(aws_profile="p").client() is not Bedrock(aws_profile="q").client()
 
 
-def test_tier_to_model_id_app_override():
-    with _app_with(
-        LOW=TierModel(id="custom-low"),
-        HIGH=TierModel(id="us.anthropic.claude-opus-5-5-v1:0", provider="bedrock"),
-    ):
-        assert tier_to_model_id(ModelTier.LOW) == "custom-low"
-        assert tier_to_model_id(ModelTier.MEDIUM) == "claude-sonnet-5-5"
-        assert tier_to_model_id(ModelTier.HIGH) == "us.anthropic.claude-opus-5-5-v1:0"
+@pytest.mark.parametrize(
+    "provider,aws,profile",
+    [
+        (Anthropic(), False, None),
+        (Gemini(), False, None),
+        (Bedrock(aws_profile="p"), True, "p"),
+        (Mantle(aws_profile="p"), True, "p"),
+        (BedrockConverse(aws_profile="p"), True, "p"),
+    ],
+)
+def test_aws_auth_and_sso_profile(provider, aws, profile):
+    assert provider.uses_aws_auth is aws
+    assert provider.sso_profile == profile
+
+
+def test_provider_names():
+    assert [p.name for p in (Anthropic(), Bedrock(), Mantle(), Gemini(), BedrockConverse())] == [
+        "Anthropic", "Bedrock", "Mantle", "Gemini", "Bedrock Converse",
+    ]
+
+
+def test_bedrock_converse_client_uses_the_configured_region(fresh_client_cache):
+    client = BedrockConverse(aws_region="us-east-2", headers={"x-a": "1"}).client()
+    assert isinstance(client, AsyncConverse)
+    assert client.region == "us-east-2"
+
+
+def test_default_models():
+    assert [m.key for m in DEFAULT_MODELS] == ["haiku", "sonnet", "opus", "fable"]
+    assert [m.id for m in DEFAULT_MODELS] == [
+        "claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2",
+    ]
+    assert all(isinstance(m.provider, Anthropic) for m in DEFAULT_MODELS)
+
+
+def test_thinking_config():
+    by_key = {m.key: m for m in DEFAULT_MODELS}
+    assert by_key["haiku"].thinking_config() is None
+    for key in ("sonnet", "opus", "fable"):
+        assert by_key[key].thinking_config() == {"type": "adaptive", "display": "summarized"}
+
+
+def test_model_rejects_prompt_and_prompt_path():
+    with pytest.raises(ValueError, match="set prompt or prompt_path, not both"):
+        _model(prompt="p", prompt_path="/tmp/p.md")
 
 
 async def test_generate_text_returns_text():
@@ -153,13 +224,10 @@ async def test_generate_text_returns_none_on_blank_output(content):
     assert await _gen(AsyncMock(return_value=response)) is None
 
 
-@pytest.mark.parametrize(
-    "tier,model", [(ModelTier.HIGH, "claude-opus-5-5"), (ModelTier.MEDIUM, "claude-sonnet-5-5")]
-)
-async def test_generate_text_sets_model_for_tier(tier, model):
+async def test_generate_text_uses_model_id():
     create = AsyncMock(return_value=_response())
-    await _gen(create, model_tier=tier)
-    assert create.call_args[1]["model"] == model
+    await _gen(create, model=_model(id="claude-opus-5-5"))
+    assert create.call_args[1]["model"] == "claude-opus-5-5"
 
 
 def _bad_request_error(message: str) -> BadRequestError:
@@ -175,61 +243,14 @@ def _bad_request_error(message: str) -> BadRequestError:
 async def test_generate_text_propagates_bad_request():
     create = AsyncMock(side_effect=_bad_request_error("max_tokens too large"))
     with pytest.raises(BadRequestError):
-        await _gen(create, model_tier=ModelTier.HIGH)
+        await _gen(create)
     assert create.call_count == 1
-
-
-@pytest.mark.parametrize(
-    "tier_provider,override_cls_name",
-    [("mantle", "AsyncAnthropicBedrockMantle"), ("bedrock", "AsyncAnthropicBedrock")],
-)
-def test_client_for_tier_routes_only_overridden_tier(
-    fresh_client_cache, tier_provider, override_cls_name
-):
-    with (
-        _app_with(
-            EXTRA_HIGH=TierModel(
-                id="claude-fable-5", provider=tier_provider, aws_profile="fable-sso"
-            )
-        ),
-        patch("hypergolic.providers.AsyncAnthropic") as anthropic_cls,
-        patch(f"hypergolic.providers.{override_cls_name}") as override_cls,
-    ):
-        client_for_tier(ModelTier.HIGH)
-        client_for_tier(ModelTier.EXTRA_HIGH)
-
-    anthropic_cls.assert_called_once()
-    override_cls.assert_called_once()
-    assert override_cls.call_args.kwargs["aws_profile"] == "fable-sso"
-
-
-def test_client_for_tier_caches_per_config(fresh_client_cache):
-    with patch("hypergolic.providers.AsyncAnthropic") as anthropic_cls:
-        a = client_for_tier(ModelTier.LOW)
-        b = client_for_tier(ModelTier.MEDIUM)
-    assert a is b
-    anthropic_cls.assert_called_once()
-
-
-def test_provider_for_tier_defaults_to_anthropic():
-    assert provider_for_tier(ModelTier.EXTRA_HIGH) == "anthropic"
-
-
-def test_provider_for_tier_override():
-    with _app_with(EXTRA_HIGH=TierModel(id="claude-fable-5", provider="bedrock")):
-        assert provider_for_tier(ModelTier.EXTRA_HIGH) == "bedrock"
-        assert provider_for_tier(ModelTier.HIGH) == "anthropic"
 
 
 async def test_aws_request_signing_runs_off_event_loop():
     # botocore credential resolution inside signing can hit disk and the
     # network; it must not run on the event loop thread.
-    client = _create_aws_client(
-        "bedrock",
-        {"default_headers": None},
-        aws_profile=None,
-        aws_region="us-east-1",
-    )
+    client = Bedrock(aws_region="us-east-1").create_client()
     seen: dict[str, int] = {}
 
     def fake_get_auth_headers(**kwargs) -> dict[str, str]:
@@ -244,21 +265,12 @@ async def test_aws_request_signing_runs_off_event_loop():
     assert request.headers["Authorization"] == "sig"
 
 
-def test_tier_to_thinking_config_skips_low_tier():
-    assert tier_to_thinking_config(ModelTier.LOW) is None
-    for tier in (ModelTier.MEDIUM, ModelTier.HIGH, ModelTier.EXTRA_HIGH):
-        assert tier_to_thinking_config(tier) == {
-            "type": "adaptive",
-            "display": "summarized",
-        }
-
-
 async def test_client_cache_is_per_event_loop(fresh_client_cache):
     with patch.dict("os.environ", {"ANTHROPIC_API_KEY": "k"}, clear=False):
-        here = client_for_tier(ModelTier.LOW)
-        assert client_for_tier(ModelTier.LOW) is here
+        here = Anthropic().client()
+        assert Anthropic().client() is here
 
-        seen: list = []
+        seen: list[AsyncClient] = []
         t = threading.Thread(
             target=lambda: seen.append(
                 asyncio.run(_client_on_this_loop())
@@ -270,4 +282,4 @@ async def test_client_cache_is_per_event_loop(fresh_client_cache):
 
 
 async def _client_on_this_loop():
-    return client_for_tier(ModelTier.LOW)
+    return Anthropic().client()

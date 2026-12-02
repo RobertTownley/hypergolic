@@ -3,12 +3,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from hypergolic.config.settings import HARNESS_DIR
-
 import typer
 from rich.console import Console
 
 from hypergolic.cli.version import get_version
+from hypergolic.config.settings import HARNESS_DIR
 from hypergolic.dev_mode import is_dev_mode, source_root
 
 console = Console()

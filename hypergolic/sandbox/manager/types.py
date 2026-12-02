@@ -1,6 +1,9 @@
 """Shared sandbox types and errors."""
 
 from dataclasses import dataclass
+from typing import TypedDict
+
+from hypergolic.json_types import JsonValue
 
 
 class SandboxUnavailableError(Exception):
@@ -35,3 +38,20 @@ class ExecResult:
     stdout: str
     stderr: str
     returncode: int
+
+
+class ComposeVolume(TypedDict, total=False):
+    name: str
+    external: bool
+
+
+class ComposeService(TypedDict, total=False):
+    image: str
+    build: JsonValue
+    labels: dict[str, str] | list[str]
+    ports: list[str]
+
+
+class ComposeConfig(TypedDict, total=False):
+    services: dict[str, ComposeService]
+    volumes: dict[str, ComposeVolume | None]

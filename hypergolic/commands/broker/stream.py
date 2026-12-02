@@ -1,14 +1,13 @@
 import json
-from typing import AsyncIterator
 import logging
-
+from collections.abc import AsyncIterator
 
 from pydantic import BaseModel
 
 from hypergolic.commands import approval_bus
 from hypergolic.commands.broker.approval import (
-    DENY,
     DELEGATE,
+    DENY,
     REQUIRE_APPROVAL,
     await_approval,
     decide,
@@ -56,7 +55,7 @@ def _context(command: Tool, session: Session, cwd: str | None, invocation_id: st
     channel = approval_bus.channel(session.id)
     return ToolContext(
         session=session,
-        broadcast=channel.broadcast if channel else _noop_broadcast,  # type: ignore[arg-type]
+        broadcast=channel.broadcast if channel else _noop_broadcast,
         tool_id=command.id,
         invocation_cwd=cwd,
         invocation_id=invocation_id,

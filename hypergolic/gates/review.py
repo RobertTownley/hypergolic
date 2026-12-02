@@ -33,7 +33,7 @@ async def run_agentic_review(gate: AgenticReview, req: LandRequest) -> GateVerdi
         dispatch_prompt=DISPATCH_PROMPT,
         broadcast=req.broadcast,
         role="reviewer",
-        model_tier=gate.model_tier,
+        model=gate.model,
     )
     if result.outcome not in ("success", "ended_turn"):
         return GateVerdict(ok=False, lines=[

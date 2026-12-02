@@ -5,11 +5,10 @@ from typing import Literal
 
 from fastapi import HTTPException
 
-from hypergolic.sessions import session_rows
-from hypergolic.git.harness_repo import harness_base_branch, harness_workspace_path
-
 from hypergolic.db.models import DBSession
+from hypergolic.git.harness_repo import harness_base_branch, harness_workspace_path
 from hypergolic.harness.app.state import get_app
+from hypergolic.sessions import session_rows
 
 
 def _load_session(session_id: str) -> DBSession:
@@ -33,7 +32,7 @@ def _repo_path_for(session_row: DBSession) -> Path:
     try:
         project = get_app().get_project(session_row.project_id)
     except KeyError:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(status_code=404, detail="Project not found") from None
     return Path(project.path)
 
 
@@ -54,7 +53,7 @@ def resolve_project_sandbox(session_id: str):
     try:
         project = get_app().get_project(session_row.project_id)
     except KeyError:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(status_code=404, detail="Project not found") from None
     return project.resolved_sandbox
 
 
@@ -87,7 +86,7 @@ def resolve_scoped_host_repo_and_base(
     try:
         project = get_app().get_project(session_row.project_id)
     except KeyError:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(status_code=404, detail="Project not found") from None
     return Path(project.path), session_row.base_branch
 
 

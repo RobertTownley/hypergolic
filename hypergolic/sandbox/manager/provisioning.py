@@ -13,7 +13,7 @@ from pathlib import Path
 import yaml
 
 from hypergolic.sandbox.manager import docker
-from hypergolic.sandbox.manager.types import SandboxError
+from hypergolic.sandbox.manager.types import ComposeConfig, SandboxError
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ def config_declares_build(config_path: str) -> bool:
     return any("build" in (svc or {}) for svc in services.values())
 
 
-def _parse_config(config_path: str) -> dict:
+def _parse_config(config_path: str) -> ComposeConfig:
     """Parse a sandbox compose YAML file."""
     path = Path(config_path).expanduser()
     if not path.exists():
@@ -59,7 +59,7 @@ def _parse_config(config_path: str) -> dict:
     return config
 
 
-def _find_default_service(config: dict) -> str:
+def _find_default_service(config: ComposeConfig) -> str:
     """Find the default service from a compose config.
 
     Looks for hypergolic.default label, falls back to first non-proxy service.
@@ -103,7 +103,7 @@ def _label_value(labels, key: str) -> str | None:
 _RESOLVED_PREFIX = ".hg-resolved-"
 
 
-def _expose_targets(config: dict) -> dict[str, tuple[str, int]]:
+def _expose_targets(config: ComposeConfig) -> dict[str, tuple[str, int]]:
     """Map exposed-port name -> (service, container_port) from expose labels."""
     targets: dict[str, tuple[str, int]] = {}
     for service, svc in config.get("services", {}).items():
@@ -122,7 +122,7 @@ def _expose_targets(config: dict) -> dict[str, tuple[str, int]]:
     return targets
 
 
-def _inject_dynamic_port_publishing(config: dict, targets: dict[str, tuple[str, int]]) -> None:
+def _inject_dynamic_port_publishing(config: ComposeConfig, targets: dict[str, tuple[str, int]]) -> None:
     """Add a ``ports`` mapping per exposed port, letting Docker pick the host port.
 
     Using ``127.0.0.1::<cport>`` (empty host port) defers allocation to Docker,
@@ -159,7 +159,7 @@ def _cleanup_resolved_config(config_path: str | None) -> None:
             logger.warning("Failed to remove resolved config %s", config_path, exc_info=True)
 
 
-def _external_volume_names(config: dict) -> list[str]:
+def _external_volume_names(config: ComposeConfig) -> list[str]:
     """Names of external volumes the config references.
 
     Compose refuses to `up` when an ``external: true`` volume doesn't exist,

@@ -69,7 +69,7 @@ def keep_toolsets(
     switch = find_tool(server, tool_name)
     if not switch or tool_name != _switch_name(server):
         return arguments
-    kept = {name: True for name in server.toolsets | _exposed(server)}
+    kept = dict.fromkeys(server.toolsets | _exposed(server), True)
     kept = _align_to_schema(kept, switch.input_schema or {}, [])
     return kept | arguments
 

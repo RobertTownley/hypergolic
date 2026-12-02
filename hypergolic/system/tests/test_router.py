@@ -4,9 +4,8 @@ from calendar import Day
 from datetime import time
 from unittest.mock import patch
 
-from hypergolic import App, Pricing, TierModel
-from hypergolic.config.models import DEFAULT_MODELS, DEFAULT_PRICING, WEEKDAYS, WorkingHours
-from hypergolic.enums import ModelTier
+from hypergolic import App, Bedrock, Model, Pricing
+from hypergolic.config.models import DEFAULT_MODELS, WEEKDAYS, WorkingHours
 from hypergolic.harness.app import state as app_state
 
 
@@ -54,18 +53,18 @@ def test_open_url_returns_opened_false_when_webbrowser_fails(api_client):
     assert resp.json() == {"opened": False}
 
 
-def test_get_system_config_returns_default_model_tier(api_client):
+def test_get_system_config_lists_default_models(api_client):
     resp = api_client.get("/api/system/config")
     assert resp.status_code == 200
     data = resp.json()
-    assert "default_model_tier" in data
-    assert data["default_model_tier"] in ("Low", "Medium", "High")
+    assert [m["key"] for m in data["models"]] == ["haiku", "sonnet", "opus", "fable"]
+    assert [m["key"] for m in data["models"] if m["is_default"]] == ["sonnet"]
     assert isinstance(data["truncate_token_threshold"], int)
 
 
 def test_get_system_config_reflects_app_setting(api_client, monkeypatch):
     class _FakeApp:
-        default_model_tier = ModelTier.MEDIUM
+        default_model = "opus"
         truncate_token_threshold = 42_000
         working_hours = None
         models = DEFAULT_MODELS
@@ -73,7 +72,7 @@ def test_get_system_config_reflects_app_setting(api_client, monkeypatch):
     monkeypatch.setattr(app_state, "_current_app", _FakeApp())
     resp = api_client.get("/api/system/config")
     assert resp.status_code == 200
-    assert resp.json()["default_model_tier"] == "Medium"
+    assert [m["key"] for m in resp.json()["models"] if m["is_default"]] == ["opus"]
     assert resp.json()["truncate_token_threshold"] == 42_000
 
 
@@ -84,7 +83,7 @@ def test_get_system_config_omits_unset_working_hours(api_client):
 def test_get_system_config_serializes_working_hours(api_client, monkeypatch):
     class _FakeApp:
         def __init__(self) -> None:
-            self.default_model_tier = ModelTier.MEDIUM
+            self.default_model = "sonnet"
             self.truncate_token_threshold = 42_000
             self.working_hours = (
                 WorkingHours(start=time(12), end=time(17), days=WEEKDAYS),
@@ -101,10 +100,19 @@ def test_get_system_config_serializes_working_hours(api_client, monkeypatch):
     assert (second["start"], second["end"], second["days"]) == ("22:00:00", "01:00:00", [5])
 
 
-def test_get_system_config_prices_each_tier_from_its_model(api_client, monkeypatch):
+def test_get_system_config_describes_each_model(api_client, monkeypatch):
     neon = Pricing(input=3.0, output=15.0, cache_write=3.0, cache_read=0.15)
-    app = App(models={ModelTier.HIGH: TierModel(id="gemini-4-neon", provider="gemini", pricing=neon)})
+    app = App(
+        models=[
+            Model(key="neon", label="Neon", id="neon-1", pricing=neon),
+            Model(key="br", label="Bedrock Opus", id="b-1", provider=Bedrock(), pricing=neon),
+        ],
+        default_model="br",
+        utility_model="neon",
+    )
     monkeypatch.setattr(app_state, "_current_app", app)
-    pricing = api_client.get("/api/system/config").json()["pricing"]
-    assert pricing["High"] == neon.model_dump()
-    assert pricing["Low"] == DEFAULT_PRICING[ModelTier.LOW].model_dump()
+    models = api_client.get("/api/system/config").json()["models"]
+    assert models == [
+        {"key": "neon", "label": "Neon", "provider": "Anthropic", "pricing": neon.model_dump(), "is_default": False},
+        {"key": "br", "label": "Bedrock Opus", "provider": "Bedrock", "pricing": neon.model_dump(), "is_default": True},
+    ]

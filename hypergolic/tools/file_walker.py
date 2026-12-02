@@ -1,8 +1,8 @@
 """Walk files respecting gitignore, hidden-file, and skip-dir rules."""
 
 import fnmatch
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 from hypergolic.tools.gitignore import collect_ignore_rules
 

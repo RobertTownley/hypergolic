@@ -16,7 +16,7 @@ from hypergolic.files.tree import (
 TREE = "hypergolic.files.tree"
 
 
-def _run(stdout: str = "", returncode: int = 0) -> subprocess.CompletedProcess:
+def _run(stdout: str = "", returncode: int = 0) -> subprocess.CompletedProcess[str]:
     return subprocess.CompletedProcess([], returncode, stdout=stdout)
 
 

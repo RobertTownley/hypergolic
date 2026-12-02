@@ -1,7 +1,8 @@
 
 from hypergolic.sessions import session_rows
 from tests._factories import build_session
-from tests.conftest import make_project, make_session as insert_session
+from tests.conftest import make_project
+from tests.conftest import make_session as insert_session
 
 
 def seed(sid="s1", parent_id=None, project_id="p1"):

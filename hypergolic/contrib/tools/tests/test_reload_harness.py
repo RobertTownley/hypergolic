@@ -3,7 +3,10 @@ from unittest.mock import patch
 import pytest
 
 from hypergolic.cli.harness_loader import HarnessLoadError
-from hypergolic.contrib.tools.reload_harness import reload_harness_tool, run_reload_harness
+from hypergolic.contrib.tools.reload_harness import (
+    reload_harness_tool,
+    run_reload_harness,
+)
 from hypergolic.harness.app.core import App
 from hypergolic.harness.primitives.tool import ToolContext
 from tests._factories import approval_of, build_session
@@ -32,7 +35,7 @@ async def test_reload_reports_counts_and_rebinds_override_pins(ctx):
     ):
         result = await run_reload_harness(ctx)
     assert not result.is_error
-    text = result.content[0]["text"]
+    text = result.first_text()
     assert f"{len(app.tools)} tools" in text
     assert "restart" in text
     drop.assert_called_once()
@@ -48,6 +51,6 @@ async def test_reload_failure_is_an_error_result_and_keeps_pins(ctx):
     ):
         result = await run_reload_harness(ctx)
     assert result.is_error
-    assert "bad role" in result.content[0]["text"]
-    assert "still live" in result.content[0]["text"]
+    assert "bad role" in result.first_text()
+    assert "still live" in result.first_text()
     drop.assert_not_called()

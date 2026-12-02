@@ -1,8 +1,8 @@
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.bundles import Role, Workflow
-from hypergolic.output import CHAT_OUTPUT
 from hypergolic.harness.project import Project
+from hypergolic.output import CHAT_OUTPUT
 from hypergolic.workflows.resolver import (
     get_workflow,
     resolve_workflows,

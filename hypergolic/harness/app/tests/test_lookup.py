@@ -2,15 +2,15 @@
 
 import pytest
 
+from hypergolic.harness.app.core import App
 from hypergolic.harness.app.lookup import (
     _find_in_skill,
     collect_top_level_skills,
     find_skill,
 )
-from hypergolic.harness.app.core import App
 from hypergolic.harness.primitives.bundles import Role, Skill, Workflow, WorkflowState
-from hypergolic.output import CHAT_OUTPUT
 from hypergolic.harness.project import Project
+from hypergolic.output import CHAT_OUTPUT
 from tests._factories import build_skill as _skill
 
 

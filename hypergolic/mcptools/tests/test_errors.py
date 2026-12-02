@@ -3,7 +3,6 @@ a call that succeeded and returned nothing."""
 
 import anyio
 import pytest
-
 from mcp.shared.exceptions import MCPError
 
 from hypergolic.mcptools.errors import (

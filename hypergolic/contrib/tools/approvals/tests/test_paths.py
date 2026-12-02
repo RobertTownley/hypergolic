@@ -8,12 +8,11 @@ readonly allowlist.
 from pathlib import Path
 from unittest.mock import patch
 
-
+import hypergolic as hypergolic_pkg
+from hypergolic.contrib.tools.approvals.constants import READONLY_ALLOWLIST
 from hypergolic.contrib.tools.approvals.paths import (
     _is_within,
 )
-import hypergolic as hypergolic_pkg
-from hypergolic.contrib.tools.approvals.constants import READONLY_ALLOWLIST
 
 
 def test_is_within_raises_type_error_returns_false():

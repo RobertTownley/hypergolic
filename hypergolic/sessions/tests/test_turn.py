@@ -26,7 +26,7 @@ def turn():
     started = {name: p.start() for name, p in mocks.items()}
     ns = SimpleNamespace(**started, notify=AsyncMock())
 
-    async def run() -> dict:
+    async def run() -> dict[str, object]:
         user: MessageParam = {"role": "user", "content": [{"type": "text", "text": "hi"}]}
         await run_session_turn(
             "s-1", user, asyncio.Event(), ns.notify, AsyncMock(), AsyncMock(),

@@ -5,29 +5,29 @@ Each role reaches only its declared commands plus app-level ones, and the
 """
 
 import os
+from unittest.mock import AsyncMock, patch
 
 import pytest
-from unittest.mock import AsyncMock, patch
 
 from hypergolic.contrib.roles.registry import (
     ALL_CONTRIB_ROLES,
     generalist_role,
-    reviewer_role,
     researcher_role,
+    reviewer_role,
     worker_role,
 )
 from hypergolic.contrib.skills.registry import ALL_CONTRIB_SKILLS
 from hypergolic.contrib.tools.registry import UNIVERSAL_TOOLS
 from hypergolic.dispatch.state import DispatchResult
 from hypergolic.harness.app.core import App
-from hypergolic.harness.primitives.tool import ToolContext
-from hypergolic.harness.primitives.bundles import Role
-from hypergolic.output import CHAT_OUTPUT
-from hypergolic.harness.project import Project
 from hypergolic.harness.app.state import set_app
+from hypergolic.harness.app.validation import validate_app
+from hypergolic.harness.primitives.bundles import Role
+from hypergolic.harness.primitives.tool import ToolContext
+from hypergolic.harness.project import Project
+from hypergolic.output import CHAT_OUTPUT
 from hypergolic.schemas import Session
 from tests._factories import build_session, commands_for
-from hypergolic.harness.app.validation import validate_app
 
 
 def _make_app() -> App:

@@ -36,9 +36,8 @@ def test_connecting_resumes_a_flagged_session(api_client):
     session = _flagged_session()
     started = threading.Event()
 
-    with _recorded_turns(started) as mock_turn:
-        with api_client.websocket_connect("/ws"):
-            assert started.wait(timeout=5.0)
+    with _recorded_turns(started) as mock_turn, api_client.websocket_connect("/ws"):
+        assert started.wait(timeout=5.0)
 
     assert mock_turn.await_args is not None
     session_id, message = mock_turn.await_args.args[:2]

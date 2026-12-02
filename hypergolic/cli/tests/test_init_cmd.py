@@ -3,7 +3,6 @@
 from pathlib import Path
 from unittest.mock import patch
 
-
 import hypergolic.contrib as contrib_pkg
 from hypergolic.cli.init_cmd import (
     init,
