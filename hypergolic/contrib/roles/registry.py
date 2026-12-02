@@ -1,6 +1,7 @@
 from hypergolic.contrib import contrib_path
 from hypergolic.contrib.skills.registry import (
     REVIEWER_SKILLS,
+    code_quality_skill,
     git_skill,
     harness_performance_skill,
     history_skill,
@@ -36,6 +37,7 @@ generalist_role = Role(
         history_skill,
         harness_performance_skill,
         host_skill,
+        code_quality_skill,
     ],
     workflows=ALL_CONTRIB_WORKFLOWS,
     dispatch_targets=["generalist", "worker", "researcher", "editor"],

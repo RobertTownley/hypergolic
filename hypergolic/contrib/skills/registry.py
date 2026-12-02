@@ -182,6 +182,16 @@ code_complexity_skill = Skill(
     prompt_path=contrib_path("prompts/skills/code-complexity.md"),
 )
 
+code_quality_skill = Skill(
+    id="code-quality",
+    tags=["quality", "review", "audit", "antipattern", "smell", "slop", "cleanup",
+        "readability", "maintainability", "tech-debt"],
+    name="Code Quality",
+    description="Judge code for antipatterns, conventions, and complexity. Activate when reviewing or auditing code",
+    prompt_path=contrib_path("prompts/skills/code-quality.md"),
+    skills=[code_conventions_skill, code_complexity_skill],
+)
+
 conducting_simulations_skill = Skill(
     id="conducting-simulations",
     tags=["eval", "simulation", "replay", "conduct", "mock", "approval"],
@@ -270,8 +280,7 @@ REVIEWER_SKILLS = [
     writing_prompts_skill,
     security_review_skill,
     performance_review_skill,
-    code_conventions_skill,
-    code_complexity_skill,
+    code_quality_skill,
 ]
 
 # The git skill is generalist-scoped (see contrib/roles/registry.py):
