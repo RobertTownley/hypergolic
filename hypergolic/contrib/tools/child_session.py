@@ -132,13 +132,11 @@ class ResumeOutcome(StrEnum):
     ANSWER = "answer"
 
 
-async def _resume(inp: StartInput, parent_id: str) -> ToolResult:
+async def _resume(request_id: str, inp: StartInput, parent_id: str) -> ToolResult:
     from hypergolic.dispatch.runner import wait_on_child
 
     if inp.outcome is None:
         return ToolResult.text("resume needs --outcome approve|deny|escalate|mock|answer", is_error=True)
-    request_id = inp.resume
-    assert request_id is not None
     child_id = approval_delegate.waiter_of(request_id)
     if child_id is None:
         return ToolResult.text(f"no approval request {request_id!r} is waiting", is_error=True)
@@ -182,7 +180,7 @@ async def _conclude_child(child_id: str, keep_branch: bool, ctx: ToolContext) ->
 async def run_child_op(inp: StartInput, ctx: ToolContext) -> ToolResult | None:
     """Run the ``resume``, ``conclude`` or ``reply`` *inp* names, or None when it starts a session."""
     if inp.resume is not None:
-        return await _resume(inp, ctx.session.id)
+        return await _resume(inp.resume, inp, ctx.session.id)
     if inp.conclude is not None:
         return await _conclude_child(inp.conclude, inp.keep_branch, ctx)
     if inp.reply is not None:

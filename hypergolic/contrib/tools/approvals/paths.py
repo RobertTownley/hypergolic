@@ -46,30 +46,14 @@ def _resolved_allowlist(session: Session) -> list[Path]:
     return [resolve_path(p, session) for p in READONLY_ALLOWLIST]
 
 
-def _worktree_dir(session: Session) -> Path:
-    return Path(session.worktree_path).expanduser().resolve()
-
-
-def _is_within(path: Path, parent: Path) -> bool:
-    """Return True if *path* is equal to or nested inside *parent*."""
-    try:
-        return path == parent or path.is_relative_to(parent)
-    except (ValueError, TypeError):
-        return False
-
-
 def in_project_or_readonly_allowlist(
     raw_path: str,
     session: Session,
 ) -> bool:
     """True if *raw_path* is inside the worktree or on the readonly allowlist."""
     resolved = resolve_path(raw_path, session)
-    if _is_within(resolved, _worktree_dir(session)):
-        return True
-    for allowed in _resolved_allowlist(session):
-        if _is_within(resolved, allowed):
-            return True
-    return False
+    roots = [session.working_directory().expanduser().resolve(), *_resolved_allowlist(session)]
+    return any(resolved.is_relative_to(root) for root in roots)
 
 
 def decide_read(

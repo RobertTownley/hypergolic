@@ -1,7 +1,7 @@
-from typing import Any, cast
+from typing import Any
 
-from sqlalchemy import CursorResult, select
 from sqlalchemy import delete as sa_delete
+from sqlalchemy import select
 from sqlalchemy import update as sa_update
 from sqlalchemy.exc import NoResultFound
 
@@ -31,13 +31,6 @@ def find(**criteria: Any) -> list[DBSession]:
         return list(db.execute(
             select(DBSession).filter_by(**criteria).order_by(DBSession.created_at, DBSession.id)
         ).scalars())
-
-
-async def atransition(session_id: str, from_status: str, **values: Any) -> bool:
-    result = await run_db(lambda db: db.execute(
-        sa_update(DBSession).where(DBSession.id == session_id, DBSession.status == from_status).values(**values)
-    ))
-    return bool(cast(CursorResult[Any], result).rowcount)
 
 
 def claim_resume_flags() -> list[DBSession]:

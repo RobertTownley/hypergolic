@@ -1,4 +1,3 @@
-import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -28,6 +27,7 @@ from hypergolic.git.schemas import (
     GitLogResponse,
     GitReviewResponse,
     GitStatusResponse,
+    Sha,
 )
 from hypergolic.git.status import get_git_status
 from hypergolic.sessions.repo_resolver import (
@@ -37,8 +37,6 @@ from hypergolic.sessions.repo_resolver import (
     resolve_scoped_host_repo_and_base,
     resolve_scoped_repo_and_base,
 )
-
-_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 router = APIRouter(prefix="/api/git", tags=["git"])
 
@@ -174,12 +172,10 @@ def get_git_changes_endpoint(
 @router.get("/review", response_model=GitReviewResponse)
 def get_git_review_endpoint(
     session_id: str, repo_scope: RepoScope = "app",
-    head: str | None = None, base: str | None = None, branch: str | None = None,
+    head: Sha | None = None, base: Sha | None = None, branch: str | None = None,
     view: ReviewView = "merge",
 ):
     if head and base:
-        if not (_SHA_RE.fullmatch(head) and _SHA_RE.fullmatch(base)):
-            raise HTTPException(status_code=400, detail="head/base must be 40-hex shas")
         if branch and run_git_command("check-ref-format", "--branch", branch).returncode:
             raise HTTPException(status_code=400, detail="branch must be a valid branch name")
         host_repo, base_branch = resolve_scoped_host_repo_and_base(session_id, repo_scope)

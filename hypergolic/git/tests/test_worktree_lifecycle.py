@@ -7,7 +7,6 @@ import pytest
 
 from hypergolic.git.worktree_lifecycle import (
     WorktreeUnavailableError,
-    _discard_event,
     _get_or_create_event,
     _ready_events,
     _signal_ready,
@@ -87,7 +86,6 @@ def test_wait_for_ready_survives_lost_wakeup(monkeypatch):
     waiter. The DB-poll backstop must unblock within a poll interval.
     """
 
-
     _seed_session_row("s-lost")
     _get_or_create_event("s-lost")
 
@@ -115,12 +113,3 @@ def test_wait_for_ready_times_out_when_status_never_resolves(monkeypatch):
             await wait_for_ready("s-wedged", timeout=0.05)
 
     asyncio.run(_run())
-
-
-def test_discard_event_removes_registered_event():
-    _ready_events["s-discard"] = (asyncio.Event(), None)
-    _discard_event("s-discard")
-    assert "s-discard" not in _ready_events
-
-    _discard_event("s-ghost")
-    assert "s-ghost" not in _ready_events

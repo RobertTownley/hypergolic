@@ -9,7 +9,6 @@ import pytest
 from hypergolic.files.tree import (
     _dir_aggregate_status,
     _is_ignored,
-    build_file_tree,
     get_repo_root,
 )
 
@@ -73,16 +72,6 @@ def test_dir_aggregate_status(status_map, expected):
 
 
 # ── build_file_tree / get_repo_root ────────────────────────────────────
-
-
-def test_build_file_tree_falls_back_to_git_repo_root(mock_run):
-    mock_run.return_value = _run()
-    with (
-        patch(f"{TREE}.git_repo_root", return_value=Path("/fake")),
-        patch(f"{TREE}._build_tree", return_value=[]) as m,
-    ):
-        build_file_tree()
-    m.assert_called_once()
 
 
 def test_get_repo_root_returns_provided_path():

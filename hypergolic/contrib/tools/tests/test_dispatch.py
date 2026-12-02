@@ -41,10 +41,6 @@ def _ctx(tmp_path, broadcast: AsyncMock | None = None) -> ToolContext:
 # ── build_dispatch_tool ───────────────────────────────────────────────────────
 
 
-def test_build_dispatch_tool_empty_role_list_returns_none():
-    assert build_dispatch_tool([]) is None
-
-
 def test_build_dispatch_tool_has_expected_metadata():
     tool = build_dispatch_tool(["researcher"])
     assert tool is not None

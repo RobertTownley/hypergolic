@@ -4,6 +4,8 @@ from hypergolic.contrib.roles.registry import ALL_CONTRIB_ROLES
 from hypergolic.contrib.tools.registry import UNIVERSAL_TOOLS
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.safe_mode import enter_safe_mode
+from hypergolic.harness.primitives.bundles import Workflow, WorkflowState
+from hypergolic.harness.project import Project
 
 
 def test_safe_mode_sets_universal_tools():
@@ -24,6 +26,11 @@ def test_safe_mode_sets_all_base_roles():
 
 def test_safe_mode_clears_projects_and_workflows():
     app = App()
+    app.register_project(Project(id="p", name="P", description="d", git_root="/tmp/p"))
+    app.register_workflow(Workflow(
+        id="wf", name="WF", description="d", initial_state="st",
+        states=[WorkflowState(id="st", name="S", prompt="p", output_schemas=[])],
+    ))
     enter_safe_mode(app)
     assert app.projects == []
     assert app.workflows == []

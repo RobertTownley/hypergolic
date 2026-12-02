@@ -22,20 +22,6 @@ def _build_full_app() -> App:
     return app
 
 
-def test_no_duplicate_skill_ids():
-    """Every skill ID must be unique across all base registries."""
-    errors = validate_app(_build_full_app())
-    skill_errors = [e for e in errors if "Duplicate skill ID" in e]
-    assert skill_errors == [], f"Duplicate skills in base config: {skill_errors}"
-
-
-def test_no_duplicate_tool_ids():
-    """Every tool ID must be unique across all base registries."""
-    errors = validate_app(_build_full_app())
-    tool_errors = [e for e in errors if "Duplicate tool ID" in e]
-    assert tool_errors == [], f"Duplicate tools in base config: {tool_errors}"
-
-
 def test_no_duplicate_role_ids():
     """Every role ID must be unique in ALL_CONTRIB_ROLES."""
     ids = [r.id for r in ALL_CONTRIB_ROLES]

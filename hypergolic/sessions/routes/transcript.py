@@ -19,7 +19,6 @@ router = APIRouter()
 @router.get("/{session_id}/conclude-preview", response_model=ConcludePreview)
 def get_conclude_preview(session_id: str):
     session = load_session(session_id)
-    assert session.worktree_path, f"Session {session_id} has no worktree_path"
     wt = Path(session.worktree_path)
     if not wt.exists() or not session.worktree_branch:
         return ConcludePreview(is_worktree_session=True)

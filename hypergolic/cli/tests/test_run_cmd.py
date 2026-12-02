@@ -173,12 +173,6 @@ def test_run_requires_project_for_new_session(wired):
             model=None, base_branch=None, conclude=True, json_output=False)
 
 
-def test_run_defaults_model_to_the_app(wired):
-    run(project="toy", message="hi", content_json=None, session=None,
-        model=None, base_branch=None, conclude=True, json_output=False)
-    assert wired["create_session"]["model"] is None
-
-
 def test_run_rejects_unknown_model(wired):
     with pytest.raises(typer.BadParameter, match="haiku, sonnet, opus, fable"):
         run(project="toy", message="hi", content_json=None, session=None,

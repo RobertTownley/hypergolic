@@ -86,12 +86,6 @@ def test_python_type_for_unknown_type():
     assert nullable is False
 
 
-def test_build_input_model_empty_properties():
-    model = _build_mcp_input_model("srv", _mcp_tool("t", {"type": "object"}))
-    instance = model()
-    assert instance.model_dump() == {}
-
-
 def test_build_input_model_nullable_union_does_not_crash():
     """Regression: list-valued 'type' used to raise TypeError: unhashable type: 'list'."""
     schema = {

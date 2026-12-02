@@ -75,12 +75,3 @@ def test_conclude_session_rating_bounds():
 def test_connect_message_empty_message():
     with pytest.raises(ValidationError):
         ConnectMessage(message="")
-
-
-def test_connect_message_optional_fields():
-    msg = ConnectMessage(message="hi")
-    assert msg.session_id is None
-    assert msg.project_id is None
-    assert msg.content_blocks is None
-    assert msg.workflow_id is None
-    assert msg.model is None

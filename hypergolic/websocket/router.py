@@ -125,9 +125,9 @@ async def websocket_endpoint(ws: WebSocket):
         # Re-send in-flight approval cards so a reloaded client can respond,
         # after the open set so it drops cards closed while it was away.
         if not spectator:
-            await ws.send_json({"type": "tool_approval_sync", "open": list(tm.approval_payloads)})
-        for payload in list(tm.approval_payloads.values()):
-            await sender.send_json(payload)
+            await ws.send_json({"type": "tool_approval_sync", "open": list(tm.pending_approvals)})
+        for pending in list(tm.pending_approvals.values()):
+            await sender.send_json(pending.payload)
 
         if not spectator:
             with tracer.start_as_current_span("ws.resume_sessions"):

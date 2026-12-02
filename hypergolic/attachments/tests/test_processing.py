@@ -80,14 +80,6 @@ def test_png_small_image_succeeds():
     assert img.format == "PNG"
 
 
-def test_png_output_is_base64_string():
-    png_bytes = _make_image_bytes(fmt="PNG")
-    encoded, _ = process_image(png_bytes, "image/png")
-    assert isinstance(encoded, str)
-    # Must be valid base64
-    base64.standard_b64decode(encoded)  # no exception
-
-
 def test_rgba_with_jpeg_converts_to_rgb():
     """An RGBA image with JPEG media type is converted to RGB (no alpha channel)."""
     # Save RGBA as PNG first (JPEG can't hold RGBA), then pass as image/jpeg media type

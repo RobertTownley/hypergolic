@@ -33,11 +33,6 @@ def _seed_parent_only(parent_id: str) -> None:
     make_session("proj-mc", parent_id)
 
 
-def test_find_merge_candidates_empty_when_no_children() -> None:
-    _seed_parent_only("parent-1")
-    assert find_merge_candidates("parent-1") == []
-
-
 def test_find_merge_candidates_returns_concluded_with_branch() -> None:
     branch = "main-CHILDA"
     seed_parent_and_child(

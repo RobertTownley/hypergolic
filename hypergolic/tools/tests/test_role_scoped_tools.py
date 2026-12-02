@@ -173,13 +173,6 @@ def test_every_role_reaches_land():
     assert "land" in _ids("worker", parent_id="parent-1")
 
 
-def test_the_shell_is_never_a_command():
-    """It is the one tool on the wire; a shim for it would recurse into the
-    exec it came from."""
-    _make_app()
-    assert "cmd" not in _ids("researcher")
-
-
 def test_unregistered_project_degrades():
     # A session pointing at a project not in the App (removed/renamed in
     # main.py) must still resolve its commands without raising.

@@ -114,7 +114,6 @@ def _tool_result(block: Mapping[str, Any]) -> dict[str, Any]:
     return {"toolResult": result}
 
 
-
 def _assistant_content(block: Mapping[str, Any]) -> list[dict[str, Any]]:
     kind = block["type"]
     if kind == "thinking":
@@ -197,10 +196,6 @@ def request_body(
     return body
 
 
-def _aws_type(response: httpx2.Response) -> str:
-    return response.headers.get("x-amzn-errortype", "").split(":", 1)[0]
-
-
 def _error_message(response: httpx2.Response) -> str:
     try:
         payload = response.json()
@@ -222,7 +217,7 @@ def aws_error(response: httpx2.Response, aws_type: str, message: str) -> APIStat
 
 
 def status_error(response: httpx2.Response) -> APIStatusError:
-    return aws_error(response, _aws_type(response), _error_message(response))
+    return aws_error(response, response.headers.get("x-amzn-errortype", "").split(":", 1)[0], _error_message(response))
 
 
 def stream_exception(request: httpx2.Request, aws_type: str, payload: bytes) -> APIStatusError:

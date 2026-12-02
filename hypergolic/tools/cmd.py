@@ -76,25 +76,13 @@ async def _run_cmd(inp: BaseModel, ctx: ToolContext) -> ToolResult:
             is_error=True,
         )
 
-    problem = _sync_tools(session)
+    problem = sync(session.id, session_commands(session))
     sub_ctx = ToolContext(
         session=session, broadcast=ctx.broadcast, tool_id=sandbox.id,
         tool_use_id=ctx.tool_use_id, invocation_id=ctx.invocation_id,
     )
     result = await invoke_tool(sandbox, _shell_input(sandbox, inp), sub_ctx)
     return result.append_text(problem) if problem else result
-
-
-def _sync_tools(session: Session) -> str | None:
-    """Refresh ``/tools`` before the exec that will read it.
-
-    ``/tools`` is a bind mount of a host directory, so rewriting it here is
-    visible to the already-running container immediately — so enabling an MCP
-    server mid-session adds executables and index lines, never tool schemas: the
-    wire tool list is fixed for the session either way.
-    """
-
-    return sync(session.id, session_commands(session))
 
 
 def _approve_cmd(actx: ApprovalContext) -> ToolApprovalDecision:

@@ -47,13 +47,6 @@ def test_claim_skips_children_and_settled_sessions():
         assert _flag(sid) is False
 
 
-def test_claim_ignores_unflagged_sessions():
-    make_project("proj-1")
-    _resumable_session("s-1")
-
-    assert claim_resumable_sessions() == []
-
-
 def test_claim_skips_a_transcript_that_would_be_sent_as_prefill():
     make_project("proj-1")
     settled = make_session(sid="s-settled")

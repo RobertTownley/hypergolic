@@ -23,8 +23,7 @@ def result_block(tool_use_id: str, output: ToolResult) -> ToolResultBlockParam:
         is_error=output.is_error,
     )
     if output.meta is not None:
-        # Stored and broadcast, stripped on load. See EXCLUDED_CONTENT_FIELDS.
-        cast("dict[str, Any]", block)["meta"] = output.meta
+        cast("dict[str, Any]", block)["meta"] = output.meta.model_dump(exclude_defaults=True)
     return block
 
 

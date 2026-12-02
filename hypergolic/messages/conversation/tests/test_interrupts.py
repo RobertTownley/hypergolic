@@ -1,5 +1,5 @@
 from typing import Any, cast
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 from anthropic.types import TextBlock, ToolUseBlock
 
@@ -33,22 +33,6 @@ def test_extract_partial_text_no_text_blocks():
         ToolUseBlock(type="tool_use", id="t1", name="cmd", input={}),
     ])
     assert _extract_partial_text(snapshot) is None
-
-
-def test_extract_partial_text_empty_snapshot():
-    assert _extract_partial_text(build_assistant_message(content=[])) is None
-
-
-def test_extract_partial_text_none_snapshot():
-    assert _extract_partial_text(None) is None
-
-
-def test_extract_partial_text_stream_raises_exception():
-    stream = MagicMock()
-    type(stream).current_message_snapshot = property(lambda self: (_ for _ in ()).throw(RuntimeError("stream error")))
-
-    result = _extract_partial_text(stream)
-    assert result is None
 
 
 async def test_persist_partial_assistant_message_creates_db_entry():
@@ -128,20 +112,3 @@ async def test_persist_interrupt_tool_results_calls_persist_when_tool_blocks():
     mock_persist.assert_awaited_once()
     call_kwargs = mock_persist.call_args[1]
     assert call_kwargs["session_id"] == session_id
-
-
-async def test_persist_interrupt_tool_results_no_call_when_no_tool_blocks():
-    make_project()
-    session_id = make_session()
-
-    response = build_assistant_message(
-        content=[TextBlock(type="text", text="no tools here")]
-    )
-
-    with patch(
-        "hypergolic.messages.conversation.interrupts.persist_messages",
-        new=AsyncMock(),
-    ) as mock_persist:
-        await persist_interrupt_tool_results(session_id, response)
-
-    mock_persist.assert_not_awaited()

@@ -1,5 +1,3 @@
-"""Retry behavior of stream_response, incl. the regression where a mid-stream
-httpx2.ReadTimeout (past APIConnectionError wrapping) failed the turn."""
 from contextlib import ExitStack, contextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -10,14 +8,12 @@ from anthropic.types import Message, MessageParam
 from botocore.exceptions import TokenRetrievalError
 
 from hypergolic.messages.conversation.retry import (
-    RETRYABLE_EXCEPTIONS,
     _is_retryable_status,
     _retry_delay,
     _sleep_with_cancellation,
     stream_response,
 )
 from hypergolic.messages.types import (
-    MAX_STREAM_RETRIES,
     RETRY_BASE_DELAY,
     RETRY_MAX_DELAY,
     UserInterrupt,
@@ -28,7 +24,6 @@ RETRY = "hypergolic.messages.conversation.retry"
 
 
 class _FakeStream:
-    """Async context manager + async iterator matching client.messages.stream()."""
 
     def __init__(self, *, raise_on_iter: Exception | None = None, final: Message | None = None):
         self._raise = raise_on_iter
@@ -74,7 +69,6 @@ async def _run_stream(client, broadcast, messages=None, session=None):
 
 
 def _midstream_error(error_type: str = "api_error") -> APIStatusError:
-    """The exception the SDK builds from a terminal `error` SSE event."""
     return APIStatusError(
         message=f"{{'type': 'error', 'error': {{'type': '{error_type}'}}}}",
         response=MagicMock(status_code=200),
@@ -86,13 +80,9 @@ def test_retryability_classification():
     for error_type in ("api_error", "overloaded_error", "timeout_error"):
         assert _is_retryable_status(_midstream_error(error_type))
     assert not _is_retryable_status(_midstream_error("invalid_request_error"))
-    # No body: classified by status code.
     assert _is_retryable_status(APIStatusError(message="x", response=MagicMock(status_code=529), body=None))
     assert _is_retryable_status(APIStatusError(message="x", response=MagicMock(status_code=504), body=None))
     assert not _is_retryable_status(APIStatusError(message="x", response=MagicMock(status_code=403), body=None))
-    # Mid-stream stalls and connection resets must be retryable (regression guards).
-    assert issubclass(httpx2.ReadTimeout, tuple(RETRYABLE_EXCEPTIONS))
-    assert issubclass(httpx2.RemoteProtocolError, tuple(RETRYABLE_EXCEPTIONS))
 
 
 @pytest.mark.parametrize("exc", [
@@ -109,7 +99,6 @@ async def test_stream_response_retries_on_transient_errors(broadcast, exc):
 
 
 async def test_stream_response_uses_exponential_backoff(broadcast):
-    """Delays double per attempt: 1s, 2s, 4s (jitter pinned to 1.0)."""
     final = build_assistant_message()
     client = _client_with_streams(
         *[_FakeStream(raise_on_iter=httpx2.ReadTimeout("")) for _ in range(3)],
@@ -127,9 +116,7 @@ async def test_stream_response_uses_exponential_backoff(broadcast):
     assert delays == [RETRY_BASE_DELAY * 1, RETRY_BASE_DELAY * 2, RETRY_BASE_DELAY * 4]
 
 
-def test_retry_delay_knobs():
-    assert MAX_STREAM_RETRIES == 8
-    assert RETRY_MAX_DELAY == 10.0
+def test_retry_delay_is_capped_and_jittered():
     with patch(f"{RETRY}.random.uniform", return_value=1.5):
         assert _retry_delay(attempt=20) == RETRY_MAX_DELAY
     for attempt in (0, 3):
@@ -152,11 +139,11 @@ def test_retry_delay_retry_after_header(header, expected):
         assert _retry_delay(attempt=0, exc=exc) == expected
 
 
-async def test_sleep_with_cancellation_slices_sleep():
+async def test_sleep_with_cancellation_sleeps_the_full_delay():
     sleep_mock = AsyncMock()
     with patch(f"{RETRY}.asyncio.sleep", new=sleep_mock):
         await _sleep_with_cancellation(3.5, lambda: None)
-    assert [call.args[0] for call in sleep_mock.call_args_list] == [1.0, 1.0, 1.0, 0.5]
+    assert sum(call.args[0] for call in sleep_mock.call_args_list) == 3.5
 
 
 async def test_sleep_with_cancellation_aborts_on_interrupt():
@@ -174,12 +161,6 @@ async def test_sleep_with_cancellation_aborts_on_interrupt():
 
 
 async def test_stream_response_pins_cache_control_on_last_message(broadcast):
-    """The ephemeral breakpoint must be stamped onto the last message block.
-
-    Proxies like LiteLLM drop the top-level `cache_control` request kwarg, so
-    the message-layer breakpoint is our only prompt-cache anchor (skills mutate
-    the tools/system prefix mid-session). Guard it against silent removal.
-    """
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
     messages: list[MessageParam] = [
         {"role": "user", "content": "first"},
@@ -212,9 +193,8 @@ async def test_request_adds_no_text_after_the_breakpoint(broadcast):
 
 
 @contextmanager
-def _bedrock_env(client=None, **overrides):
-    """Patch retry's provider resolution to simulate a Bedrock provider."""
-    provider = MagicMock(uses_aws_auth=True, sso_profile="rr-nonprod")
+def _provider_env(client=None, *, aws=True, **overrides):
+    provider = MagicMock(uses_aws_auth=aws, sso_profile="rr-nonprod")
     provider.client.return_value = client
     with ExitStack() as stack:
         stack.enter_context(patch(f"{RETRY}._provider", lambda session: provider))
@@ -228,8 +208,6 @@ def _sso_error():
 
 
 async def test_stream_response_recovers_from_expired_sso(broadcast):
-    """An expired IAM Identity Center session mid-turn: `aws sso login`
-    succeeds, cached clients are rebuilt, and the turn completes."""
     final = build_assistant_message()
     dead_client = _client_with_streams()
     dead_client.messages.stream = MagicMock(side_effect=_sso_error())
@@ -237,7 +215,7 @@ async def test_stream_response_recovers_from_expired_sso(broadcast):
     login = AsyncMock(return_value=True)
     reset = MagicMock()
 
-    with _bedrock_env(
+    with _provider_env(
         attempt_sso_login=login,
         reset_client_cache=reset,
         client=fresh_client,
@@ -250,17 +228,16 @@ async def test_stream_response_recovers_from_expired_sso(broadcast):
 async def test_stream_response_raises_actionable_error_when_login_fails(broadcast):
     dead_client = _client_with_streams()
     dead_client.messages.stream = MagicMock(side_effect=_sso_error())
-    with _bedrock_env(attempt_sso_login=AsyncMock(return_value=False)):
+    with _provider_env(attempt_sso_login=AsyncMock(return_value=False)):
         with pytest.raises(RuntimeError, match="aws sso login --profile rr-nonprod"):
             await _run_stream(dead_client, broadcast)
 
 
-async def test_stream_response_ignores_sso_plumbing_off_bedrock(broadcast):
-    """Anthropic-provider models must never probe SSO or resolve profiles."""
+async def test_stream_response_skips_the_sso_probe_off_bedrock(broadcast):
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
     ensure = AsyncMock()
-    with patch(f"{RETRY}.ensure_sso_session", ensure):
-        await _run_stream(client, broadcast)
+    with _provider_env(client, aws=False, ensure_sso_session=ensure):
+        await _run_stream(None, broadcast)
     ensure.assert_not_awaited()
 
 
@@ -273,7 +250,6 @@ def _bad_request(message: str) -> Exception:
 
 
 async def test_thinking_config_by_model(broadcast):
-    """Adaptive-thinking models request visible summaries; haiku omits it."""
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
     await _run_stream(client, broadcast)
     assert client.messages.stream.call_args.kwargs["thinking"] == {

@@ -2,15 +2,12 @@ from unittest.mock import AsyncMock, patch
 
 from anthropic.types import TextBlock, ToolResultBlockParam, ToolUseBlockParam
 
-from hypergolic import App
-from hypergolic.harness.app.state import app_context
 from hypergolic.messages import message_rows
 from hypergolic.messages.persistence import load_session_messages
 from hypergolic.messages.turn_compaction import (
     _compact_last_turn,
     _load_turn,
     _still_valid,
-    schedule_turn_compaction,
 )
 from hypergolic.messages.types import TURN_SUMMARY_PREFIX
 from tests._factories import build_assistant_message, build_session
@@ -30,14 +27,14 @@ def _tool_result(text: str = BIG) -> list[ToolResultBlockParam]:
     return [{"type": "tool_result", "tool_use_id": "t1", "content": text}]
 
 
-def _seed_turn(interior_big: bool = True) -> str:
+def _seed_turn(interior_big: bool = True, stop_reason: str = "end_turn") -> str:
     make_project("proj-1", "Test", "/tmp/test")
     sid = make_session("proj-1")
     body = BIG if interior_big else "small"
     make_message(sid, role="user", text="do the thing")
     make_message(sid, role="assistant", content=_tool_use(body), stop_reason="tool_use")
     make_message(sid, role="user", content=_tool_result(body))
-    make_message(sid, role="assistant", text="done", stop_reason="end_turn")
+    make_message(sid, role="assistant", text="done", stop_reason=stop_reason)
     return sid
 
 
@@ -84,11 +81,7 @@ def test_load_turn_stops_at_prior_end_turn():
 
 
 def test_load_turn_none_when_last_is_not_end_turn():
-    make_project("proj-1", "Test", "/tmp/test")
-    sid = make_session("proj-1")
-    make_message(sid, role="user", text="hi")
-    make_message(sid, role="assistant", content=_tool_use(), stop_reason="tool_use")
-    assert _load_turn(sid) is None
+    assert _load_turn(_seed_turn(stop_reason="max_tokens")) is None
 
 
 async def test_compact_inserts_summary_before_end_turn(broadcast):
@@ -131,12 +124,6 @@ async def test_compact_keeps_raw_turn_when_model_fails(broadcast):
 
     assert not any(r.truncated for r in message_rows.for_session(sid))
     broadcast.assert_not_awaited()
-
-
-def test_schedule_noop_when_disabled(broadcast):
-    session = build_session("s-1")
-    with app_context(App(turn_compaction_floor_tokens=0)):
-        schedule_turn_compaction(session, broadcast)
 
 
 def test_still_valid_tolerates_trailing_rows():

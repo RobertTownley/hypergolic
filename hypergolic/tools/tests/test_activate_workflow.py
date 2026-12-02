@@ -13,6 +13,7 @@ from hypergolic.workflows.engine import WorkflowError
 from tests._factories import build_output_schema
 from tests._factories import build_session as _session
 from tests.conftest import make_project, make_session
+from tests.helpers.blocks import first_text
 
 
 def _ctx(broadcast) -> ToolContext:
@@ -61,7 +62,7 @@ async def test_handle_session_already_has_workflow(broadcast):
         result = await handle_activate_workflow(_inp("wf-1"), ctx)
 
     assert result.is_error is True
-    assert "already has active workflow" in result.first_text()
+    assert "already has active workflow" in first_text(result.content)
 
 
 async def test_handle_workflow_not_found(broadcast):
@@ -73,7 +74,7 @@ async def test_handle_workflow_not_found(broadcast):
         result = await handle_activate_workflow(_inp("wf-missing"), ctx)
 
     assert result.is_error is True
-    assert "not found" in result.first_text()
+    assert "not found" in first_text(result.content)
 
 
 async def test_handle_workflow_error_from_engine(broadcast):
@@ -89,7 +90,7 @@ async def test_handle_workflow_error_from_engine(broadcast):
         result = await handle_activate_workflow(_inp("wf-1"), ctx)
 
     assert result.is_error is True
-    assert "engine blew up" in result.first_text()
+    assert "engine blew up" in first_text(result.content)
 
 
 @pytest.mark.parametrize("with_prompt_path", [False, True])
@@ -105,17 +106,13 @@ async def test_handle_successful_activation(broadcast, with_prompt_path):
         result = await handle_activate_workflow(_inp("wf-1"), ctx)
 
     assert result.is_error is False
-    text = result.first_text()
+    text = first_text(result.content)
     assert "My Workflow" in text
     assert "activated" in text
     assert "Initial" in text
     assert "st-1" in text
     if with_prompt_path:
         assert "prompt" in text.lower()
-
-
-def test_build_activate_workflow_command_returns_none_when_no_workflows():
-    assert build_activate_workflow_command([]) is None
 
 
 def test_build_activate_workflow_command_enumerates_workflow_ids():

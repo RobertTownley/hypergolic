@@ -55,7 +55,7 @@ def env(monkeypatch):
         git=AsyncMock(return_value=_ok()),
     )
     app = MagicMock()
-    app.find_project.return_value = project
+    app.find_project.return_value = app.get_project.return_value = project
     patches = {
         "get_app": lambda: app,
         "gates_for": lambda *_: [],

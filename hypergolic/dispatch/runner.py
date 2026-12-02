@@ -275,7 +275,6 @@ async def dispatch(
 
 
 def _open_inbox(child: Session, parent_id: str) -> None:
-    assert child.base_branch
     if child.conducted_by and child.conducted_by != parent_id:
         approval_delegate.open_relay(child.id, child.base_branch, child.conducted_by, parent_id)
     else:

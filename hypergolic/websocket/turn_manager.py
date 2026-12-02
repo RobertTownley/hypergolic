@@ -8,6 +8,7 @@ disconnect never does.
 import asyncio
 import logging
 from collections.abc import Callable, Coroutine
+from dataclasses import dataclass
 from typing import Any
 
 from hypergolic.tools.handlers import ApprovalResponse
@@ -17,17 +18,20 @@ logger = logging.getLogger(__name__)
 CANCEL_GRACE = 0.5
 
 
+@dataclass
+class PendingApproval:
+    session_id: str | None
+    tool_name: str
+    payload: dict[str, Any]
+    future: asyncio.Future[ApprovalResponse]
+    opened_at: float
+
+
 class TurnManager:
     def __init__(self) -> None:
         self.session_tasks: dict[str, asyncio.Task[Any]] = {}
         self.session_cancel_events: dict[str, asyncio.Event] = {}
-        self.pending_approvals: dict[str, tuple[str, asyncio.Future[ApprovalResponse]]] = {}
-        # Request payloads for in-flight approvals, re-sent to reconnecting
-        # clients so their approval cards survive a page reload.
-        self.approval_payloads: dict[str, dict[str, Any]] = {}
-        # request_id -> (session_id, tool_name, monotonic open time), for the
-        # displayed audit event a browser reports back.
-        self.approval_meta: dict[str, tuple[str | None, str, float]] = {}
+        self.pending_approvals: dict[str, PendingApproval] = {}
 
     async def cancel_existing_turn(self, target_session_id: str) -> None:
         existing_task = self.session_tasks.get(target_session_id)
@@ -38,16 +42,10 @@ class TurnManager:
         if existing_cancel:
             existing_cancel.set()
 
-        to_remove = [
-            tool_use_id
-            for tool_use_id, (sid, fut) in self.pending_approvals.items()
-            if sid == target_session_id
-        ]
-        for tool_use_id in to_remove:
-            _, fut = self.pending_approvals.pop(tool_use_id)
-            self.approval_payloads.pop(tool_use_id, None)
-            if not fut.done():
-                fut.cancel()
+        for request_id, pending in list(self.pending_approvals.items()):
+            if pending.session_id == target_session_id:
+                del self.pending_approvals[request_id]
+                pending.future.cancel()
 
         try:
             await asyncio.wait_for(existing_task, timeout=CANCEL_GRACE)

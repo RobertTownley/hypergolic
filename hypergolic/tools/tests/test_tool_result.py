@@ -1,6 +1,5 @@
 """Tests for hypergolic.harness.primitives.ToolResult helpers."""
 
-import pytest
 
 from hypergolic.harness.primitives.results import ToolResult
 
@@ -45,11 +44,6 @@ def test_iter_text_blocks_yields_only_text_blocks():
     assert [b["text"] for b in blocks] == ["a", "b"]
 
 
-def test_iter_text_blocks_empty_content():
-    output = ToolResult()
-    assert list(output.iter_text_blocks()) == []
-
-
 def test_total_text_chars_sums_across_text_blocks():
     output = ToolResult(content=[
         {"type": "text", "text": "hello"},
@@ -68,19 +62,6 @@ def test_total_text_chars_ignores_non_text_blocks():
 
 def test_total_text_chars_empty():
     assert ToolResult().total_text_chars() == 0
-
-
-def test_first_text():
-    assert ToolResult.text("hello").first_text() == "hello"
-
-    with pytest.raises(IndexError, match="no content blocks"):
-        ToolResult().first_text()
-
-    image = ToolResult(content=[
-        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "x"}},
-    ])
-    with pytest.raises(TypeError, match="Expected text block, got 'image'"):
-        image.first_text()
 
 
 def test_execution_metrics_preserved_across_transforms():

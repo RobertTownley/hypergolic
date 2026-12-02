@@ -7,19 +7,19 @@ what makes any past session replayable.
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
+
+from pydantic import TypeAdapter
 
 import hypergolic.config.settings as config
 from hypergolic.git.commands import run_git_command
 from hypergolic.git.sandbox_repo import REPO_APP, REPO_HARNESS
+from hypergolic.git.schemas import Sha
 
 REPO_SLOTS = (REPO_APP, REPO_HARNESS)
 
-RepoPins = dict[str, str]
-
-
-_SHA_RE = re.compile(r"[0-9a-f]{40}\Z")
+RepoPins = dict[str, Sha]
+_REPO_PINS = TypeAdapter(RepoPins)
 
 
 def validate_pins(pins: RepoPins | None) -> RepoPins:
@@ -29,10 +29,7 @@ def validate_pins(pins: RepoPins | None) -> RepoPins:
     unknown = set(pins) - set(REPO_SLOTS)
     if unknown:
         raise ValueError(f"Unknown repo slot(s) in pins: {sorted(unknown)}")
-    bad = [f"{k}={v!r}" for k, v in pins.items() if not _SHA_RE.match(v)]
-    if bad:
-        raise ValueError(f"Pins must be full 40-hex shas: {', '.join(bad)}")
-    return dict(pins)
+    return _REPO_PINS.validate_python(pins)
 
 
 def _rev_parse(repo: Path, ref: str) -> str | None:

@@ -145,7 +145,8 @@ async def _open_pr(inp: PullRequestInput, cwd: Path, branch: str) -> ToolResult:
 
 async def _publish(inp: PullRequestInput, cwd: Path) -> ToolResult:
     branch = inp.branch
-    assert branch
+    if not branch:
+        return _fail("publish needs a branch.")
     push = await async_run_git_command(
         "push", "--force-with-lease", "origin", f"refs/heads/{branch}:refs/heads/{branch}", cwd=cwd,
     )

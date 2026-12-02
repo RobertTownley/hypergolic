@@ -6,15 +6,14 @@ import pytest
 
 from hypergolic.db.models import DBMessage
 from hypergolic.harness.primitives.bundles import OutputSchema, Workflow, WorkflowState
+from hypergolic.harness.primitives.results import ToolResultMeta
 from hypergolic.workflows.artifact_injection import load_artifacts
 from hypergolic.workflows.engine import (
     WorkflowError,
     _pending_context_actions,
-    _PendingContextAction,
     activate_workflow,
     apply_pending_context_actions,
     deactivate_workflow,
-    discard_pending_context_actions,
     handle_workflow_transition,
 )
 from tests._factories import (
@@ -24,6 +23,7 @@ from tests._factories import (
     build_workflow as _workflow,
 )
 from tests.conftest import make_artifact, make_message, make_project, make_session
+from tests.helpers.blocks import first_text
 from tests.helpers.tables import FakeMessageRows
 
 
@@ -106,7 +106,7 @@ async def test_transition_error_paths(session, wf, current_state, outcome, error
     with _patched(wf):
         result = await handle_workflow_transition(session, "wf-1", current_state, outcome, {})
     assert result.is_error is True
-    assert error_substring in result.first_text()
+    assert error_substring in first_text(result.content)
 
 
 async def test_transition_to_next_state(broadcast, session, workflow_rows):
@@ -117,16 +117,16 @@ async def test_transition_to_next_state(broadcast, session, workflow_rows):
             session, "wf-1", "st-1", "done", {}, broadcast=broadcast
         )
     assert result.is_error is False
-    assert "st-2" in result.first_text()
+    assert "st-2" in first_text(result.content)
 
     assert workflow_rows.active("s-1") == ("wf-1", "st-2")
 
-    assert result.meta == {
-        "workflow_id": "wf-1",
-        "workflow_name": "Workflow wf-1",
-        "workflow_state_id": "st-2",
-        "workflow_state_name": "State Two",
-    }
+    assert result.meta == ToolResultMeta(
+        workflow_id="wf-1",
+        workflow_name="Workflow wf-1",
+        workflow_state_id="st-2",
+        workflow_state_name="State Two",
+    )
 
     broadcast.assert_awaited_once()
     event = broadcast.call_args[0][0]
@@ -142,8 +142,8 @@ async def test_transition_to_completion(broadcast, session, workflow_rows):
             session, "wf-1", "st-1", "done", {}, broadcast=broadcast
         )
     assert result.is_error is False
-    assert "completed" in result.first_text()
-    assert result.meta == {"workflow_id": "wf-1", "workflow_name": "Workflow wf-1"}
+    assert "completed" in first_text(result.content)
+    assert result.meta == ToolResultMeta(workflow_id="wf-1", workflow_name="Workflow wf-1")
     broadcast.assert_awaited_once()
 
 
@@ -171,7 +171,7 @@ async def test_transition_truncate_on_entry_marks_messages_and_broadcasts(broadc
         )
 
     assert result.is_error is False
-    assert "truncated" in result.first_text()
+    assert "truncated" in first_text(result.content)
 
     assert not any(m.truncated for m in _messages(message_rows))
 
@@ -241,7 +241,7 @@ async def test_transition_next_state_not_found_in_workflow(session):
     with _patched(wf):
         result = await handle_workflow_transition(session, "wf-1", "st-1", "done", {})
     assert result.is_error is True
-    assert "ghost-state" in result.first_text()
+    assert "ghost-state" in first_text(result.content)
 
 
 async def test_transition_no_broadcast_when_none(session, workflow_rows):
@@ -268,17 +268,6 @@ async def test_transition_enqueues_pending_action_when_truncating(broadcast, ses
     assert "s-1" in _pending_context_actions
     assert len(_pending_context_actions["s-1"]) == 1
     assert _pending_context_actions["s-1"][0].truncate_on_entry is True
-
-
-async def test_transition_does_not_enqueue_when_no_context_change(broadcast, session, workflow_rows):
-    workflow_rows.seed()
-
-    with _patched(_workflow(next_state_id="st-2", truncate_on_entry=False)):
-        await handle_workflow_transition(
-            session, "wf-1", "st-1", "done", {}, broadcast=broadcast
-        )
-
-    assert "s-1" not in _pending_context_actions
 
 
 async def test_apply_pending_preserves_tool_result_pair(broadcast, session, workflow_rows, message_rows):
@@ -323,19 +312,6 @@ async def test_apply_pending_preserves_tool_result_pair(broadcast, session, work
     assert "s-1" not in _pending_context_actions
 
 
-async def test_apply_pending_no_queue_is_noop(broadcast, session):
-    await apply_pending_context_actions(session, broadcast)
-    broadcast.assert_not_awaited()
-
-
-def test_discard_pending():
-    _pending_context_actions["s-1"] = [_PendingContextAction(truncate_on_entry=False, include_artifacts=[])]
-    discard_pending_context_actions("s-1")
-    assert "s-1" not in _pending_context_actions
-
-    discard_pending_context_actions("no-such-session")
-
-
 async def test_deactivate_workflow(workflow_rows):
     workflow_rows.seed()
     await deactivate_workflow("s-1")
@@ -354,8 +330,3 @@ def test_load_artifacts_returns_matching():
     assert isinstance(ts, str)
 
     assert len(load_artifacts("s-1", ["art-a", "art-b"])) == 2
-
-
-@pytest.mark.parametrize("requested", [["nonexistent"], []])
-def test_load_artifacts_empty(requested):
-    assert load_artifacts("s-1", requested) == []

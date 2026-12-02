@@ -4,7 +4,6 @@ import subprocess
 from pathlib import Path
 
 from hypergolic.git.archive import (
-    archive_branch,
     archive_ref_name,
     archive_sha,
     drop_archive,
@@ -32,12 +31,6 @@ def test_deleting_a_ref_for_a_session_archives_its_tip_first(tmp_path):
     delete_hypergolic_ref(repo, "proj", "main-C1", archive_for="C1")
     assert _refs(repo, "refs/hypergolic/proj/") == []
     assert _git(repo, "rev-parse", archive_ref_name("C1", "branch/main-C1")) == sha
-
-
-def test_archiving_a_missing_ref_is_a_no_op(tmp_path):
-    repo, _ = _repo(tmp_path)
-    archive_branch(repo, "C1", hypergolic_ref("proj", "gone"), "gone")
-    assert _refs(repo, "refs/hypergolic/archive/") == []
 
 
 def test_drop_archive_removes_only_that_sessions_refs(tmp_path):

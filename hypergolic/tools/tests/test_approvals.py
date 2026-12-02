@@ -12,7 +12,6 @@ import pytest
 import hypergolic as hypergolic_pkg
 from hypergolic.contrib.tools.approvals.constants import READONLY_ALLOWLIST
 from hypergolic.contrib.tools.approvals.paths import (
-    _is_within,
     _resolved_allowlist,
     in_project_or_readonly_allowlist,
 )
@@ -52,22 +51,6 @@ def test_resolve_path_tilde():
 
 def test_resolved_allowlist_returns_absolute_paths():
     assert all(p.is_absolute() for p in _resolved_allowlist(_session()))
-
-
-# ── _is_within ────────────────
-
-
-@pytest.mark.parametrize(
-    "path, parent, expected",
-    [
-        ("/a/b", "/a/b", True),       # same path
-        ("/a/b/c", "/a/b", True),     # child
-        ("/a/b", "/a/b/c", False),    # not a child
-        ("/a/x", "/a/b", False),      # sibling
-    ],
-)
-def test_is_within(path, parent, expected):
-    assert _is_within(Path(path), Path(parent)) is expected
 
 
 # ── in_project_or_readonly_allowlist ──────────────

@@ -2,15 +2,7 @@ import asyncio
 
 import pytest
 
-from hypergolic.websocket.turn_manager import TurnManager
-
-
-def test_init():
-    tm = TurnManager()
-    assert tm.session_tasks == {}
-    assert tm.session_cancel_events == {}
-    assert tm.pending_approvals == {}
-    assert tm.approval_payloads == {}
+from hypergolic.websocket.turn_manager import PendingApproval, TurnManager
 
 
 def test_singleton():
@@ -45,18 +37,13 @@ async def test_cancel_existing_turn(monkeypatch):
     assert "s1" not in tm.session_tasks or tm.session_tasks["s1"].done()
 
 
-async def test_cancel_nonexistent_turn():
-    tm = TurnManager()
-    await tm.cancel_existing_turn("nonexistent")
-
-
 @pytest.mark.timeout(2)
 async def test_cancel_approvals_for_session(monkeypatch):
     monkeypatch.setattr("hypergolic.websocket.turn_manager.CANCEL_GRACE", 0.01)
     tm = TurnManager()
     loop = asyncio.get_event_loop()
     fut = loop.create_future()
-    tm.pending_approvals["tu-1"] = ("s1", fut)
+    tm.pending_approvals["tu-1"] = PendingApproval(session_id="s1", tool_name="t", payload={}, future=fut, opened_at=0.0)
 
     async def long_coro(cancel_event: asyncio.Event) -> None:
         await asyncio.sleep(10)

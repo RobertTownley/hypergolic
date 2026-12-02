@@ -98,10 +98,6 @@ def _schema_sync() -> str:
         engine.dispose()
 
 
-def _names_schema(error: Exception) -> bool:
-    return type(getattr(error, "orig", None)).__name__ in _SCHEMA_ERRORS
-
-
 def _cell(value: Any) -> str:
     if value is None:
         return ""
@@ -124,7 +120,7 @@ async def run_history(inp: HistoryInput, _ctx: ToolContext) -> CommandResult:
         payload = await asyncio.to_thread(_run_query_sync, inp.query)
     except Exception as e:
         message = f"{type(e).__name__}: {e}"
-        if _names_schema(e):
+        if type(getattr(e, "orig", None)).__name__ in _SCHEMA_ERRORS:
             try:
                 message += "\n\nSchema:\n" + await asyncio.to_thread(_schema_sync)
             except Exception as lookup:

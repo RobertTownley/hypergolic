@@ -5,7 +5,7 @@ from typing import Any
 
 from hypergolic.artifacts import artifact_rows
 from hypergolic.db.models import DBArtifact
-from hypergolic.harness.primitives.results import ToolResult
+from hypergolic.harness.primitives.results import ToolResult, ToolResultMeta
 from hypergolic.messages.truncation import mark_messages_truncated
 from hypergolic.messages.types import BroadcastEvent, BroadcastFn
 from hypergolic.schemas import Session
@@ -122,7 +122,7 @@ async def _complete_workflow(
     await _broadcast_state(broadcast, session.id, None, None, None, None)
     return ToolResult.text(
         f"Workflow '{wf.name}' ({wf.id}) completed. Session returned to freeform mode.",
-        meta={"workflow_id": wf.id, "workflow_name": wf.name},
+        meta=ToolResultMeta(workflow_id=wf.id, workflow_name=wf.name),
     )
 
 
@@ -150,12 +150,12 @@ async def _advance_to_state(
         result_text += " Prior conversation has been truncated; proceed from the injected artifacts."
     return ToolResult.text(
         result_text,
-        meta={
-            "workflow_id": wf.id,
-            "workflow_name": wf.name,
-            "workflow_state_id": next_state.id,
-            "workflow_state_name": next_state.name,
-        },
+        meta=ToolResultMeta(
+            workflow_id=wf.id,
+            workflow_name=wf.name,
+            workflow_state_id=next_state.id,
+            workflow_state_name=next_state.name,
+        ),
     )
 
 

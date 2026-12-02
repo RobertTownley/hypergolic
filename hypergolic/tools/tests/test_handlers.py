@@ -7,7 +7,12 @@ from pydantic import BaseModel
 
 from hypergolic.git.worktree_lifecycle import WorktreeUnavailableError
 from hypergolic.harness.primitives.approval import ToolApprovalDecision
-from hypergolic.harness.primitives.results import ToolResult
+from hypergolic.harness.primitives.results import (
+    GitDelta,
+    GitDeltaFile,
+    GitDeltaRepo,
+    ToolResult,
+)
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.tools.approval import AnnotationItem, ApprovalResponse
 from hypergolic.tools.handlers import (
@@ -16,6 +21,7 @@ from hypergolic.tools.handlers import (
     _process_single_tool,
     handle_tool_use,
 )
+from hypergolic.tools.truncation import result_block
 from tests._factories import build_app
 from tests._factories import build_session as _session
 from tests.helpers.blocks import all_texts, first_text
@@ -57,9 +63,10 @@ def _ctx(tool_id: str = "t1") -> ToolContext:
 
 
 async def _process(block, tools, session=None, callback=None):
-    return await _process_single_tool(
+    output = await _process_single_tool(
         block, tools, session or _session(), _noop_broadcast, callback,
     )
+    return result_block(block.id, output)
 
 
 @pytest.fixture(autouse=True)
@@ -71,20 +78,20 @@ def _patch_db():
 
 async def test_execute_tool_success():
     output = await _execute_tool(_tool(), _DummyInput(msg="hello"), _ctx())
-    assert output.first_text() == "hello"
+    assert first_text(output.content) == "hello"
     assert output.is_error is False
 
 
 async def test_execute_tool_exception():
     output = await _execute_tool(_tool(call_tool=_boom), _DummyInput(), _ctx())
     assert output.is_error is True
-    assert "kaboom" in output.first_text()
+    assert "kaboom" in first_text(output.content)
 
 
 async def test_process_tool_not_found():
     result = await _process(_tool_use_block(name="missing"), {})
     assert result["is_error"] is True
-    assert "not available" in result["content"]
+    assert "not available" in first_text(result["content"])
 
 
 async def test_process_tool_allow():
@@ -226,17 +233,6 @@ def _session_with_worktree():
     return _session("s-wt", worktree_path="/tmp/wt")
 
 
-async def test_process_tool_without_requires_worktree_never_waits():
-    with patch(
-        "hypergolic.tools.handlers.wait_for_ready", new_callable=AsyncMock,
-    ) as mock_wait:
-        result = await _process(
-            _tool_use_block(), {"t1": _tool()}, session=_session_with_worktree(),
-        )
-    mock_wait.assert_not_awaited()
-    assert result["is_error"] is False
-
-
 async def test_process_tool_awaits_wait_for_ready_before_invoking():
     call_order: list[str] = []
 
@@ -304,7 +300,7 @@ async def test_the_running_call_hands_its_invocation_to_the_tool(invocation_rows
 
 async def test_handle_tool_use_attaches_output_tokens_and_git_delta():
     msg = MagicMock(content=[_tool_use_block(name="cmd", tid="tu-cmd", inp={"msg": "hello world"})])
-    delta = {"repos": [{"repo": "app", "files": [{"path": "a.py", "status": "M", "added": 2, "deleted": 1}]}]}
+    delta = GitDelta(repos=[GitDeltaRepo(repo="app", files=[GitDeltaFile(path="a.py", status="M", added=2, deleted=1)])])
 
     with (
         patch("hypergolic.tools.handlers.snapshot_sandbox_repos", new=AsyncMock(return_value={})) as snap,
@@ -317,7 +313,7 @@ async def test_handle_tool_use_attaches_output_tokens_and_git_delta():
     content = list(res.message["content"])
     meta = cast(dict[str, Any], content[0])["meta"]
     assert meta["output_tokens"] > 0
-    assert meta["git_delta"] == delta
+    assert meta["git_delta"] == {"repos": [{"repo": "app", "files": [{"path": "a.py", "status": "M", "added": 2, "deleted": 1}]}]}
 
 
 async def test_handle_tool_use_skips_git_delta_for_non_sandbox_turns():

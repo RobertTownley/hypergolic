@@ -35,10 +35,6 @@ def _batch(processor: object | None) -> dict[str, Any] | None:
     }
 
 
-def _handler_desc(handler: logging.Handler) -> str:
-    return f"{type(handler).__name__}({logging.getLevelName(handler.level)})"
-
-
 def _log_handler() -> dict[str, Any]:
     handler = installed.get("log_handler")
     root = logging.getLogger()
@@ -48,7 +44,7 @@ def _log_handler() -> dict[str, Any]:
         "seen": getattr(handler, "seen", None),
         "emitted": getattr(handler, "emitted", None),
         "root_level": logging.getLevelName(root.level),
-        "root_handlers": [_handler_desc(h) for h in root.handlers],
+        "root_handlers": [f"{type(h).__name__}({logging.getLevelName(h.level)})" for h in root.handlers],
         "hypergolic_effective_level": logging.getLevelName(
             logging.getLogger("hypergolic").getEffectiveLevel()
         ),

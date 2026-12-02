@@ -1,5 +1,6 @@
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.sandbox.tool.overflow import LIMIT, spill_long_output
+from tests.helpers.blocks import first_text
 
 
 async def test_short_output_untouched():
@@ -15,7 +16,7 @@ async def test_long_output_is_saved_and_cut():
 
     text = "a" * LIMIT + "TAIL"
     out = await spill_long_output(ToolResult.text(text), run, "tu1")
-    shown = out.first_text()
+    shown = first_text(out.content)
     assert "full output: /tmp/hypergolic-out/tu1.txt" in shown
     assert shown.endswith("TAIL") and len(shown) < LIMIT
     assert any("base64 -d >> /tmp/hypergolic-out/tu1.txt" in c for c in cmds)

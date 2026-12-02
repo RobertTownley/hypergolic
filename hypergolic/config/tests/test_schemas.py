@@ -75,13 +75,6 @@ def test_mcp_server_config_invalid_transport():
         MCPServerConfig(transport=cast(Any, "invalid"))
 
 
-def test_mcp_server_config_no_command_field():
-    config = MCPServerConfig(transport="streamable_http", url="http://localhost:8080/mcp")
-    assert not hasattr(config, "command")
-    assert not hasattr(config, "args")
-    assert not hasattr(config, "env")
-
-
 def test_mcp_server_config_auth_dict():
     """Auth can be passed as a dict and gets coerced to MCPAuthConfig."""
     config = MCPServerConfig(

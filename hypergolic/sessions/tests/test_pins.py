@@ -9,5 +9,5 @@ def test_validate_pins_rejects_unknown_slots():
         validate_pins({"egress": "x"})
     assert validate_pins(None) == {}
     assert validate_pins({"app": "a" * 40}) == {"app": "a" * 40}
-    with pytest.raises(ValueError, match="40-hex"):
+    with pytest.raises(ValueError, match="pattern"):
         validate_pins({"app": "main"})

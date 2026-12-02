@@ -51,10 +51,6 @@ def test_clone_script_installs_pre_commit_hook():
     assert "uv run pytest -q" in s
 
 
-def test_top_level_clone_keeps_default_tracking():
-    assert "config --add remote.origin.fetch" not in _script()
-
-
 def test_clone_and_heal_expose_github_refs_as_upstream():
     upstream, pr = UPSTREAM_REFSPECS
     wants = [

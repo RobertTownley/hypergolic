@@ -46,6 +46,10 @@ from hypergolic.sandbox.model.egress import Egress, EgressMode
 from hypergolic.sandbox.model.sandbox import REQUIRED_BUILD_STEPS, ProjectSandbox
 
 
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9_.-]", "", text.lower())
+
+
 def built_image_tag(sandbox_id: str, container_id: str) -> str:
     """Stable image tag for a container Hypergolic builds from a Dockerfile.
 
@@ -53,8 +57,7 @@ def built_image_tag(sandbox_id: str, container_id: str) -> str:
     project share one image. A rebuild only happens when the server restarts
     (see the startup prebuild) or when a cold start finds the tag missing.
     """
-    slug = lambda s: re.sub(r"[^a-z0-9_.-]", "", s.lower())  # noqa: E731
-    return f"hg-{slug(sandbox_id)}-{slug(container_id)}:latest"
+    return f"hg-{_slug(sandbox_id)}-{_slug(container_id)}:latest"
 
 
 #: Relative to GENERATED_SANDBOX_DIR; write_compose creates it empty so builds

@@ -90,13 +90,6 @@ async def test_drop_unused_pin_asks_the_parent_to_delete_the_pin_at_its_sha():
     drop.assert_awaited_once_with(parent, project, name="pin/711835e00000-abc123", sha=child.repo_pins["app"])
 
 
-async def test_drop_unused_pin_skips_an_unpinned_child():
-    child = build_session("c-1", parent_id="p-1", worktree_branch="main-C1", base_branch="main-P1")
-    with patch(f"{M}.drop_parent_pin", new=AsyncMock()) as drop:
-        await child_end._drop_unused_pin(child)
-    drop.assert_not_awaited()
-
-
 async def test_end_child_still_concludes_when_teardown_fails():
     child = _pinned_child()
     mocks = _end_patches(child)

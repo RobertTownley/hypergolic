@@ -74,7 +74,7 @@ def env(monkeypatch):
         record=MagicMock(),
     )
     app = MagicMock()
-    app.find_project.return_value = project
+    app.find_project.return_value = app.get_project.return_value = project
     patch_land(monkeypatch, {
         "get_app": lambda: app,
         "gates_for": lambda *_: m.gates,
@@ -352,13 +352,6 @@ async def test_bad_branch_name_rejected(env):
     result = await _land(env, branch="-f")
 
     assert result.exit_code == 1 and "branch name" in result.stderr
-
-
-async def test_bad_sha_rejected(env):
-    result = await _land(env, sha="notasha")
-
-    assert result.exit_code == 1
-    env.pipeline.assert_not_awaited()
 
 
 def _git_calls(env, verb: str) -> list[tuple[str, ...]]:

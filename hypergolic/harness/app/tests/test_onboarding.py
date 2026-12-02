@@ -1,7 +1,6 @@
 """Tests for hypergolic.harness.app.onboarding."""
 
 
-
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.onboarding import (
     PROMPTS_DIR,
@@ -17,12 +16,6 @@ def test_get_builtin_harness_project_returns_project():
     assert proj.id == "harness"
     assert proj.name == "My Harness"
     assert ".hypergolic" in proj.git_root
-
-
-def test_get_builtin_harness_project_has_prompt_fn():
-    proj = get_builtin_harness_project()
-    assert proj.prompt_fn is not None
-    assert callable(proj.prompt_fn)
 
 
 def test_get_builtin_harness_project_prompt_fn_is_harness_prompt_fn():

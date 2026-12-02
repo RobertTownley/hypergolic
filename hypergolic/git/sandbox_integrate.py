@@ -49,7 +49,6 @@ class RepoSlot:
 
 
 def app_slot(session: Session, project: Project) -> RepoSlot:
-    assert session.base_branch
     return RepoSlot(
         repo=REPO_APP,
         workdir="/app",
@@ -63,7 +62,6 @@ def app_slot(session: Session, project: Project) -> RepoSlot:
 def harness_slot(session: Session) -> RepoSlot:
     """The session's /harness clone. Raises SandboxGitError when the harness
     isn't a usable repo (then no clone was provisioned either)."""
-    assert session.worktree_branch
     base = harness_base_branch()
     if base is None:
         raise SandboxGitError(
@@ -75,7 +73,7 @@ def harness_slot(session: Session) -> RepoSlot:
         workdir="/harness",
         host_repo=config.HARNESS_DIR,
         base_branch=base,
-        session_branch=harness_session_branch(session.worktree_branch),
+        session_branch=harness_session_branch(session.live_branch()),
         ref_scope="harness",
     )
 
@@ -199,7 +197,6 @@ async def base_ref_for(session: Session, project: Project) -> str:
     """Host-repo ref naming the session's base: a real branch when the base
     is host-level, else the ``refs/hypergolic`` ref recorded when the child
     was provisioned off its parent's tip."""
-    assert session.base_branch
     base = session.base_branch
     for candidate in (f"refs/heads/{base}", hypergolic_ref(project.id, base)):
         probe = await async_run_git_command(

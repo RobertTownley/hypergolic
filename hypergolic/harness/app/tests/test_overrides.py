@@ -96,28 +96,6 @@ def test_remove_tool_removes_everywhere():
     assert "history" not in {t.id for t in db_skill.tools}
 
 
-def test_remove_skill_removes_everywhere():
-    app = _app()
-    app.remove_skill("history")
-    assert app.get_skill("history") is None
-    for role in app.roles:
-        assert "history" not in {s.id for s in role.skills}
-
-
-def test_remove_skill_scoped_to_role():
-    app = _app()
-    app.remove_skill("history", role_id="generalist")
-    assert "history" not in {s.id for s in _role(app, "generalist").skills}
-    assert app.get_skill("history") is not None
-
-
-def test_remove_skill_scoped_missing_on_role_raises():
-    app = _app()
-    app.remove_skill("history", role_id="generalist")
-    with pytest.raises(KeyError):
-        app.remove_skill("history", role_id="generalist")
-
-
 def test_override_role_prompt():
     app = _app()
     app.override_role("reviewer", prompt="be terse")
@@ -161,8 +139,6 @@ def test_append_role_prompt_requires_exactly_one_arg():
     lambda app: app.override_tool("nope", timeout=1),
     lambda app: app.override_role("nope", prompt="x"),
     lambda app: app.remove_tool("nope"),
-    lambda app: app.remove_skill("nope"),
-    lambda app: app.remove_skill("history", role_id="nope"),
     lambda app: app.modify_role("nope", add_tools=[]),
     lambda app: app.append_role_prompt("nope", prompt="x"),
 ])

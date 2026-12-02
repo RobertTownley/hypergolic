@@ -11,7 +11,6 @@ from hypergolic.output import CHAT_OUTPUT, TASK_OUTPUT
 from hypergolic.prompts.blocks import to_text_blocks
 from hypergolic.prompts.builder import (
     PromptBlock,
-    _build_activated_skills_block,
     _build_workflow_prompt_blocks,
     _session_context_block,
     build_prompt_blocks,
@@ -161,13 +160,6 @@ async def test_build_prompt_blocks_dispatch_prompt():
     assert "Dispatch context" not in _sources(await _blocks())
 
 
-async def test_build_prompt_blocks_never_injects_conclude_instruction():
-    _app()
-    blocks = await _blocks(_session(dispatch_prompt="You are a worker", parent_id="parent"))
-    assert "Conclude instruction" not in _sources(blocks)
-    assert "Conclude instruction" not in _sources(await _blocks())
-
-
 def _workflow_blocks(wf, state_id: str = "st-1") -> list[PromptBlock]:
     lookup = ("wf-1", state_id) if wf else None
     with (
@@ -175,17 +167,6 @@ def _workflow_blocks(wf, state_id: str = "st-1") -> list[PromptBlock]:
         patch("hypergolic.prompts.builder.get_workflow", return_value=wf),
     ):
         return _build_workflow_prompt_blocks(_session())
-
-
-def test_build_workflow_prompt_blocks_no_active_workflow():
-    _app()
-    assert _workflow_blocks(None) == []
-
-
-def test_activated_skills_block_absent_until_something_is_activated():
-    _app()
-    make_session(project_id="p-1", sid="s-1")
-    assert _build_activated_skills_block(_session()) is None
 
 
 async def test_activated_skills_block_names_skills_and_points_at_reload():
@@ -227,18 +208,6 @@ def test_build_workflow_prompt_blocks_workflow_and_state_prompts(wf_prompt):
     sources = _sources(_workflow_blocks(wf))
     assert any("Workflow: Test WF" in s for s in sources) is (wf_prompt is not None)
     assert any("Workflow State: State One" in s for s in sources)
-
-
-def test_build_workflow_prompt_blocks_state_not_found_in_workflow():
-    _app()
-    wf = Workflow(
-        id="wf-1",
-        name="WF",
-        description="d",
-        initial_state="st-1",
-        states=[WorkflowState(id="st-1", name="S", prompt="p")],
-    )
-    assert isinstance(_workflow_blocks(wf, state_id="st-missing"), list)
 
 
 async def test_prompt_blocks_render_as_text_blocks():

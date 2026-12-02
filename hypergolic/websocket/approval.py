@@ -18,7 +18,7 @@ from hypergolic.websocket.schemas import (
     ApprovalDisplayedMessage,
     ApprovalResponseMessage,
 )
-from hypergolic.websocket.turn_manager import TurnManager
+from hypergolic.websocket.turn_manager import PendingApproval, TurnManager
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ def build_approval_callback(
 ):
     """Return an async approval_callback fanning out via the hub.
 
-    The request payload is kept in ``tm.approval_payloads`` until resolved so
+    The request stays in ``tm.pending_approvals`` until resolved so
     a reconnecting client gets the approval card re-sent (see the router).
     A ``delegated`` request goes to the child's parent first (see
     :mod:`hypergolic.tools.approval_delegate`); the parent may hand it back
@@ -58,13 +58,16 @@ def build_approval_callback(
         if req.approval_view is not None:
             payload["approval_view"] = req.approval_view.to_dict()
 
-        loop = asyncio.get_running_loop()
-        future: asyncio.Future[ApprovalResponse] = loop.create_future()
-        tm.pending_approvals[req.request_id] = (req.session_id or "", future)
-        tm.approval_payloads[req.request_id] = payload
-        tm.approval_meta[req.request_id] = (req.session_id, req.tool_name, time.monotonic())
         if req.question is not None:
             payload["question"] = req.question
+        pending = PendingApproval(
+            session_id=req.session_id,
+            tool_name=req.tool_name,
+            payload=payload,
+            future=asyncio.get_running_loop().create_future(),
+            opened_at=time.monotonic(),
+        )
+        tm.pending_approvals[req.request_id] = pending
         waiting = SessionStatus.AWAITING_INPUT if req.question else SessionStatus.AWAITING_APPROVAL
         if req.session_id:
             await approval_opened(req.session_id, broadcast, waiting)
@@ -78,25 +81,22 @@ def build_approval_callback(
                 "Approval %s (%s) for session %s reached no browser; it is re-sent on reconnect",
                 req.request_id, req.tool_name, req.session_id,
             )
-        started = time.monotonic()
 
         outcome = "cancelled"
         try:
-            response = await future
+            response = await pending.future
             outcome = "answered" if req.question else "approved" if response.approved else "denied"
             await approval_audit.record(
                 "replied", request_id=req.request_id, session_id=req.session_id,
                 tool=req.tool_name, approved=response.approved,
-                wait_s=round(time.monotonic() - started, 1),
+                wait_s=round(time.monotonic() - pending.opened_at, 1),
                 reason=bool(response.denial_reason),
                 annotations=len(response.annotations or []),
             )
             return response
         finally:
             tm.pending_approvals.pop(req.request_id, None)
-            tm.approval_payloads.pop(req.request_id, None)
-            tm.approval_meta.pop(req.request_id, None)
-            await asyncio.shield(_close(req, outcome, round(time.monotonic() - started, 1), waiting))
+            await asyncio.shield(_close(req, outcome, round(time.monotonic() - pending.opened_at, 1), waiting))
 
     async def _close(req: ApprovalRequest, outcome: str, open_s: float, waiting: SessionStatus) -> None:
         try:
@@ -120,12 +120,13 @@ def build_approval_callback(
 
 async def record_approval_displayed(msg: ApprovalDisplayedMessage, tm: TurnManager) -> None:
     """Audit that a browser put the card on screen (once per surface per connection)."""
-    meta = tm.approval_meta.get(msg.tool_use_id)
-    session_id, tool, opened = meta if meta else (msg.session_id, None, None)
+    pending = tm.pending_approvals.get(msg.tool_use_id)
     await approval_audit.record(
-        "displayed", request_id=msg.tool_use_id, session_id=session_id, tool=tool,
-        surface=msg.surface, pending=meta is not None,
-        after_s=round(time.monotonic() - opened, 1) if opened is not None else None,
+        "displayed", request_id=msg.tool_use_id,
+        session_id=pending.session_id if pending else msg.session_id,
+        tool=pending.tool_name if pending else None,
+        surface=msg.surface, pending=pending is not None,
+        after_s=round(time.monotonic() - pending.opened_at, 1) if pending else None,
     )
 
 
@@ -134,8 +135,8 @@ def resolve_approval_response(
     tm: TurnManager,
 ) -> None:
     """Resolve a pending approval future from a client message."""
-    entry = tm.pending_approvals.get(msg.tool_use_id)
-    if not entry:
+    pending = tm.pending_approvals.get(msg.tool_use_id)
+    if pending is None:
         logger.warning(
             "Dropping approval response for unknown request %s "
             "(approved=%s, %d annotations) — the pending request is gone, "
@@ -146,8 +147,7 @@ def resolve_approval_response(
             "approval.reply_dropped", request_id=msg.tool_use_id, approved=msg.approved,
         )
         return
-    _sid, future = entry
-    if future.done():
+    if pending.future.done():
         return
     annotations = None
     if msg.annotations:
@@ -158,7 +158,7 @@ def resolve_approval_response(
             )
             for a in msg.annotations
         ]
-    future.set_result(ApprovalResponse(
+    pending.future.set_result(ApprovalResponse(
         approved=msg.approved,
         denial_reason=msg.denial_reason,
         annotations=annotations,

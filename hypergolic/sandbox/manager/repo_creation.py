@@ -11,7 +11,6 @@ from hypergolic.harness.project import Project
 from hypergolic.sandbox.manager import sandbox_rows
 from hypergolic.sandbox.manager.exec import exec_in_sandbox
 from hypergolic.sandbox.manager.repo_provision import (
-    APP_OPENS_PROBE,
     CLONE_TIMEOUT_SECONDS,
     _find_project,
     _load_session,
@@ -19,7 +18,7 @@ from hypergolic.sandbox.manager.repo_provision import (
 )
 from hypergolic.sandbox.manager.repo_report import RepoProvisionError
 from hypergolic.sandbox.manager.start import needs_start, start_sandbox
-from hypergolic.sandbox.manager.types import SandboxError, SandboxUnavailableError
+from hypergolic.sandbox.manager.types import SandboxError
 from hypergolic.sandbox.manager.workspace import session_container, workspace_service
 from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID, WORKSPACE_MOUNT
 from hypergolic.sandbox.tool.project_tool import write_compose
@@ -29,10 +28,10 @@ logger = logging.getLogger(__name__)
 
 _checkpoint_locks: dict[tuple[str, str], asyncio.Lock] = {}
 
+
 async def _resolve_base_ref(session: Session, project: Project) -> str:
     host_repo = Path(project.path)
     base = session.base_branch
-    assert base is not None
     probe = await async_run_git_command(
         "rev-parse", "--verify", "--quiet", f"refs/heads/{base}", cwd=host_repo,
     )
@@ -99,30 +98,12 @@ async def ensure_session_sandbox(session: Session, project: Project) -> None:
     existing = await sandbox_rows.get(session.id, SANDBOX_TOOL_ID)
     if not needs_start(existing, config_path):
         return
-    assert session.worktree_path
     await start_sandbox(
         session_id=session.id,
         tool_id=SANDBOX_TOOL_ID,
         config_path=config_path,
         project_root=session.worktree_path,
     )
-
-
-async def repair_session_repo_if_broken(session: Session, project: Project) -> None:
-    try:
-        probe = await exec_in_sandbox(
-            session_id=session.id,
-            tool_id=SANDBOX_TOOL_ID,
-            command=APP_OPENS_PROBE,
-            timeout=60,
-            project_root=session.worktree_path,
-            container=workspace_service(project),
-        )
-    except (SandboxError, SandboxUnavailableError):
-        return
-    if probe.returncode == 0:
-        return
-    await provision_sandbox(session, project)
 
 
 async def provision_session_repos(session: Session, project: Project) -> None:
