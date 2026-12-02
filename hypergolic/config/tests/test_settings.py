@@ -1,14 +1,8 @@
 """Tests for hypergolic.config.settings."""
 
-from pathlib import Path
 from unittest.mock import patch
 
-from hypergolic.config.settings import PROMPTS_DIR, Settings, settings
-
-
-def test_settings_is_singleton_instance():
-    """The module-level `settings` is a Settings instance."""
-    assert isinstance(settings, Settings)
+from hypergolic.config.settings import PROMPTS_DIR, Settings
 
 
 def test_settings_default_api_key():
@@ -47,12 +41,6 @@ def test_settings_database_url_from_env():
     assert s.HYPERGOLIC_DATABASE_URL == "postgresql://u:p@h:5432/x"
 
 
-def test_prompts_dir_is_path():
-    assert isinstance(PROMPTS_DIR, Path)
-
-
 def test_prompts_dir_points_to_base_prompts():
     assert PROMPTS_DIR.name == "prompts"
     assert PROMPTS_DIR.parent.name == "contrib"
-
-

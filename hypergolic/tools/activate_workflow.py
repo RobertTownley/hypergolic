@@ -4,9 +4,8 @@ from enum import Enum
 from pydantic import BaseModel
 
 from hypergolic.commands.argv import positional
-from hypergolic.harness.primitives.results import ToolResult
+from hypergolic.harness.primitives.results import ToolResult, ToolResultMeta
 from hypergolic.harness.primitives.tool import Tool, ToolContext
-from hypergolic.json_types import JsonObject
 from hypergolic.workflows.engine import WorkflowError, activate_workflow
 from hypergolic.workflows.resolver import get_session_workflow, get_workflow
 
@@ -34,11 +33,7 @@ async def handle_activate_workflow(inp: BaseModel, ctx: ToolContext) -> ToolResu
     except WorkflowError as e:
         return ToolResult.text(str(e), is_error=True)
 
-    initial_state = None
-    for s in wf.states:
-        if s.id == wf.initial_state:
-            initial_state = s
-            break
+    initial_state = next((s for s in wf.states if s.id == wf.initial_state), None)
 
     state_desc = ""
     if initial_state:
@@ -46,12 +41,15 @@ async def handle_activate_workflow(inp: BaseModel, ctx: ToolContext) -> ToolResu
         if initial_state.prompt_path:
             state_desc += "\nState prompt will be injected into system prompt."
 
-    meta: JsonObject = {"workflow_id": workflow_id, "workflow_name": wf.name}
-    if initial_state:
-        meta["workflow_state_id"] = initial_state.id
-        meta["workflow_state_name"] = initial_state.name
-
-    return ToolResult.text(f"Workflow '{wf.name}' activated.{state_desc}", meta=meta)
+    return ToolResult.text(
+        f"Workflow '{wf.name}' activated.{state_desc}",
+        meta=ToolResultMeta(
+            workflow_id=workflow_id,
+            workflow_name=wf.name,
+            workflow_state_id=initial_state.id if initial_state else None,
+            workflow_state_name=initial_state.name if initial_state else None,
+        ),
+    )
 
 
 def build_activate_workflow_command(workflow_ids: list[str]) -> Tool | None:

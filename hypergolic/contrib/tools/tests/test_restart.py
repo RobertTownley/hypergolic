@@ -13,6 +13,7 @@ from hypergolic.enums import SessionStatus
 from hypergolic.harness.primitives.tool import ToolContext
 from tests._factories import approval_of, build_session
 from tests.conftest import make_project, make_session
+from tests.helpers.blocks import first_text
 
 
 @pytest.fixture
@@ -76,7 +77,7 @@ async def test_run_restart_success_sets_idle_and_starts_thread(ctx):
         assert delay_ran.wait(timeout=2.0)
 
     assert not result.is_error
-    assert "restart" in result.first_text().lower()
+    assert "restart" in first_text(result.content).lower()
     mock_status.assert_called_once_with("s-rs", SessionStatus.IDLE)
     mock_resume.assert_called_once_with("s-rs", True)
     mock_delay.assert_called_once()

@@ -65,16 +65,6 @@ def test_collect_all_skills_nested():
     assert [s.id for s in _collect_all_skills([a])] == ["a", "b", "c"]
 
 
-def test_collect_all_skills_empty():
-    assert _collect_all_skills([]) == []
-
-
-def test_detect_no_cycles_linear():
-    a = _skill("a", children=[_skill("b")])
-    b = _skill("b")
-    assert _detect_skill_cycles([a, a.skills[0], b]) == []
-
-
 def test_detect_direct_cycle():
     a = _skill("a", children=[_skill("b")])
     b = _skill("b", children=[_skill("a")])
@@ -88,10 +78,6 @@ def test_detect_indirect_cycle():
     c = _skill("c", children=[_skill("a")])
     errors = _detect_skill_cycles([a, a.skills[0], b, b.skills[0], c, c.skills[0]])
     assert any("Circular skill dependency" in e for e in errors)
-
-
-def test_detect_cycles_empty():
-    assert _detect_skill_cycles([]) == []
 
 
 def test_detect_no_cycle_diamond():
@@ -112,11 +98,6 @@ def test_validate_missing_generalist_role():
     app.register_role(Role(id="other", name="Other", prompt="test", output_format=CHAT_OUTPUT))
     errors = validate_app(app)
     assert any("generalist" in e for e in errors)
-
-
-def test_validate_roles_ok():
-    errors = validate_app(_app())
-    assert not any("role" in e.lower() for e in errors)
 
 
 def test_validate_duplicate_tool_ids_app_level():

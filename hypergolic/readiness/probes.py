@@ -14,7 +14,7 @@ judgement call the harness-checkup skill makes with the user.
 
 from __future__ import annotations
 
-import re
+import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,13 +48,20 @@ class TestRunner:
     check_command: str
 
 
+def _has_npm_test_script(package_json: Path) -> bool:
+    try:
+        manifest = json.loads(package_json.read_text())
+    except (OSError, ValueError):
+        return False
+    return "test" in manifest.get("scripts", {})
+
+
 def detect_test_runners(root: Path) -> list[TestRunner]:
     runners: list[TestRunner] = []
     pyproject = root / "pyproject.toml"
     if pyproject.is_file() and "pytest" in pyproject.read_text(errors="ignore"):
         runners.append(TestRunner("pytest", "python -m pytest --version"))
-    package_json = root / "package.json"
-    if package_json.is_file() and re.search(r'"test"\s*:', package_json.read_text(errors="ignore")):
+    if _has_npm_test_script(root / "package.json"):
         runners.append(TestRunner("npm test", "node --version"))
     if (root / "go.mod").is_file():
         runners.append(TestRunner("go test", "go version"))

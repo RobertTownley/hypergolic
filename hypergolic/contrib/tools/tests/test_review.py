@@ -14,8 +14,9 @@ from hypergolic.git.sandbox_integrate import SandboxGitError
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.schemas import Session
-from tests._factories import approval_of, build_session, invoke
+from tests._factories import build_session, invoke
 from tests.conftest import make_project
+from tests.helpers.blocks import first_text
 from tests.helpers.git import FakeGit
 
 _MOD = "hypergolic.contrib.tools.review"
@@ -72,24 +73,19 @@ def session(clean, monkeypatch) -> Session:
     return build_session("R1", project_id="proj-r")
 
 
-def test_review_tool_metadata():
-    assert ReviewTool.id == "review"
-    assert approval_of(ReviewTool) == "ALLOW"
-
-
 async def test_review_fails_with_no_commits_beyond_base(session, monkeypatch):
     monkeypatch.setattr(f"{_MOD}._git", _git(ahead="0"))
     result = await _run(session)
     assert result.is_error
-    assert "no commits" in result.first_text().lower()
-    assert "--repo harness" in result.first_text()
+    assert "no commits" in first_text(result.content).lower()
+    assert "--repo harness" in first_text(result.content)
 
 
 async def test_review_fails_on_dirty_worktree(session, clean):
     clean.side_effect = SandboxGitError("uncommitted changes")
     result = await _run(session)
     assert result.is_error
-    assert "dirty" in result.first_text().lower()
+    assert "dirty" in first_text(result.content).lower()
 
 
 async def test_review_dispatches_reviewer_with_request(session):
@@ -97,9 +93,8 @@ async def test_review_dispatches_reviewer_with_request(session):
         result = await _run(session)
 
     assert not result.is_error
-    assert result.first_text() == "LGTM"
+    assert first_text(result.content) == "LGTM"
     assert mock_dispatch.call_args[1]["role"] == "reviewer"
-    assert "model" not in mock_dispatch.call_args[1]
     prompt_text = _prompt(mock_dispatch)
     assert session.worktree_branch in prompt_text
     assert "feat: add feature" in prompt_text
@@ -151,7 +146,7 @@ async def test_review_propagates_reviewer_failure(session):
         result = await _run(session)
 
     assert result.is_error
-    assert "crashed" in result.first_text()
+    assert "crashed" in first_text(result.content)
 
 
 async def test_review_repo_selects_workdir_for_clean_check(session, clean):

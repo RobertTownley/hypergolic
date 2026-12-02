@@ -232,8 +232,7 @@ async def _checkpoint_for_reviewer(session, repo: str) -> str:
         slot_for,
     )
 
-    project = get_app().find_project(session.project_id)
-    assert project is not None
+    project = get_app().get_project(session.project_id)
     try:
         return await refresh_slot_ref(
             session, project, await asyncio.to_thread(slot_for, session, project, repo),

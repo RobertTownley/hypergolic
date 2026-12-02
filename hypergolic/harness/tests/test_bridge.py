@@ -13,6 +13,7 @@ from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.harness.primitives.validation import ValidationOutcome, ValidationResult
 from hypergolic.schemas import Session
 from tests._factories import build_session, policy
+from tests.helpers.blocks import first_text
 
 
 async def _noop_run(ctx):
@@ -122,13 +123,13 @@ async def test_invoke_tool_with_input():
 
     out = await invoke_tool(_tool(run=run, input_schema=SampleInput), SampleInput(path="hello"), _ctx())
     assert out.is_error is False
-    assert out.first_text() == "hello"
+    assert first_text(out.content) == "hello"
 
 
 async def test_invoke_tool_without_input():
     out = await invoke_tool(_tool(run=_noop_run), None, _ctx())
     assert out.is_error is False
-    assert out.first_text() == "ok"
+    assert first_text(out.content) == "ok"
 
 
 async def test_invoke_tool_failure():
@@ -145,7 +146,7 @@ async def test_invoke_tool_exception_returns_error():
 
     out = await invoke_tool(_tool(run=run), None, _ctx())
     assert out.is_error is True
-    assert "exploded" in out.first_text()
+    assert "exploded" in first_text(out.content)
 
 
 async def test_invoke_tool_passes_context():

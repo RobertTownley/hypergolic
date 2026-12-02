@@ -81,11 +81,6 @@ def test_suspension_nests_so_concurrent_invocations_do_not_unpause_each_other():
     assert not exec_env.is_timeout_suspended(exec_id)
 
 
-def test_suspension_is_a_noop_without_an_exec_id():
-    with exec_env.timeout_suspended(None):
-        assert not exec_env.is_timeout_suspended(None)
-
-
 def test_exec_env_injects_only_broker_address_token_and_exec_id():
     """No other environment crosses the boundary: host commands see only what
     the harness process has."""

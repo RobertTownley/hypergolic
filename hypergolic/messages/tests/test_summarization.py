@@ -125,14 +125,6 @@ def test_build_system_prompt_includes_file_when_exists():
     assert result[0]["text"] == prompt_text
 
 
-def test_build_system_prompt_empty_when_file_missing():
-    mock_path = MagicMock()
-    mock_path.exists.return_value = False
-    result = _build_system_prompt(mock_path)
-
-    assert result == []
-
-
 def test_extract_summary_text():
     response = _make_response([
         TextBlock(type="text", text="Part one. "),

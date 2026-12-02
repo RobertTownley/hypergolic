@@ -58,7 +58,7 @@ class _Fake:
 
 
 class FakeSessionRows(_Fake):
-    module, names = session_rows, ("insert", "fetch", "find", "claim_resume_flags", "delete", "afetch", "update", "aupdate", "atransition")
+    module, names = session_rows, ("insert", "fetch", "find", "claim_resume_flags", "delete", "afetch", "update", "aupdate")
 
     def __init__(self) -> None:
         self.by_id: dict[str, DBSession] = {}
@@ -97,13 +97,6 @@ class FakeSessionRows(_Fake):
 
     async def aupdate(self, session_id: str, **values: Any) -> None:
         self.update(session_id, **values)
-
-    async def atransition(self, session_id: str, from_status: str, **values: Any) -> bool:
-        row = self.by_id.get(session_id)
-        if row is None or row.status != from_status:
-            return False
-        self.update(session_id, **values)
-        return True
 
 
 class FakeMessageRows(_Fake):

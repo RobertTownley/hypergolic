@@ -1,3 +1,5 @@
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -6,11 +8,18 @@ from hypergolic.files.schemas import FileSearchMatch
 from hypergolic.sessions.schemas import SessionSearchMatch
 from tests.conftest import make_project
 
+ROUTER = "hypergolic.search.router"
+
 
 @pytest.fixture(autouse=True)
-def sessions_found():
-    with patch("hypergolic.search.router.search_sessions", return_value=[]) as found:
-        yield found
+def found():
+    with (
+        patch(f"{ROUTER}.search_file_names", return_value=[]) as names,
+        patch(f"{ROUTER}.search_file_contents", return_value=[]) as contents,
+        patch(f"{ROUTER}.search_sessions", return_value=[]) as sessions,
+        patch(f"{ROUTER}.get_repo_root", return_value="/tmp") as repo_root,
+    ):
+        yield SimpleNamespace(names=names, contents=contents, sessions=sessions, repo_root=repo_root)
 
 
 def _session_match(sid: str) -> SessionSearchMatch:
@@ -20,106 +29,77 @@ def _session_match(sid: str) -> SessionSearchMatch:
     )
 
 
-def test_empty_query_returns_empty(api_client):
-    resp = api_client.post("/api/search", json={"query": "   "})
+def _search(api_client, **body):
+    resp = api_client.post("/api/search", json={"query": "x", **body})
     assert resp.status_code == 200
-    assert resp.json()["matches"] == []
+    return resp.json()["matches"]
 
 
-def test_mode_files_returns_file_matches(api_client):
-    fake_matches = [FileSearchMatch(path="src/foo.py")]
-    with patch("hypergolic.search.router.search_file_names", return_value=fake_matches), \
-         patch("hypergolic.search.router.get_repo_root", return_value="/tmp"):
-        resp = api_client.post("/api/search", json={"query": "foo", "mode": "files"})
-    assert resp.status_code == 200
-    matches = resp.json()["matches"]
-    assert len(matches) == 1
-    assert matches[0]["type"] == "file"
-    assert matches[0]["path"] == "src/foo.py"
+def test_blank_query_returns_nothing(api_client):
+    assert _search(api_client, query="   ") == []
 
 
-def test_mode_contents_returns_content_matches(api_client):
-    fake_matches = [FileSearchMatch(path="src/bar.py", line=10, text="hello world")]
-    with patch("hypergolic.search.router.search_file_contents", return_value=fake_matches), \
-         patch("hypergolic.search.router.get_repo_root", return_value="/tmp"):
-        resp = api_client.post("/api/search", json={"query": "hello", "mode": "contents"})
-    assert resp.status_code == 200
-    matches = resp.json()["matches"]
-    assert len(matches) == 1
-    assert matches[0]["line"] == 10
-    assert matches[0]["text"] == "hello world"
+def test_files_mode_returns_name_matches(api_client, found):
+    found.names.return_value = [FileSearchMatch(path="src/foo.py")]
+
+    (match,) = _search(api_client, mode="files")
+
+    assert match["type"] == "file"
+    assert match["path"] == "src/foo.py"
 
 
-def test_mode_sessions_returns_session_matches(api_client, sessions_found):
-    sessions_found.return_value = [_session_match("s1")]
-    resp = api_client.post("/api/search", json={"query": "searchterm", "mode": "sessions"})
-    assert resp.status_code == 200
-    matches = resp.json()["matches"]
-    assert len(matches) == 1
-    assert matches[0]["type"] == "session"
-    assert matches[0]["session_id"] == "s1"
+def test_contents_mode_returns_line_matches(api_client, found):
+    found.contents.return_value = [FileSearchMatch(path="src/bar.py", line=10, text="hello world")]
+
+    (match,) = _search(api_client, mode="contents")
+
+    assert (match["line"], match["text"]) == (10, "hello world")
 
 
-def test_mode_all_combines_file_and_session_matches(api_client, sessions_found):
-    sessions_found.return_value = [_session_match("s1")]
-    file_match = FileSearchMatch(path="found.py")
-    with patch("hypergolic.search.router.search_file_names", return_value=[file_match]), \
-         patch("hypergolic.search.router.search_file_contents", return_value=[]), \
-         patch("hypergolic.search.router.get_repo_root", return_value="/tmp"):
-        resp = api_client.post("/api/search", json={"query": "combined", "mode": "all"})
-    assert resp.status_code == 200
-    matches = resp.json()["matches"]
-    types = {m["type"] for m in matches}
-    assert "file" in types
-    assert "session" in types
+def test_sessions_mode_searches_only_sessions(api_client, found):
+    found.sessions.return_value = [_session_match("s1")]
+
+    (match,) = _search(api_client, mode="sessions")
+
+    assert match["type"] == "session"
+    assert match["session_id"] == "s1"
+    found.names.assert_not_called()
+    found.contents.assert_not_called()
 
 
-def test_mode_all_content_limit_respected(api_client):
-    file_matches = [FileSearchMatch(path=f"f{i}.py") for i in range(3)]
-    content_matches = [FileSearchMatch(path="c.py", line=1, text="x")]
-    with patch("hypergolic.search.router.search_file_names", return_value=file_matches), \
-         patch("hypergolic.search.router.search_file_contents", return_value=content_matches) as mock_contents, \
-         patch("hypergolic.search.router.get_repo_root", return_value="/tmp"):
-        resp = api_client.post("/api/search", json={"query": "x", "mode": "all", "max_file_results": 5})
-    assert resp.status_code == 200
-    call_args = mock_contents.call_args
-    assert call_args[0][4] == 2
+def test_all_mode_combines_file_and_session_matches(api_client, found):
+    found.names.return_value = [FileSearchMatch(path="found.py")]
+    found.sessions.return_value = [_session_match("s1")]
+
+    assert [m["type"] for m in _search(api_client, mode="all")] == ["file", "session"]
 
 
-def test_mode_all_skips_contents_when_limit_zero(api_client):
-    file_matches = [FileSearchMatch(path=f"f{i}.py") for i in range(3)]
-    with patch("hypergolic.search.router.search_file_names", return_value=file_matches), \
-         patch("hypergolic.search.router.search_file_contents") as mock_contents, \
-         patch("hypergolic.search.router.get_repo_root", return_value="/tmp"):
-        resp = api_client.post("/api/search", json={"query": "x", "mode": "all", "max_file_results": 3})
-    assert resp.status_code == 200
-    mock_contents.assert_not_called()
+def test_all_mode_gives_contents_the_budget_names_left(api_client, found):
+    found.names.return_value = [FileSearchMatch(path=f"f{i}.py") for i in range(3)]
+
+    _search(api_client, mode="all", max_file_results=5)
+
+    assert found.contents.call_args.args[4] == 2
 
 
-def test_project_not_found_returns_404(api_client):
-    resp = api_client.post(
-        "/api/search", json={"query": "foo", "mode": "files", "project_id": "nonexistent"}
-    )
+def test_all_mode_skips_contents_when_names_fill_the_budget(api_client, found):
+    found.names.return_value = [FileSearchMatch(path=f"f{i}.py") for i in range(3)]
+
+    _search(api_client, mode="all", max_file_results=3)
+
+    found.contents.assert_not_called()
+
+
+def test_unknown_project_is_404(api_client):
+    resp = api_client.post("/api/search", json={"query": "foo", "mode": "files", "project_id": "nonexistent"})
+
     assert resp.status_code == 404
     assert resp.json()["detail"] == "Project not found"
 
 
-def test_project_id_resolves_path(api_client):
+def test_project_id_scopes_the_search_to_its_path(api_client, found):
     make_project("p1", "MyProject", "/tmp/myproject")
-    fake_matches = [FileSearchMatch(path="src/x.py")]
-    with patch("hypergolic.search.router.search_file_names", return_value=fake_matches), \
-         patch("hypergolic.search.router.get_repo_root", return_value="/tmp/myproject"):
-        resp = api_client.post(
-            "/api/search", json={"query": "x", "mode": "files", "project_id": "p1"}
-        )
-    assert resp.status_code == 200
-    assert len(resp.json()["matches"]) == 1
 
+    _search(api_client, mode="files", project_id="p1")
 
-def test_mode_sessions_skips_file_search(api_client):
-    with patch("hypergolic.search.router.search_file_names") as mock_names, \
-         patch("hypergolic.search.router.search_file_contents") as mock_contents:
-        resp = api_client.post("/api/search", json={"query": "x", "mode": "sessions"})
-    assert resp.status_code == 200
-    mock_names.assert_not_called()
-    mock_contents.assert_not_called()
+    found.repo_root.assert_called_once_with(Path("/tmp/myproject"))

@@ -141,7 +141,8 @@ def test_a_co_named_tools_own_guidance_survives_the_skill_prompt():
 
 
 def test_the_shell_is_the_wire_tool_and_never_a_command():
-    _app_with()
+    app = _app_with()
+    app.get_project("p-1").register_tools([shorthand_tool(SHELL_COMMAND_ID)])
     assert SHELL_COMMAND_ID not in commands_for(_session())
 
 

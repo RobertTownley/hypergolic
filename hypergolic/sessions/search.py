@@ -23,14 +23,10 @@ def extract_text(content: list[Any]) -> str:
     return "\n".join(parts)
 
 
-def _content_contains(query: str):
-    return cast(DBMessage.content, SAString).contains(query)
-
-
 def _build_match_subquery(query: str, project_id: str | None):
     stmt = (
         select(DBMessage.session_id.label("sid"), func.min(DBMessage.id).label("mid"))
-        .where(_content_contains(query))
+        .where(cast(DBMessage.content, SAString).contains(query))
         .group_by(DBMessage.session_id)
     )
     if project_id:

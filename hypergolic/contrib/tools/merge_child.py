@@ -134,11 +134,6 @@ def build_merge_child_tool(parent_session: Session) -> Tool | None:
     )
 
 
-def _parent_workspace(parent_session: Session) -> Path:
-    assert parent_session.worktree_path, "merge_child requires the parent's workspace"
-    return Path(parent_session.worktree_path)
-
-
 def _error(text: str) -> ToolResult:
     return ToolResult.text(text, is_error=True)
 
@@ -202,7 +197,7 @@ async def _run(
     commit_message: str,
     discard: bool,
 ) -> ToolResult:
-    project_path = _parent_workspace(parent_session)
+    project_path = parent_session.working_directory()
     branch = candidate.worktree_branch
 
     if discard:

@@ -128,16 +128,6 @@ class OverridesMixin:
         """Replace fields on a registered skill, everywhere it appears."""
         self._replace_everywhere(self._skill_lists(), skill_id, self._normalize_prompt_fields(fields), "Skill")
 
-    def remove_skill(self, skill_id: str, *, role_id: str | None = None) -> None:
-        """Drop a skill from a single role (``role_id=...``) or everywhere."""
-        if role_id is not None:
-            role = self._require_role(role_id)
-            if skill_id not in {s.id for s in role.skills}:
-                raise KeyError(f"Skill '{skill_id}' is not on role '{role_id}'")
-            self.modify_role(role_id, remove_skills=[skill_id])
-            return
-        self._drop_everywhere(self._skill_lists(), skill_id, "Skill")
-
     def override_role(self, role_id: str, **fields: object) -> None:
         """Replace fields on a registered role (e.g. its prompt)."""
         normalized = self._normalize_prompt_fields(fields)

@@ -45,11 +45,6 @@ def _db_to_session(db_session: DBSession, project_path: str) -> Session:
     )
 
 
-def load_worktree_state(session_id: str) -> tuple[WorktreeStatus | None, str | None]:
-    row = session_rows.fetch_one(session_id)
-    return cast(WorktreeStatus | None, row.worktree_status), row.worktree_path
-
-
 def load_conducted_by(session_id: str) -> str | None:
     row = session_rows.fetch(session_id)
     return row.conducted_by if row else None
@@ -259,5 +254,3 @@ def clear_session_worktree_fields(session_id: str, *, clear_branch: bool = False
     if clear_branch:
         values["worktree_branch"] = None
     session_rows.update(session_id, **values)
-
-

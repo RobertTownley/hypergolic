@@ -15,29 +15,55 @@ class InputSchema(BaseModel):
     pass
 
 
+class GitDeltaFile(BaseModel):
+    path: str
+    status: str
+    added: int
+    deleted: int
+    binary: bool = False
+
+
+class GitDeltaCommit(BaseModel):
+    sha: str
+    subject: str
+
+
+class GitDeltaRepo(BaseModel):
+    repo: str
+    files: list[GitDeltaFile]
+    commits: list[GitDeltaCommit] = []
+    diff: str | None = None
+    diff_truncated: bool = False
+
+
+class GitDelta(BaseModel):
+    repos: list[GitDeltaRepo]
+
+
+class ToolResultMeta(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    workflow_id: str | None = None
+    workflow_name: str | None = None
+    workflow_state_id: str | None = None
+    workflow_state_name: str | None = None
+    output_tokens: int = 0
+    git_delta: GitDelta | None = None
+
+
 class ToolResult(BaseModel):
-    """The result of a tool invocation.
-
-    ``content`` is a list of Anthropic content blocks. ``is_error`` flags the
-    result as an error to the model.
-
-    ``meta`` is structured detail for the UI alone — it is stored on the
-    tool_result block and stripped before the conversation is sent to the
-    provider, so a tool can hand the transcript facts (which workflow state
-    was entered, say) without the UI parsing them back out of the prose.
-    """
 
     model_config = ConfigDict(extra="forbid")
 
     content: SkipValidation[list[JsonObject]] = Field(default_factory=list)
     is_error: bool = False
-    meta: SkipValidation[JsonObject | None] = None
+    meta: ToolResultMeta | None = None
     exit_code: int | None = None
     stdout_size: int | None = None
     stderr_size: int | None = None
 
     @classmethod
-    def text(cls, text: str, *, is_error: bool = False, meta: JsonObject | None = None) -> ToolResult:
+    def text(cls, text: str, *, is_error: bool = False, meta: ToolResultMeta | None = None) -> ToolResult:
         """Build a ToolResult containing a single text block."""
         return cls(content=[{"type": "text", "text": text}], is_error=is_error, meta=meta)
 
@@ -54,16 +80,6 @@ class ToolResult(BaseModel):
     def total_text_chars(self) -> int:
         """Sum the character count of all text blocks."""
         return sum(len(b["text"]) for b in self.iter_text_blocks())
-
-    def first_text(self) -> str:
-        """Text of the first content block. Raises if it is not a text block."""
-        if not self.content:
-            raise IndexError("ToolResult has no content blocks")
-        block = self.content[0]
-        if not (isinstance(block, dict) and block.get("type") == "text"):
-            actual = block.get("type") if isinstance(block, dict) else type(block).__name__
-            raise TypeError(f"Expected text block, got {actual!r}")
-        return cast("TextBlockParam", block)["text"]
 
 
 class CommandExample(BaseModel):

@@ -13,6 +13,7 @@ from hypergolic.contrib.tools.command import (
 )
 from hypergolic.harness.primitives.tool import ToolContext
 from tests._factories import approval_of, build_session
+from tests.helpers.blocks import first_text
 
 
 @pytest.fixture
@@ -45,7 +46,7 @@ async def test_run_command_success_with_stdout_and_stderr(ctx):
     """stderr on a zero exit follows stdout unlabeled."""
     with _patch_subprocess(return_value=_completed(returncode=0, stdout="hello", stderr="warn")):
         result = await run_command(CommandInput(commands=["echo hello"]), ctx)
-    text = result.first_text()
+    text = first_text(result.content)
     assert not result.is_error
     assert text == "hello\nwarn"
 
@@ -54,7 +55,7 @@ async def test_run_command_clean_success_is_raw_stdout(ctx):
     with _patch_subprocess(return_value=_completed(returncode=0, stdout="hello")):
         result = await run_command(CommandInput(commands=["echo hello"]), ctx)
     assert not result.is_error
-    assert result.first_text() == "hello"
+    assert first_text(result.content) == "hello"
 
 
 async def test_run_command_no_output(ctx):
@@ -62,14 +63,14 @@ async def test_run_command_no_output(ctx):
     with _patch_subprocess(return_value=_completed(returncode=0)):
         result = await run_command(CommandInput(commands=["true"]), ctx)
     assert not result.is_error
-    assert result.first_text() == "(no output)"
+    assert first_text(result.content) == "(no output)"
 
 
 async def test_run_command_multiple_labels_and_joins_output(ctx):
     """Multiple commands run and their outputs are labeled per-command."""
     with _patch_subprocess(return_value=_completed(returncode=0, stdout="hi")):
         result = await run_command(CommandInput(commands=["echo a", "echo b"]), ctx)
-    text = result.first_text()
+    text = first_text(result.content)
     assert not result.is_error
     assert "$ echo a" in text and "$ echo b" in text
 
@@ -92,14 +93,14 @@ async def test_run_command_nonzero_exit_code(ctx):
     with _patch_subprocess(return_value=_completed(returncode=1, stderr="error message")):
         result = await run_command(CommandInput(commands=["false"]), ctx)
     assert result.is_error
-    assert "[exit 1]" in result.first_text()
+    assert "[exit 1]" in first_text(result.content)
 
 
 async def test_run_command_timeout(ctx):
     with _patch_subprocess(side_effect=subprocess.TimeoutExpired("sleep", 1)):
         result = await run_command(CommandInput(commands=["sleep 100"]), ctx)
     assert result.is_error
-    text = result.first_text()
+    text = first_text(result.content)
     assert "timed out" in text and "60 seconds" in text
 
 
@@ -107,14 +108,14 @@ async def test_run_command_file_not_found(ctx):
     with _patch_subprocess(side_effect=FileNotFoundError()):
         result = await run_command(CommandInput(commands=["ls"], working_directory="/nonexistent/path"), ctx)
     assert result.is_error
-    assert "/nonexistent/path" in result.first_text()
+    assert "/nonexistent/path" in first_text(result.content)
 
 
 async def test_run_command_generic_exception(ctx):
     with _patch_subprocess(side_effect=RuntimeError("unexpected failure")):
         result = await run_command(CommandInput(commands=["something"]), ctx)
     assert result.is_error
-    assert "unexpected failure" in result.first_text()
+    assert "unexpected failure" in first_text(result.content)
 
 
 # ── Working directory ─────────────────────────────────────────────────────────

@@ -5,11 +5,12 @@ from typing import Literal
 
 from pydantic import Field
 
+from hypergolic.git.schemas import Sha
 from hypergolic.harness.primitives.results import InputSchema
 
 
 class LandInput(InputSchema):
-    sha: str = Field(description="The pushed commit (40-hex), as the update hook saw it")
+    sha: Sha = Field(description="The pushed commit (40-hex), as the update hook saw it")
     branch: str = Field(description="Host branch the push names (`refs/heads/<branch>`)")
     repo: Literal["app", "harness"] = Field(default="app")
     message: str = Field(

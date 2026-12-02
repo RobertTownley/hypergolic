@@ -94,10 +94,6 @@ def _render_inline(fspec: FieldSpec, val: Any) -> str:
     return str(val)
 
 
-def _schema_without_description(schema: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in schema.items() if k != "description"}
-
-
 @dataclass(frozen=True)
 class OutputFormat:
     outcomes: dict[str, Outcome]
@@ -113,7 +109,7 @@ class OutputFormat:
                     f"Outcome {outcome_name!r} cannot define reserved field 'outcome'"
                 )
             for field_name, fspec in spec.fields.items():
-                shape = _schema_without_description(fspec.to_json_schema())
+                shape = {k: v for k, v in fspec.to_json_schema().items() if k != "description"}
                 prev = seen_schemas.get(field_name)
                 if prev is not None and prev != shape:
                     raise ValueError(

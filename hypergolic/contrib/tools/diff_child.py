@@ -11,7 +11,6 @@ preserved ``refs/hypergolic`` ref from the host repo.
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 from typing import Any
 
 from hypergolic.commands.argv import positional
@@ -37,11 +36,6 @@ from hypergolic.schemas import Session
 logger = logging.getLogger(__name__)
 
 
-def _parent_workspace(parent_session: Session) -> Path:
-    assert parent_session.worktree_path, "diff_child requires the parent's workspace"
-    return Path(parent_session.worktree_path)
-
-
 def build_diff_child_tool(parent_session: Session) -> Tool | None:
     candidates = find_merge_candidates(parent_session.id, parent_session.worktree_branch)
     if not candidates:
@@ -63,7 +57,7 @@ def build_diff_child_tool(parent_session: Session) -> Tool | None:
                 is_error=True,
             )
 
-        project_path = _parent_workspace(ctx.session)
+        project_path = ctx.session.working_directory()
         child = await fetch_child_ref(ctx.session, candidate.worktree_branch, project_path)
         if child is None:
             return ToolResult.text(

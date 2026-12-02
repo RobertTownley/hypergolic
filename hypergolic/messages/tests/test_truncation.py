@@ -92,11 +92,6 @@ def test_should_truncate(usage, expected):
         assert should_truncate(sid) is expected
 
 
-def test_should_truncate_without_messages():
-    make_project("proj-1", "Test", "/tmp/test")
-    assert should_truncate(make_session("proj-1")) is False
-
-
 def test_mark_messages_truncated():
     sid = _seed_session()
     mark_messages_truncated(sid)

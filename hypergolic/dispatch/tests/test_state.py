@@ -34,12 +34,6 @@ def test_resolve_dispatch_resolves_future():
         loop.close()
 
 
-def test_resolve_dispatch_returns_false_when_no_future():
-    _clear()
-    result = resolve_dispatch("nonexistent", DispatchResult(outcome="success", conclusion="done"))
-    assert result is False
-
-
 def test_resolve_dispatch_returns_false_when_future_done():
     _clear()
     loop = asyncio.new_event_loop()

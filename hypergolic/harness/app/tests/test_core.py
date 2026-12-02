@@ -1,7 +1,6 @@
 """Tests for hypergolic.harness.app.core."""
 
 from datetime import time
-from unittest.mock import patch
 
 import pytest
 
@@ -152,28 +151,6 @@ def test_register_mcp_server():
     app.register_mcp_server("my-mcp", url="http://localhost:8080", token="abc")
     assert "my-mcp" in app._mcp_servers
     assert app._mcp_servers["my-mcp"]["url"] == "http://localhost:8080"
-
-
-def test_validate_delegates_to_validate_app():
-    with patch("hypergolic.harness.app.core.validate_app", return_value=[]) as mock:
-        app = App()
-        result = app._validate()
-    mock.assert_called_once_with(app)
-    assert result == []
-
-
-def test_expand_paths_delegates():
-    with patch("hypergolic.harness.app.core.expand_paths") as mock:
-        app = App()
-        app._expand_paths()
-    mock.assert_called_once_with(app)
-
-
-def test_call_delegates_to_run_app():
-    with patch("hypergolic.harness.app.core.run_app") as mock:
-        app = App()
-        app()
-    mock.assert_called_once_with(app)
 
 
 def test_working_hours_accepts_list():

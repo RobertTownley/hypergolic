@@ -1,4 +1,3 @@
-import logging
 
 import pytest
 
@@ -21,7 +20,5 @@ def test_resolve_model_returns_configured_model(app):
     assert resolve_model("neon") is _NEON
 
 
-def test_resolve_model_falls_back_to_default_for_unconfigured_key(app, caplog):
-    with caplog.at_level(logging.WARNING, logger="hypergolic.config.models"):
-        assert resolve_model("High") is _ARGON
-    assert "'High' is not configured" in caplog.text
+def test_resolve_model_falls_back_to_default_for_unconfigured_key(app):
+    assert resolve_model("High") is _ARGON

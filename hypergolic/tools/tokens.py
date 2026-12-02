@@ -24,10 +24,6 @@ def _encoding() -> Any | None:
         return None
 
 
-def _fallback_count(text: str) -> int:
-    return len(_FALLBACK_RE.findall(text))
-
-
 def count_tokens(text: str) -> int:
     """Count tokens in *text* with tiktoken (cl100k_base), falling back offline."""
     if not text:
@@ -35,7 +31,7 @@ def count_tokens(text: str) -> int:
     enc = _encoding()
     if enc is not None:
         return len(enc.encode(text, disallowed_special=()))
-    return _fallback_count(text)
+    return len(_FALLBACK_RE.findall(text))
 
 
 def count_result_tokens(content: Any) -> int:

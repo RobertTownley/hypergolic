@@ -32,8 +32,7 @@ MAX_STALE_RETRIES = 3
 
 
 async def land(inp: LandInput, ctx: ToolContext, slot, parent=None) -> GateVerdict:
-    session, project = ctx.session, get_app().find_project(ctx.session.project_id)
-    assert project is not None
+    session, project = ctx.session, get_app().get_project(ctx.session.project_id)
     repo = SandboxRepo(inp.repo)
     host = slot.host_repo
 
@@ -133,8 +132,7 @@ async def _gate_and_advance(
 ) -> GateVerdict:
     """*shown* is the branch the push named: every line the pusher reads uses it,
     so a child pushing ``main`` never sees its parent's real branch name."""
-    session, project = ctx.session, get_app().find_project(ctx.session.project_id)
-    assert project is not None
+    session, project = ctx.session, get_app().get_project(ctx.session.project_id)
     host = slot.host_repo
     gates = gates_for(get_app(), project, repo)
     lines: list[str] = list(initial_lines or ())

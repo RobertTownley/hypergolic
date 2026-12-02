@@ -1,6 +1,5 @@
 import hypergolic.auth as auth_module
 from hypergolic.auth import (
-    get_session_token,
     init_bootstrap_token,
     redeem_bootstrap_token,
     verify_token,
@@ -12,17 +11,6 @@ def test_redeem_bootstrap_token_wrong_value_returns_none():
     result = redeem_bootstrap_token("wrong-value")
     assert result is None
     assert auth_module._bootstrap_token == ""
-
-
-def test_get_session_token_returns_current_session_token():
-    init_bootstrap_token()
-    token = auth_module._bootstrap_token
-    session_tok = redeem_bootstrap_token(token)
-    assert session_tok is not None
-
-    result = get_session_token()
-    assert result == session_tok
-    assert result == auth_module._session_token
 
 
 def test_verify_token_valid_token_returns_true():
@@ -45,16 +33,6 @@ def test_verify_token_wrong_value_returns_false():
     assert result is False
 
 
-def test_get_session_token_before_any_redemption():
-    original = auth_module._session_token
-    try:
-        auth_module._session_token = ""
-        result = get_session_token()
-        assert result == ""
-    finally:
-        auth_module._session_token = original
-
-
 def test_health_endpoint_no_auth_required(unauth_client):
     resp = unauth_client.get("/api/health")
     assert resp.status_code == 200
@@ -72,13 +50,9 @@ def test_redeem_bootstrap_token_empty_value_returns_none():
     assert redeem_bootstrap_token("") is None
 
 
-def test_verify_token_false_when_no_session_token():
-    original = auth_module._session_token
-    try:
-        auth_module._session_token = ""
-        assert verify_token("anything") is False
-    finally:
-        auth_module._session_token = original
+def test_verify_token_rejects_the_empty_token_when_none_is_set(monkeypatch):
+    monkeypatch.setattr(auth_module, "_session_token", "")
+    assert verify_token("") is False
 
 
 def test_readonly_token_mint_and_scope():

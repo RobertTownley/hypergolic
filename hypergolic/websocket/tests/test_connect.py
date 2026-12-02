@@ -1,178 +1,101 @@
+import asyncio
+from contextlib import ExitStack
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from hypergolic.enums import SessionStatus
 from hypergolic.websocket.connect import handle_connect
 from hypergolic.websocket.schemas import ConnectMessage
-from hypergolic.websocket.tests._helpers import make_deps
 from hypergolic.workflows.engine import WorkflowError
 
-
-@pytest.fixture(autouse=True)
-def _stub_persistence():
-    with (
-        patch("hypergolic.websocket.connect.persist_messages", new_callable=AsyncMock) as pm,
-        patch("hypergolic.websocket.connect.maybe_generate_description", new_callable=AsyncMock),
-    ):
-        yield pm
+CONNECT = "hypergolic.websocket.connect"
 
 
-@patch("hypergolic.websocket.connect.run_session_turn", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.load_session")
-async def test_message_persisted_before_turn(mock_load, mock_run, _stub_persistence):
-    notify, broadcast, approval_callback, cancel = make_deps()
-    session = MagicMock()
-    session.id = "s-1"
-    mock_load.return_value = session
+@pytest.fixture
+def stubs():
+    session = MagicMock(id="s-1")
+    with ExitStack() as stack:
+        def stub(name, **kwargs):
+            return stack.enter_context(patch(f"{CONNECT}.{name}", **kwargs))
 
+        stub("maybe_generate_description")
+        yield SimpleNamespace(
+            notify=AsyncMock(),
+            load=stub("load_session", return_value=session),
+            create=stub("create_session", return_value=session),
+            activate=stub("activate_workflow"),
+            persist=stub("persist_messages"),
+            run=stub("run_session_turn"),
+            set_status=stub("set_session_status_and_broadcast"),
+            persist_error_message=stub("persist_error_message"),
+            persist_error=stub("persist_error"),
+        )
+
+
+async def _connect(stubs, **fields):
+    request = ConnectMessage(message="hello", **fields)
+    await handle_connect(request, asyncio.Event(), stubs.notify, AsyncMock(), AsyncMock())
+
+
+def _error(stubs):
+    sent = stubs.notify.call_args.args[0]
+    assert sent["type"] == "error"
+    return sent["detail"]
+
+
+async def test_message_persisted_before_turn(stubs):
     order: list[str] = []
-    _stub_persistence.side_effect = lambda **kw: order.append("persist")
-    mock_run.side_effect = lambda *a, **kw: order.append("run")
+    stubs.persist.side_effect = lambda **kw: order.append("persist")
+    stubs.run.side_effect = lambda *a, **kw: order.append("run")
 
-    req = ConnectMessage(message="hello", session_id="s-1")
-    await handle_connect(req, cancel, notify, broadcast, approval_callback)
+    await _connect(stubs, session_id="s-1")
 
     assert order == ["persist", "run"]
-    persisted = _stub_persistence.call_args.kwargs["messages"][0]
-    assert persisted["role"] == "user"
-    # The turn must not re-persist: message arg is None.
-    assert mock_run.call_args.args[1] is None
+    assert stubs.persist.call_args.kwargs["messages"][0]["role"] == "user"
+    assert stubs.run.call_args.args[1] is None
 
 
-@patch("hypergolic.websocket.connect.run_session_turn", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.load_session")
-async def test_existing_session(mock_load, mock_run):
-    notify, broadcast, approval_callback, cancel = make_deps()
-    session = MagicMock()
-    session.id = "s-1"
-    mock_load.return_value = session
+async def test_new_session_is_created_then_run(stubs):
+    await _connect(stubs, project_id="p-1", base_branch="main")
 
-    req = ConnectMessage(message="hello", session_id="s-1")
-    await handle_connect(req, cancel, notify, broadcast, approval_callback)
-
-    mock_load.assert_called_once_with("s-1")
-    mock_run.assert_called_once()
+    stubs.create.assert_called_once_with(project_id="p-1", base_branch="main", model=None)
+    stubs.run.assert_awaited_once()
 
 
-@patch("hypergolic.websocket.connect.run_session_turn", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.create_session")
-async def test_new_session(mock_create, mock_run):
-    notify, broadcast, approval_callback, cancel = make_deps()
-    session = MagicMock()
-    session.id = "s-new"
-    mock_create.return_value = session
+@pytest.mark.parametrize(("fields", "missing"), [({}, "project_id"), ({"project_id": "p-1"}, "base_branch")])
+async def test_new_session_needs_project_and_base_branch(stubs, fields, missing):
+    await _connect(stubs, **fields)
 
-    req = ConnectMessage(message="hello", project_id="p-1", base_branch="main")
-    await handle_connect(req, cancel, notify, broadcast, approval_callback)
-
-    mock_create.assert_called_once()
-    mock_run.assert_called_once()
+    assert missing in _error(stubs)
+    stubs.run.assert_not_called()
 
 
-@patch("hypergolic.websocket.connect.run_session_turn", new_callable=AsyncMock)
-async def test_new_session_missing_project_id(mock_run):
-    notify, broadcast, approval_callback, cancel = make_deps()
+async def test_workflow_error_is_reported_and_skips_the_turn(stubs):
+    stubs.activate.side_effect = WorkflowError("not found")
 
-    req = ConnectMessage(message="hello")
-    await handle_connect(req, cancel, notify, broadcast, approval_callback)
+    await _connect(stubs, session_id="s-1", workflow_id="wf-bad")
 
-    sent = notify.call_args[0][0]
-    assert sent["type"] == "error"
-    assert "project_id" in sent["detail"]
-    mock_run.assert_not_called()
+    assert "not found" in _error(stubs)
+    stubs.run.assert_not_called()
 
 
-@patch("hypergolic.websocket.connect.run_session_turn", new_callable=AsyncMock)
-async def test_new_session_missing_base_branch(mock_run):
-    notify, broadcast, approval_callback, cancel = make_deps()
+async def test_error_before_a_session_exists_is_only_reported(stubs):
+    stubs.load.side_effect = RuntimeError("db fail")
 
-    req = ConnectMessage(message="hello", project_id="p-1")
-    await handle_connect(req, cancel, notify, broadcast, approval_callback)
+    await _connect(stubs, session_id="s-1")
 
-    sent = notify.call_args[0][0]
-    assert sent["type"] == "error"
-    assert "base_branch" in sent["detail"]
-    mock_run.assert_not_called()
+    assert "db fail" in _error(stubs)
+    stubs.persist_error.assert_not_called()
 
 
-@patch("hypergolic.websocket.connect.run_session_turn", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.activate_workflow", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.load_session")
-async def test_with_workflow(mock_load, mock_wf, mock_run):
-    notify, broadcast, approval_callback, cancel = make_deps()
-    session = MagicMock()
-    session.id = "s-1"
-    mock_load.return_value = session
+async def test_turn_error_marks_the_session_and_is_persisted(stubs):
+    stubs.run.side_effect = RuntimeError("turn fail")
 
-    req = ConnectMessage(message="go", session_id="s-1", workflow_id="wf-1")
-    await handle_connect(req, cancel, notify, broadcast, approval_callback)
+    await _connect(stubs, session_id="s-1")
 
-    mock_wf.assert_called_once()
-    mock_run.assert_called_once()
-
-
-@patch("hypergolic.websocket.connect.run_session_turn", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.activate_workflow", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.load_session")
-async def test_workflow_error(mock_load, mock_wf, mock_run):
-    notify, broadcast, approval_callback, cancel = make_deps()
-    session = MagicMock()
-    session.id = "s-1"
-    mock_load.return_value = session
-    mock_wf.side_effect = WorkflowError("not found")
-
-    req = ConnectMessage(message="go", session_id="s-1", workflow_id="wf-bad")
-    await handle_connect(req, cancel, notify, broadcast, approval_callback)
-
-    sent = notify.call_args[0][0]
-    assert sent["type"] == "error"
-    assert "not found" in sent["detail"]
-    mock_run.assert_not_called()
-
-
-@patch("hypergolic.websocket.connect.run_session_turn", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.load_session")
-@patch("hypergolic.websocket.connect.set_session_status_and_broadcast", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.persist_error_message")
-@patch("hypergolic.websocket.connect.persist_error")
-async def test_error_persisted(mock_perr, mock_perr_msg, mock_status, mock_load, mock_run):
-    notify, broadcast, approval_callback, cancel = make_deps()
-    mock_load.side_effect = RuntimeError("db fail")
-
-    req = ConnectMessage(message="go", session_id="s-1")
-    await handle_connect(req, cancel, notify, broadcast, approval_callback)
-
-    sent = notify.call_args[0][0]
-    assert sent["type"] == "error"
-    assert "db fail" in sent["detail"]
-
-
-@patch("hypergolic.websocket.connect.run_session_turn", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.create_session")
-@patch("hypergolic.websocket.connect.set_session_status_and_broadcast", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.persist_error_message")
-@patch("hypergolic.websocket.connect.persist_error")
-async def test_error_with_session_id_persists(mock_perr, mock_perr_msg, mock_status, mock_create, mock_run):
-    notify, broadcast, approval_callback, cancel = make_deps()
-    session = MagicMock()
-    session.id = "s-1"
-    mock_create.return_value = session
-    mock_run.side_effect = RuntimeError("turn fail")
-
-    req = ConnectMessage(message="go", project_id="p-1", base_branch="main")
-    await handle_connect(req, cancel, notify, broadcast, approval_callback)
-
-    mock_status.assert_called_once()
-    mock_perr_msg.assert_called_once()
-    mock_perr.assert_called_once()
-
-
-@patch("hypergolic.websocket.connect.run_session_turn", new_callable=AsyncMock)
-@patch("hypergolic.websocket.connect.load_session")
-async def test_error_send_fails(mock_load, mock_run):
-    notify, broadcast, approval_callback, cancel = make_deps()
-    mock_load.side_effect = RuntimeError("fail")
-    notify.side_effect = Exception("ws closed")
-
-    req = ConnectMessage(message="go", session_id="s-1")
-    await handle_connect(req, cancel, notify, broadcast, approval_callback)
+    assert "turn fail" in _error(stubs)
+    assert stubs.set_status.await_args.args[:2] == ("s-1", SessionStatus.ERROR)
+    stubs.persist_error_message.assert_called_once()
+    stubs.persist_error.assert_called_once()

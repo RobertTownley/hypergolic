@@ -150,10 +150,6 @@ def test_adult_session_still_requires_approval():
     assert decision.decision == "REQUIRE_APPROVAL"
 
 
-def test_build_resolved_view_no_view():
-    assert build_resolved_view(_tool(approval_view=None), {}) is None
-
-
 def test_build_resolved_view_with_view():
     view = ApprovalView(blocks=[CodeBlock(field="cmd", language="bash")])
     resolved = build_resolved_view(_tool(approval_view=view), {"cmd": "ls"})

@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 from dataclasses import replace
 
 from hypergolic.commands.argv import positional
@@ -41,16 +40,11 @@ from hypergolic.tools import guaranteed_output
 
 logger = logging.getLogger(__name__)
 
-_SHA = re.compile(r"^[0-9a-f]{40}$")
-
-
 async def _handle_land(inp: LandInput, ctx: ToolContext) -> CommandResult:
     session = ctx.session
     project = get_app().find_project(session.project_id)
     if project is None:
         return CommandResult.fail(f"unknown project {session.project_id!r}")
-    if not _SHA.match(inp.sha):
-        return CommandResult.fail(f"not a commit sha: {inp.sha!r}")
     valid = await async_run_git_command("check-ref-format", "--branch", inp.branch)
     if valid.returncode != 0:
         return CommandResult.fail(f"rejected: not a valid branch name: {inp.branch!r}")

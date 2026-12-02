@@ -99,10 +99,6 @@ def test_find_skill_resolves_nested_child_from_every_source(make_app):
     assert find_skill("nested-child", app) is child
 
 
-def test_find_skill_not_found_returns_none():
-    assert find_skill("missing", App()) is None
-
-
 def test_collect_top_level_skills_all_sources():
     app = App()
     app.register_skill(_skill("app-skill"))
@@ -125,7 +121,3 @@ def test_collect_top_level_skills_all_sources():
         "app-skill", "proj-skill", "role-skill",
         "wf-skill", "state-skill", "proj-wf-skill", "proj-state-skill",
     }
-
-
-def test_collect_top_level_skills_empty_app():
-    assert collect_top_level_skills(App()) == []

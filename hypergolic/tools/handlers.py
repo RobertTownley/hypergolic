@@ -3,14 +3,14 @@
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
-from anthropic.types import MessageParam, ToolResultBlockParam, ToolUseBlock
+from anthropic.types import MessageParam, ToolUseBlock
 from anthropic.types.message import Message
 
 from hypergolic.git.worktree_lifecycle import WorktreeUnavailableError, wait_for_ready
 from hypergolic.harness.bridge import invoke_tool, run_tool_call_validation
-from hypergolic.harness.primitives.results import ToolResult
+from hypergolic.harness.primitives.results import GitDelta, ToolResult, ToolResultMeta
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.harness.primitives.validation import ValidationResult
 from hypergolic.invocations import recorder
@@ -90,21 +90,20 @@ async def _process_single_tool(
     session: Session,
     broadcast: BroadcastFn,
     approval_callback: ApprovalCallback | None,
-) -> ToolResultBlockParam:
+) -> ToolResult:
     inv = await recorder.begin(recorder.Invocation(
         session_id=session.id, tool_name=content.name,
         params=content.input,
         tool_use_id=content.id,
     ))
     try:
-        block = await _run_single_tool(content, tool_map, session, broadcast, approval_callback, inv)
+        output = await _run_single_tool(content, tool_map, session, broadcast, approval_callback, inv)
     except BaseException:
         await recorder.finish(inv, recorder.ERROR)
         raise
-    failed = bool(block.get("is_error"))
-    status = recorder.DENIED if inv.status == recorder.DENIED else recorder.ERROR if failed else recorder.OK
+    status = recorder.DENIED if inv.status == recorder.DENIED else recorder.ERROR if output.is_error else recorder.OK
     await recorder.finish(inv, status, inv.exit_code)
-    return block
+    return output
 
 
 async def _run_single_tool(
@@ -114,21 +113,17 @@ async def _run_single_tool(
     broadcast: BroadcastFn,
     approval_callback: ApprovalCallback | None,
     inv: recorder.Invocation,
-) -> ToolResultBlockParam:
+) -> ToolResult:
     tool = tool_map.get(content.name)
     if tool is None:
         logger.error(
             "Tool '%s' not found in tool_map (available: %s)",
             content.name, list(tool_map.keys()),
         )
-        return ToolResultBlockParam(
-            tool_use_id=content.id,
-            type="tool_result",
-            content=(
-                f"Tool '{content.name}' is not available. Only `cmd` ships over "
-                "the wire; every other capability is a command on PATH in the "
-                "sandbox \u2014 see /tools/index.md."
-            ),
+        return ToolResult.text(
+            f"Tool '{content.name}' is not available. Only `cmd` ships over "
+            "the wire; every other capability is a command on PATH in the "
+            "sandbox \u2014 see /tools/index.md.",
             is_error=True,
         )
 
@@ -139,19 +134,16 @@ async def _run_single_tool(
         try:
             parsed_input = tool.input_schema.model_validate(tool_input)
         except Exception as e:
-            return result_block(content.id, ToolResult.text(f"Invalid tool input: {e}", is_error=True))
+            return ToolResult.text(f"Invalid tool input: {e}", is_error=True)
 
     if tool.requires_worktree:
         try:
             await wait_for_ready(session.id)
         except WorktreeUnavailableError as err:
-            return result_block(
-                content.id,
-                ToolResult.text(
+            return ToolResult.text(
                     f"Tool '{content.name}' requires a ready worktree, but it is unavailable: {err}",
                     is_error=True,
-                ),
-            )
+                )
 
     ctx = ToolContext(
         session=session, broadcast=broadcast, tool_id=tool.id,
@@ -163,7 +155,7 @@ async def _run_single_tool(
         else await run_tool_call_validation(tool, parsed_input, ctx)
     )
     if not validation.is_valid:
-        return result_block(content.id, ToolResult.text(validation.message or "", is_error=True))
+        return ToolResult.text(validation.message or "", is_error=True)
 
     approval_decision = conduct_decision(
         resolve_approval_decision(tool, tool_input, session), conducted,
@@ -172,7 +164,7 @@ async def _run_single_tool(
     if approval_decision.decision == _DENY:
         reason = approval_decision.reason or "Tool call denied by approval rule."
         inv.status = recorder.DENIED
-        return result_block(content.id, ToolResult.text(reason, is_error=True))
+        return ToolResult.text(reason, is_error=True)
 
     approved_annotations: list[AnnotationItem] | None = None
     if approval_decision.decision in (_REQUIRE_APPROVAL, _DELEGATE) and approval_callback:
@@ -198,15 +190,10 @@ async def _run_single_tool(
         )
 
         if response.mock_result is not None:
-            return result_block(
-                content.id, ToolResult.text(response.mock_result, is_error=response.mock_is_error),
-            )
+            return ToolResult.text(response.mock_result, is_error=response.mock_is_error)
         if not response.approved:
             inv.status = recorder.DENIED
-            return result_block(
-                content.id,
-                ToolResult.text(format_denial(response), is_error=True),
-            )
+            return ToolResult.text(format_denial(response), is_error=True)
 
         approved_annotations = response.annotations
 
@@ -223,14 +210,15 @@ async def _run_single_tool(
     if approved_annotations and not output.is_error:
         output = append_annotations(output, approved_annotations)
 
-    return result_block(content.id, output)
+    return output
 
 
-def _merge_block_meta(block: ToolResultBlockParam, extra: dict[str, Any]) -> None:
-    raw = cast("dict[str, Any]", block)
-    meta = dict(raw.get("meta") or {})
-    meta.update(extra)
-    raw["meta"] = meta
+def _measured(output: ToolResult, git_delta: GitDelta | None) -> ToolResult:
+    meta = (output.meta or ToolResultMeta()).model_copy(update={
+        "output_tokens": count_result_tokens(output.content),
+        "git_delta": git_delta,
+    })
+    return output.model_copy(update={"meta": meta})
 
 
 async def handle_tool_use(
@@ -248,25 +236,21 @@ async def handle_tool_use(
         if isinstance(block, ToolUseBlock)
     ]
 
-    sandbox_indices = [
-        i for i, block in enumerate(tool_use_blocks) if block.name == SANDBOX_TOOL_ID
-    ]
-    before_repos = await snapshot_sandbox_repos(session.id) if sandbox_indices else None
+    last_sandbox_call = max(
+        (i for i, block in enumerate(tool_use_blocks) if block.name == SANDBOX_TOOL_ID), default=None,
+    )
+    before_repos = await snapshot_sandbox_repos(session.id) if last_sandbox_call is not None else None
 
-    tool_result_blocks: list[ToolResultBlockParam] = list(await asyncio.gather(*[
+    outputs = await asyncio.gather(*[
         _process_single_tool(block, tool_map, session, broadcast, approval_callback)
         for block in tool_use_blocks
-    ]))
+    ])
 
-    for block in tool_result_blocks:
-        tok = count_result_tokens(block.get("content"))
-        if tok > 0:
-            _merge_block_meta(block, {"output_tokens": tok})
-
-    if sandbox_indices:
-        delta = await diff_sandbox_repos(session.id, before_repos)
-        if delta is not None:
-            _merge_block_meta(tool_result_blocks[sandbox_indices[-1]], {"git_delta": delta})
+    git_delta = await diff_sandbox_repos(session.id, before_repos) if last_sandbox_call is not None else None
+    tool_result_blocks = [
+        result_block(block.id, _measured(output, git_delta if i == last_sandbox_call else None))
+        for i, (block, output) in enumerate(zip(tool_use_blocks, outputs, strict=True))
+    ]
 
     return ToolUseResult(
         message={"role": "user", "content": tool_result_blocks},

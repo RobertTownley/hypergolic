@@ -48,13 +48,6 @@ def _sso() -> SsoConfig:
         return SsoConfig()
 
 
-def reset_throttles() -> None:
-    """Clear throttle state (tests)."""
-    _login_failures.clear()
-    _next_login_allowed.clear()
-    _last_probe.clear()
-
-
 def login_attempts_exhausted(profile: str | None) -> bool:
     return _login_failures.get(profile, 0) >= _sso().max_login_attempts
 

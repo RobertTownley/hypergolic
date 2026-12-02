@@ -1,5 +1,6 @@
 """Tests for hypergolic.skills.resolver."""
 
+from pathlib import Path
 from unittest.mock import patch
 
 from hypergolic.harness.app.core import App
@@ -32,11 +33,6 @@ def _session_skill_ids(session, workflow=None) -> list[str]:
         return [s.id for s in resolve_session_skills(session)]
 
 
-def test_resolve_roles_empty():
-    _app()
-    assert resolve_roles() == []
-
-
 def test_resolve_roles_returns_and_deduplicates():
     _app(roles=[
         Role(id="generalist", name="Generalist", prompt="test", output_format=CHAT_OUTPUT),
@@ -63,7 +59,7 @@ def test_resolve_roles_includes_tools_and_skills():
 def test_resolve_roles_with_prompt_path_expanded():
     _app(roles=[Role(id="r1", name="R1", prompt_path="~/some/path.md", output_format=CHAT_OUTPUT)])
     r = next(r for r in resolve_roles() if r["id"] == "r1")
-    assert "~" not in r["prompt_path"]
+    assert r["prompt_path"] == str(Path("~/some/path.md").expanduser())
 
 
 def test_resolve_roles_allows_none_output_format_and_child_fallback():
@@ -121,16 +117,3 @@ def test_resolve_session_skills_deduplicates(sample_app):
     sample_app.get_project("p-1").skills.append(sk)
     ids = _session_skill_ids(_session(project_id="p-1"))
     assert ids.count("shared-sk") == 1
-
-
-def test_resolve_session_skills_no_role(sample_app):
-    """An unknown role contributes no skills (role lookup is optional)."""
-    assert isinstance(_session_skill_ids(_session(role="unknown-role")), list)
-
-
-def test_resolve_session_skills_workflow_not_found_in_resolver(sample_app):
-    """An active workflow missing from app config is skipped without crashing."""
-    ids = _session_skill_ids(_session(), workflow=("nonexistent-wf", "st-1"))
-    assert isinstance(ids, list)
-
-

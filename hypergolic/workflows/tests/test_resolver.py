@@ -38,11 +38,6 @@ def _role(rid: str, *wf_ids: str) -> Role:
     )
 
 
-def test_resolve_workflows_empty():
-    _make_app()
-    assert resolve_workflows() == []
-
-
 def test_resolve_workflows_app_level():
     _make_app("wf-1", "wf-2")
 

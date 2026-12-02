@@ -9,8 +9,13 @@ UI metadata collection never interferes with tool execution.
 import logging
 import shlex
 from dataclasses import dataclass
-from typing import Any
 
+from hypergolic.harness.primitives.results import (
+    GitDelta,
+    GitDeltaCommit,
+    GitDeltaFile,
+    GitDeltaRepo,
+)
 from hypergolic.sandbox.manager import sandbox_rows
 from hypergolic.sandbox.manager.exec import exec_in_sandbox
 from hypergolic.sandbox.model.constants import (
@@ -136,7 +141,7 @@ _hg_diff() {{
     return "\n".join(lines)
 
 
-def _parse_repo_section(name: str, body: str) -> dict[str, Any] | None:
+def _parse_repo_section(name: str, body: str) -> GitDeltaRepo | None:
     sections: dict[str, list[str]] = {}
     current: str | None = None
     for line in body.splitlines():
@@ -152,26 +157,26 @@ def _parse_repo_section(name: str, body: str) -> dict[str, Any] | None:
         if len(parts) == 2 and parts[1]:
             statuses[parts[1]] = parts[0][:1]
 
-    files: list[dict[str, Any]] = []
+    files: list[GitDeltaFile] = []
     for line in sections.get(_MARKER_NUMSTAT, ()):
         parts = line.split("\t", 2)
         if len(parts) != 3 or not parts[2]:
             continue
-        add_s, del_s, path = parts
-        binary = add_s == "-" or del_s == "-"
-        files.append({
-            "path": path,
-            "status": statuses.get(path, "M"),
-            "added": 0 if binary else int(add_s),
-            "deleted": 0 if binary else int(del_s),
-            **({"binary": True} if binary else {}),
-        })
+        added, deleted, path = parts
+        binary = added == "-" or deleted == "-"
+        files.append(GitDeltaFile(
+            path=path,
+            status=statuses.get(path, "M"),
+            added=0 if binary else int(added),
+            deleted=0 if binary else int(deleted),
+            binary=binary,
+        ))
 
-    commits: list[dict[str, str]] = []
+    commits: list[GitDeltaCommit] = []
     for line in sections.get(_MARKER_COMMITS, ()):
         parts = line.split("\t", 1)
         if len(parts) == 2 and parts[0]:
-            commits.append({"sha": parts[0], "subject": parts[1]})
+            commits.append(GitDeltaCommit(sha=parts[0], subject=parts[1]))
 
     if not files and not commits:
         return None
@@ -181,18 +186,13 @@ def _parse_repo_section(name: str, body: str) -> dict[str, Any] | None:
     if truncated:
         raw_diff = raw_diff[:MAX_DIFF_BYTES]
 
-    entry: dict[str, Any] = {"repo": name, "files": files}
-    if commits:
-        entry["commits"] = commits
-    if raw_diff:
-        entry["diff"] = raw_diff
-        if truncated:
-            entry["diff_truncated"] = True
-    return entry
+    return GitDeltaRepo(
+        repo=name, files=files, commits=commits, diff=raw_diff or None, diff_truncated=truncated,
+    )
 
 
-def parse_diff_output(stdout: str) -> dict[str, Any] | None:
-    repos: list[dict[str, Any]] = []
+def parse_diff_output(stdout: str) -> GitDelta | None:
+    repos: list[GitDeltaRepo] = []
     chunks = stdout.split(_MARKER_REPO)
     for chunk in chunks[1:]:
         end = chunk.find("===\n")
@@ -203,7 +203,7 @@ def parse_diff_output(stdout: str) -> dict[str, Any] | None:
         parsed = _parse_repo_section(name, body)
         if parsed is not None:
             repos.append(parsed)
-    return {"repos": repos} if repos else None
+    return GitDelta(repos=repos) if repos else None
 
 
 async def _sandbox_running(session_id: str) -> bool:
@@ -236,8 +236,7 @@ async def snapshot_sandbox_repos(session_id: str) -> dict[str, RepoSnapshot] | N
 async def diff_sandbox_repos(
     session_id: str,
     before: dict[str, RepoSnapshot] | None,
-) -> dict[str, Any] | None:
-    """Return per-repo file/commit deltas produced during a turn, or ``None``."""
+) -> GitDelta | None:
     try:
         if not await _sandbox_running(session_id):
             return None

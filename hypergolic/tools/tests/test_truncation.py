@@ -4,7 +4,7 @@ from typing import Any, cast
 
 import pytest
 
-from hypergolic.harness.primitives.results import ToolResult
+from hypergolic.harness.primitives.results import ToolResult, ToolResultMeta
 from hypergolic.tools.truncation import result_block, truncate_tool_output
 from tests.helpers.blocks import all_texts
 
@@ -22,9 +22,9 @@ def test_result_block(is_error):
 
 
 def test_result_block_carries_meta_for_the_ui():
-    output = ToolResult(content=[{"type": "text", "text": "ok"}], meta={"k": "v"})
+    output = ToolResult(content=[{"type": "text", "text": "ok"}], meta=ToolResultMeta(workflow_id="w"))
     block = result_block("tu-1", output)
-    assert cast(dict[str, Any], block)["meta"] == {"k": "v"}
+    assert cast(dict[str, Any], block)["meta"] == {"workflow_id": "w"}
 
 
 def test_result_block_omits_meta_when_unset():
@@ -35,8 +35,8 @@ def test_result_block_omits_meta_when_unset():
 
 
 def test_truncate_preserves_meta():
-    output = ToolResult(content=[{"type": "text", "text": "x" * 100}], meta={"k": "v"})
-    assert truncate_tool_output(output, limit=10).meta == {"k": "v"}
+    output = ToolResult(content=[{"type": "text", "text": "x" * 100}], meta=ToolResultMeta(workflow_id="w"))
+    assert truncate_tool_output(output, limit=10).meta == ToolResultMeta(workflow_id="w")
 
 
 def test_truncate_under_limit():

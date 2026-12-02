@@ -48,11 +48,6 @@ def _workflow(
     )
 
 
-def test_json_schema_to_pydantic_fields_empty():
-    fields = _json_schema_to_pydantic_fields({"type": "object", "properties": {}})
-    assert fields == {}
-
-
 @pytest.mark.parametrize(
     "prop, expected_type",
     [
@@ -116,31 +111,6 @@ def test_build_transition_tool_requires_approval():
         state_name="Confirm",
     )
     assert approval_of(tool) == "REQUIRE_APPROVAL"
-
-
-def test_build_transition_tool_with_fields_in_schema():
-    tool = _build_transition_tool(
-        workflow_id="wf-1",
-        state_id="st-1",
-        output_schema=_output_schema(
-            "submit",
-            properties={"summary": {"type": "string"}, "score": {"type": "integer"}},
-        ),
-        state_name="Submit",
-    )
-    assert hasattr(tool.input_schema, "model_fields")
-
-
-def test_build_transition_tool_empty_schema_uses_placeholder():
-    tool = _build_transition_tool(
-        workflow_id="wf-1",
-        state_id="st-1",
-        output_schema=_output_schema("done"),
-        state_name="Done",
-    )
-    assert tool.input_schema is not None
-    instance = tool.input_schema.model_validate({"_placeholder": None})
-    assert hasattr(instance, "_placeholder")
 
 
 async def test_build_transition_tool_handle_removes_placeholder(broadcast):

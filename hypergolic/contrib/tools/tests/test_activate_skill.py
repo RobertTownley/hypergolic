@@ -12,6 +12,7 @@ from hypergolic.harness.project import Project
 from hypergolic.skills import activation_rows
 from tests._factories import build_session
 from tests.conftest import make_session
+from tests.helpers.blocks import first_text
 
 
 async def _noop_broadcast(event) -> None:  # pragma: no cover
@@ -41,7 +42,7 @@ def ctx():
 
 async def test_activation_names_tools_and_subskills(ctx):
     result = await run_activate_skill(ActivateSkillInput(name="frontend"), ctx)
-    text = result.first_text()
+    text = first_text(result.content)
     assert "frontend prompt" in text
     assert "lint_styles" in text
     assert "css — Deep CSS conventions" in text
@@ -51,7 +52,7 @@ async def test_activation_names_tools_and_subskills(ctx):
 async def test_a_subskill_loads_its_parent_first(ctx):
     result = await run_activate_skill(ActivateSkillInput(name="css"), ctx)
     assert not result.is_error
-    text = result.first_text()
+    text = first_text(result.content)
     assert text.index("frontend prompt") < text.index("css prompt")
     assert activation_rows.skill_ids("s1") == ["frontend", "css"]
 
@@ -59,7 +60,7 @@ async def test_a_subskill_loads_its_parent_first(ctx):
 async def test_an_activated_parent_is_not_reloaded(ctx):
     await run_activate_skill(ActivateSkillInput(name="frontend"), ctx)
     result = await run_activate_skill(ActivateSkillInput(name="css"), ctx)
-    text = result.first_text()
+    text = first_text(result.content)
     assert "css prompt" in text and "frontend prompt" not in text
 
 
@@ -82,7 +83,7 @@ async def test_a_deep_subskill_loads_every_unactivated_ancestor_outermost_first(
 async def test_unknown_skill_lists_only_reachable_skills(ctx):
     result = await run_activate_skill(ActivateSkillInput(name="nope"), ctx)
     assert result.is_error
-    text = result.first_text()
+    text = first_text(result.content)
     assert "frontend" in text and "css" not in text
     assert activation_rows.skill_ids("s1") == []
 
@@ -96,7 +97,7 @@ async def test_activation_is_recorded_once_per_skill_under_its_canonical_id(ctx)
 
 async def test_a_name_in_other_case_resolves(ctx):
     result = await run_activate_skill(ActivateSkillInput(name="Frontend"), ctx)
-    assert "frontend prompt" in result.first_text()
+    assert "frontend prompt" in first_text(result.content)
 
 
 def _two_parent_ctx(sid):
@@ -116,7 +117,7 @@ async def test_a_subskill_with_an_active_second_parent_loads_no_ancestor():
     ctx = _two_parent_ctx("s3")
     await run_activate_skill(ActivateSkillInput(name="ios"), ctx)
     result = await run_activate_skill(ActivateSkillInput(name="tokens"), ctx)
-    assert "ios prompt" not in result.first_text()
+    assert "ios prompt" not in first_text(result.content)
     assert activation_rows.skill_ids("s3") == ["ios", "tokens"]
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -95,10 +96,9 @@ async def _conclude_session(session: Session) -> None:
     await asyncio.to_thread(
         clear_session_worktree_fields, session.id, clear_branch=True
     )
-    assert session.worktree_branch  # set at create_session, immutable after
     await asyncio.to_thread(
         delete_hypergolic_ref,
-        session.project_path, session.project_id, session.worktree_branch,
+        session.project_path, session.project_id, session.live_branch(),
     )
     # Synchronous (not schedule_teardown): this process exits right after, so
     # a daemon thread would be killed mid-removal.
@@ -129,7 +129,7 @@ def _register_cli_turn_runner() -> None:
 
 
 async def _run_turn(
-    make_session: Any,
+    make_session: Callable[[], Session],
     user_message: MessageParam,
     conclude: bool,
 ) -> tuple[Session, Message | None, list[dict[str, Any]]]:
@@ -241,18 +241,22 @@ def run(
         if existing.origin != "cli":
             typer.echo(f"Session {session} was not started by `hypergolic run`; refusing to drive it.", err=True)
             raise typer.Exit(2)
-        make_session = lambda: existing  # noqa: E731
+
+        def make_session() -> Session:
+            return existing
     else:
         if not project:
             raise typer.BadParameter("--project is required for a new session")
         project_obj = _resolve_project(app, project)
         resolved_base = base_branch or _default_base_branch(project_obj.git_root)
-        make_session = lambda: create_session(  # noqa: E731
-            project_id=project_obj.id,
-            base_branch=resolved_base,
-            model=model,
-            origin="cli",
-        )
+
+        def make_session() -> Session:
+            return create_session(
+                project_id=project_obj.id,
+                base_branch=resolved_base,
+                model=model,
+                origin="cli",
+            )
 
     try:
         session_obj, response, payloads = asyncio.run(

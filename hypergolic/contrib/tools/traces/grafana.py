@@ -16,13 +16,9 @@ def since_seconds(since: str) -> int:
     return int(since[:-1]) * _UNITS[since[-1]]
 
 
-def with_select(traceql: str) -> str:
-    return traceql if "select(" in traceql else traceql + _SELECT
-
-
 def search(traceql: str, since: str, limit: int) -> list[dict[str, Any]]:
     end = int(time.time())
-    params = {"q": with_select(traceql), "start": end - since_seconds(since), "end": end,
+    params = {"q": traceql if "select(" in traceql else traceql + _SELECT, "start": end - since_seconds(since), "end": end,
         "limit": limit, "spss": 10}
     return _get("tempo", "/api/search", params).get("traces", [])
 

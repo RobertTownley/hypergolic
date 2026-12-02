@@ -32,10 +32,6 @@ def redeem_bootstrap_token(value: str) -> str | None:
         return _session_token
 
 
-def get_session_token() -> str:
-    return _session_token
-
-
 def verify_token(value: str) -> bool:
     if not _session_token:
         return False

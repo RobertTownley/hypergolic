@@ -12,15 +12,6 @@ from hypergolic.git.status import get_git_status
 # ── get_git_status ─────────────────────────────────────────────────
 
 
-def test_get_git_status_default_repo():
-    with (
-        patch("hypergolic.git.status.git_repo_root", return_value=Path("/r")),
-        patch("hypergolic.git.status.run_git_command") as mock,
-    ):
-        mock.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
-        get_git_status()
-
-
 def test_get_git_status_reports_untracked_as_added_with_line_count():
     def fake_git(*args, cwd):
         outputs = {

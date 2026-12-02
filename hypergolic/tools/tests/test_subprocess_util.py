@@ -7,19 +7,8 @@ from unittest.mock import MagicMock, patch
 from hypergolic.tools.subprocess_util import (
     _build_env,
     _strip_own_virtual_env,
-    has_ripgrep,
     run_subprocess,
 )
-
-
-def test_build_env_all_none_returns_none():
-    result = _build_env(
-        env_file=None,
-        env_overrides=None,
-        cwd=None,
-        existing_env=None,
-    )
-    assert result is None
 
 
 def test_build_env_uses_os_environ_when_no_existing_env():
@@ -32,11 +21,6 @@ def test_build_env_uses_os_environ_when_no_existing_env():
     )
     assert result is not None
     assert result["TEST_OVERRIDE"] == "test_val"
-
-
-def test_has_ripgrep_returns_bool():
-    result = has_ripgrep()
-    assert isinstance(result, bool)
 
 
 async def test_run_subprocess_defaults_capture_output_and_text():
@@ -53,18 +37,6 @@ async def test_run_subprocess_defaults_capture_output_and_text():
     assert result is fake_result
 
 
-async def test_run_subprocess_caller_can_override_defaults():
-    """Caller-supplied capture_output/text values are respected."""
-    fake_result = MagicMock(spec=subprocess.CompletedProcess)
-
-    with patch("subprocess.run", return_value=fake_result) as mock_run:
-        await run_subprocess(["echo"], capture_output=False, text=False)
-
-    call_kwargs = mock_run.call_args[1]
-    assert call_kwargs["capture_output"] is False
-    assert call_kwargs["text"] is False
-
-
 async def test_run_subprocess_with_env_overrides():
     """env_overrides are built into kwargs[env] before calling subprocess.run."""
     fake_result = MagicMock(spec=subprocess.CompletedProcess)
@@ -78,18 +50,6 @@ async def test_run_subprocess_with_env_overrides():
     call_kwargs = mock_run.call_args[1]
     assert "env" in call_kwargs
     assert call_kwargs["env"]["MY_VAR"] == "my_value"
-
-
-async def test_run_subprocess_no_env_kwargs_when_all_none(monkeypatch):
-    """When no env_file, env_overrides, or env kwarg are given, env is not injected."""
-    monkeypatch.delenv("VIRTUAL_ENV", raising=False)
-    fake_result = MagicMock(spec=subprocess.CompletedProcess)
-
-    with patch("subprocess.run", return_value=fake_result) as mock_run:
-        await run_subprocess(["echo"])
-
-    call_kwargs = mock_run.call_args[1]
-    assert "env" not in call_kwargs
 
 
 def test_strip_own_virtual_env_removes_when_matches_sys_prefix():

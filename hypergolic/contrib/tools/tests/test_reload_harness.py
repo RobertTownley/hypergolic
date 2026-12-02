@@ -11,6 +11,7 @@ from hypergolic.harness.app.core import App
 from hypergolic.harness.primitives.tool import ToolContext
 from tests._factories import approval_of, build_session
 from tests.conftest import make_project, make_session
+from tests.helpers.blocks import first_text
 
 
 @pytest.fixture
@@ -35,7 +36,7 @@ async def test_reload_reports_counts_and_rebinds_override_pins(ctx):
     ):
         result = await run_reload_harness(ctx)
     assert not result.is_error
-    text = result.first_text()
+    text = first_text(result.content)
     assert f"{len(app.tools)} tools" in text
     assert "restart" in text
     drop.assert_called_once()
@@ -51,6 +52,6 @@ async def test_reload_failure_is_an_error_result_and_keeps_pins(ctx):
     ):
         result = await run_reload_harness(ctx)
     assert result.is_error
-    assert "bad role" in result.first_text()
-    assert "still live" in result.first_text()
+    assert "bad role" in first_text(result.content)
+    assert "still live" in first_text(result.content)
     drop.assert_not_called()

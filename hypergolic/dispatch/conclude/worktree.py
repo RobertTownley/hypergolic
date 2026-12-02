@@ -104,7 +104,6 @@ async def preserve_sandbox_branch(session: Session) -> bool:
     preserve). Only a running sandbox is asked: conclude never starts (or
     rebuilds) one, so a stopped sandbox preserves nothing.
     """
-    assert session.worktree_branch and session.base_branch
     project = _project_for(session)
     if project is None:
         return False  # unregistered project: nothing can be fetched

@@ -18,7 +18,7 @@ from hypergolic.websocket.schemas import (
     ApprovalDisplayedMessage,
     ApprovalResponseMessage,
 )
-from hypergolic.websocket.turn_manager import TurnManager
+from hypergolic.websocket.turn_manager import PendingApproval, TurnManager
 
 
 async def test_approval_callback_basic(broadcast):
@@ -36,10 +36,7 @@ async def test_approval_callback_basic(broadcast):
 
     async def approve_soon():
         await asyncio.sleep(0.01)
-        entry = tm.pending_approvals.get("tu-1")
-        assert entry is not None
-        _, fut = entry
-        fut.set_result(ApprovalResponse(approved=True))
+        tm.pending_approvals["tu-1"].future.set_result(ApprovalResponse(approved=True))
 
     task = asyncio.create_task(approve_soon())
     result = await callback(req)
@@ -71,7 +68,7 @@ async def test_approval_callback_no_session_id(broadcast):
 
     async def approve_soon():
         await asyncio.sleep(0.01)
-        _, fut = tm.pending_approvals["tu-2"]
+        fut = tm.pending_approvals["tu-2"].future
         fut.set_result(ApprovalResponse(approved=False, denial_reason="no"))
 
     task = asyncio.create_task(approve_soon())
@@ -106,7 +103,7 @@ async def test_approval_callback_with_approval_view(broadcast):
 
     async def approve_soon():
         await asyncio.sleep(0.01)
-        _, fut = tm.pending_approvals["tu-3"]
+        fut = tm.pending_approvals["tu-3"].future
         fut.set_result(ApprovalResponse(approved=True))
 
     task = asyncio.create_task(approve_soon())
@@ -136,7 +133,7 @@ async def test_approval_callback_cleans_up_on_cancel(broadcast):
 
     async def cancel_soon():
         await asyncio.sleep(0.01)
-        _, fut = tm.pending_approvals["tu-4"]
+        fut = tm.pending_approvals["tu-4"].future
         fut.cancel()
 
     task = asyncio.create_task(cancel_soon())
@@ -144,7 +141,6 @@ async def test_approval_callback_cleans_up_on_cancel(broadcast):
         await callback(req)
     await task
     assert "tu-4" not in tm.pending_approvals
-    assert "tu-4" not in tm.approval_payloads
     closed = hub.send.call_args_list[-1].args[0]
     assert closed["type"] == "tool_approval_closed"
     assert closed["outcome"] == "cancelled"
@@ -162,7 +158,7 @@ async def test_approval_trail_is_persisted(broadcast, audit_rows):
         await record_approval_displayed(
             ApprovalDisplayedMessage(tool_use_id="tu-5", surface="merge_review"), tm,
         )
-        _, fut = tm.pending_approvals["tu-5"]
+        fut = tm.pending_approvals["tu-5"].future
         fut.set_result(ApprovalResponse(approved=True))
 
     task = asyncio.create_task(display_then_approve())
@@ -190,7 +186,7 @@ async def test_card_raised_after_turn_restores_idle(broadcast, session_rows):
     task = asyncio.create_task(callback(req))
     await asyncio.sleep(0.01)
     assert session_rows["s-7"].status == SessionStatus.AWAITING_APPROVAL
-    _, fut = tm.pending_approvals["tu-7"]
+    fut = tm.pending_approvals["tu-7"].future
     fut.set_result(ApprovalResponse(approved=True))
     await task
     assert session_rows["s-7"].status == SessionStatus.IDLE
@@ -209,7 +205,7 @@ async def test_status_stays_awaiting_while_turn_moves_on(broadcast, session_rows
     shown = [c.args[0].content[0]["status"] for c in broadcast.call_args_list]
     assert shown == ["awaiting_approval", "awaiting_approval"]
 
-    _, fut = tm.pending_approvals["tu-6"]
+    fut = tm.pending_approvals["tu-6"].future
     fut.set_result(ApprovalResponse(approved=True))
     await task
     assert broadcast.call_args_list[-1].args[0].content[0]["status"] == "idle"
@@ -219,7 +215,7 @@ def test_resolve_approval_response_approved():
     tm = TurnManager()
     loop = asyncio.new_event_loop()
     fut = loop.create_future()
-    tm.pending_approvals["tu-1"] = ("s-1", fut)
+    tm.pending_approvals["tu-1"] = PendingApproval(session_id="s-1", tool_name="t", payload={}, future=fut, opened_at=0.0)
 
     msg = ApprovalResponseMessage(
         tool_use_id="tu-1",
@@ -235,7 +231,7 @@ def test_resolve_approval_response_denied_with_annotations():
     tm = TurnManager()
     loop = asyncio.new_event_loop()
     fut = loop.create_future()
-    tm.pending_approvals["tu-2"] = ("s-1", fut)
+    tm.pending_approvals["tu-2"] = PendingApproval(session_id="s-1", tool_name="t", payload={}, future=fut, opened_at=0.0)
 
     msg = ApprovalResponseMessage(
         tool_use_id="tu-2",
@@ -263,7 +259,7 @@ def test_resolve_approval_response_already_done():
     loop = asyncio.new_event_loop()
     fut = loop.create_future()
     fut.set_result(ApprovalResponse(approved=True))
-    tm.pending_approvals["tu-1"] = ("s-1", fut)
+    tm.pending_approvals["tu-1"] = PendingApproval(session_id="s-1", tool_name="t", payload={}, future=fut, opened_at=0.0)
 
     msg = ApprovalResponseMessage(tool_use_id="tu-1", approved=False)
     resolve_approval_response(msg, tm)
@@ -286,7 +282,7 @@ async def test_question_shows_awaiting_input_and_returns_the_answer(broadcast, s
     task = asyncio.create_task(callback(req))
     await asyncio.sleep(0.01)
     assert session_rows["s-q"].status == SessionStatus.AWAITING_INPUT
-    assert tm.approval_payloads["q-1"]["question"] == {"text": "Which?", "options": ["A"]}
+    assert tm.pending_approvals["q-1"].payload["question"] == {"text": "Which?", "options": ["A"]}
     resolve_approval_response(
         ApprovalResponseMessage(tool_use_id="q-1", approved=True, answer="A"), tm,
     )
@@ -315,10 +311,10 @@ async def test_an_approval_outranks_an_open_question(broadcast, session_rows):
     await asyncio.sleep(0.01)
     assert session_rows["s-r"].status == SessionStatus.AWAITING_APPROVAL
 
-    tm.pending_approvals["a-2"][1].set_result(ApprovalResponse(approved=True))
+    tm.pending_approvals["a-2"].future.set_result(ApprovalResponse(approved=True))
     await gating
     assert session_rows["s-r"].status == SessionStatus.AWAITING_INPUT
 
-    tm.pending_approvals["q-2"][1].set_result(ApprovalResponse(approved=True, answer="x"))
+    tm.pending_approvals["q-2"].future.set_result(ApprovalResponse(approved=True, answer="x"))
     await asking
     assert session_rows["s-r"].status == SessionStatus.TOOL_USE
