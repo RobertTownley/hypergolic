@@ -185,7 +185,7 @@ def test_default_models():
 
 def test_thinking_config():
     by_key = {m.key: m for m in DEFAULT_MODELS}
-    assert by_key["haiku"].thinking_config() is None
+    assert by_key["haiku"].thinking_config() == {"type": "disabled"}
     for key in ("sonnet", "opus", "fable"):
         assert by_key[key].thinking_config() == {"type": "adaptive", "display": "summarized"}
 

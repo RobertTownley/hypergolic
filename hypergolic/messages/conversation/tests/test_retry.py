@@ -273,7 +273,7 @@ def _bad_request(message: str) -> Exception:
 
 
 async def test_thinking_config_by_model(broadcast):
-    """Adaptive-thinking models request visible summaries; haiku omits it."""
+    """Adaptive-thinking models request visible summaries; haiku disables it."""
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
     await _run_stream(client, broadcast)
     assert client.messages.stream.call_args.kwargs["thinking"] == {
@@ -283,7 +283,7 @@ async def test_thinking_config_by_model(broadcast):
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
     low = build_session(sid="s1", project_id="p1", project_path="/tmp/p", model="haiku")
     await _run_stream(client, broadcast, session=low)
-    assert "thinking" not in client.messages.stream.call_args.kwargs
+    assert client.messages.stream.call_args.kwargs["thinking"] == {"type": "disabled"}
 
 
 async def test_role_output_format_constrains_the_final_message(broadcast):

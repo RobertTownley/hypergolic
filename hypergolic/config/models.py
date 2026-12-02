@@ -40,9 +40,9 @@ class Model(BaseModel):
             raise ValueError(f"Model '{self.key}': set prompt or prompt_path, not both")
         return self
 
-    def thinking_config(self) -> ThinkingConfigParam | None:
+    def thinking_config(self) -> ThinkingConfigParam:
         if not self.adaptive_thinking:
-            return None
+            return {"type": "disabled"}
         return {"type": "adaptive", "display": "summarized"}
 
 
