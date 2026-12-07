@@ -89,7 +89,6 @@ DEFAULT_MODELS: tuple[Model, ...] = (
         label="Claude Haiku 5.5",
         id="claude-haiku-5-5",
         pricing=Pricing(input=0.10, output=0.50, cache_write=0.125, cache_read=0.01),
-        adaptive_thinking=False,
     ),
     Model(
         key="sonnet",
