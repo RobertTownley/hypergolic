@@ -184,10 +184,10 @@ code_complexity_skill = Skill(
 
 code_quality_skill = Skill(
     id="code-quality",
-    tags=["quality", "review", "audit", "antipattern", "smell", "slop", "cleanup",
-        "readability", "maintainability", "tech-debt"],
+    tags=["review", "audit", "antipattern", "smell", "slop", "cleanup",
+        "tech-debt", "dead-code", "unused", "duplicate", "refactor"],
     name="Code Quality",
-    description="Judge code for antipatterns, conventions, and complexity. Activate when reviewing or auditing code",
+    description="Audit a codebase or review a diff for dead code, duplication, antipatterns, conventions, and complexity",
     prompt_path=contrib_path("prompts/skills/code-quality.md"),
     skills=[code_conventions_skill, code_complexity_skill],
 )

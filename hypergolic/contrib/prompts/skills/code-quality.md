@@ -3,7 +3,7 @@
 Judge code by its cost to the next reader and change, against the codebase's patterns
 
 ## Gather
-- When auditing a tree, sweep with `rg` first; subskills' "the change" means every file in scope
+- When auditing a tree, sweep with `rg` first
 - Sweep until searches yield no new findings
 - Trace each candidate's writers and readers across modules and languages
 - For suspected dead code or façades, count non-test callers (test-only code is dead)
