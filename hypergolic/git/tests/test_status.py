@@ -6,11 +6,6 @@ from unittest.mock import patch
 
 from hypergolic.git.status import get_git_status
 
-# ── _parse_numstat ─────────────────────────────────────────────────
-
-
-# ── get_git_status ─────────────────────────────────────────────────
-
 
 def test_get_git_status_default_repo():
     with (
@@ -26,11 +21,8 @@ def test_get_git_status_reports_untracked_as_added_with_line_count():
         outputs = {
             ("diff", "--name-status"): "M\told.py\n",
             ("diff", "--numstat"): "2\t1\told.py\n",
-            ("ls-files", "--others"): "new.py\nblob.bin\n",
-            ("diff", "--no-index"): {
-                "new.py": "3\t0\tnew.py\n",
-                "blob.bin": "-\t-\tblob.bin\n",
-            }.get(args[-1], ""),
+            ("ls-files", "--others"): "new.py\0blob.bin\0",
+            ("grep", "--untracked"): "old.py\x009\nnew.py\x003\n",
         }
         out = outputs.get(args[:2], "")
         return subprocess.CompletedProcess([], 0, stdout=out, stderr="")

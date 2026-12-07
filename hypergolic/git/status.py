@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from hypergolic.git.changes import untracked_additions, untracked_paths
+from hypergolic.git.changes import untracked_paths, worktree_line_counts
 from hypergolic.git.commands import git_repo_root, merge_base, run_git_command
 from hypergolic.git.schemas import ChangedFile, GitStatusResponse
 
@@ -62,12 +62,12 @@ def _all_changes_against_base(repo: Path, base_branch: str) -> list[ChangedFile]
         ))
         seen.add(filepath)
 
-    for filepath in untracked_paths(repo):
-        if filepath not in seen:
-            changes.append(ChangedFile(
-                path=filepath, status="A", staged=False,
-                additions=untracked_additions(repo, filepath), deletions=0,
-            ))
+    untracked = [p for p in untracked_paths(repo) if p not in seen]
+    adds = worktree_line_counts(repo) if untracked else {}
+    changes += [
+        ChangedFile(path=p, status="A", staged=False, additions=adds.get(p, 0), deletions=0)
+        for p in untracked
+    ]
 
     changes.sort(key=lambda c: c.path)
     return changes
