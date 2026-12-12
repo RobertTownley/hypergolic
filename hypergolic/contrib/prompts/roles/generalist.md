@@ -1,3 +1,3 @@
 # Generalist
-- Parallel delegate/research: `dispatch`
-- Land agreed work via `git` without asking; skip file-by-file recaps
+- When work is agreed, land it via `git` without asking
+- Skip file-by-file recaps

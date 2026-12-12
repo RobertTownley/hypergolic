@@ -74,9 +74,9 @@ class Model(BaseModel):
         chosen = override if override is not None else self.effort
         return self.adapt_effort(chosen)
 
-    def thinking_config(self) -> ThinkingConfigParam | None:
+    def thinking_config(self) -> ThinkingConfigParam:
         if not self.adaptive_thinking:
-            return None
+            return {"type": "disabled"}
         return {"type": "adaptive", "display": "summarized"}
 
     def output_config(self, effort: Effort | None = None) -> dict[str, str] | None:
@@ -126,26 +126,25 @@ DEFAULT_MODELS: tuple[Model, ...] = (
         key="haiku",
         label="Claude Haiku 5.5",
         id="claude-haiku-5-5",
-        pricing=Pricing(input=1.0, output=5.0, cache_write=1.25, cache_read=0.10),
-        adaptive_thinking=False,
+        pricing=Pricing(input=0.10, output=0.50, cache_write=0.125, cache_read=0.01),
     ),
     Model(
         key="sonnet",
         label="Claude Sonnet 5.5",
         id="claude-sonnet-5-5",
-        pricing=Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30),
+        pricing=Pricing(input=2.0, output=10.0, cache_write=2.5, cache_read=0.10),
     ),
     Model(
         key="opus",
         label="Claude Opus 5.5",
         id="claude-opus-5-5",
-        pricing=Pricing(input=5.0, output=25.0, cache_write=6.25, cache_read=0.50),
+        pricing=Pricing(input=4.0, output=20.0, cache_write=5.0, cache_read=0.20),
     ),
     Model(
         key="fable",
         label="Claude Fable 5.2",
         id="claude-fable-5-2",
-        pricing=Pricing(input=10.0, output=50.0, cache_write=12.5, cache_read=1.0),
+        pricing=Pricing(input=8.0, output=40.0, cache_write=10.0, cache_read=0.20),
     ),
 )
 

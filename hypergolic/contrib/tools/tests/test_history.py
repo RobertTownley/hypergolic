@@ -440,9 +440,9 @@ async def test_sessions_filters_by_model_and_compare_rolls_up_subtrees():
     assert (opus_row["user_msgs"], opus_row["tool_calls"], opus_row["tool_errors"], opus_row["lands"]) == (1, 2, 1, 1)
     assert opus_row["wall_secs"] == 90.0
     assert (opus_row["input_tokens"], opus_row["output_tokens"]) == (1500, 300)
-    assert opus_row["cost_usd"] == pytest.approx(0.011, abs=1e-4)
+    assert opus_row["cost_usd"] == pytest.approx(0.0081, abs=1e-4)
     assert sonnet_row["wall_secs"] == 45.0
-    assert sonnet_row["cost_usd"] == pytest.approx(0.012, abs=1e-4)
+    assert sonnet_row["cost_usd"] == pytest.approx(0.008, abs=1e-4)
 
     bad, _ = await _cli("compare", "CMP_OPUS_1")
     assert bad.is_error and "at least two" in bad.stderr

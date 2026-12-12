@@ -184,10 +184,11 @@ def test_default_models():
 
 
 def test_thinking_config():
-    by_key = {m.key: m for m in DEFAULT_MODELS}
-    assert by_key["haiku"].thinking_config() is None
-    for key in ("sonnet", "opus", "fable"):
-        assert by_key[key].thinking_config() == {"type": "adaptive", "display": "summarized"}
+    for model in DEFAULT_MODELS:
+        assert model.thinking_config() == {"type": "adaptive", "display": "summarized"}
+    pricing = Pricing(input=1.0, output=1.0, cache_write=1.0, cache_read=1.0)
+    plain = Model(key="plain", label="Plain", id="m", pricing=pricing, adaptive_thinking=False)
+    assert plain.thinking_config() == {"type": "disabled"}
 
 
 def test_model_rejects_prompt_and_prompt_path():
