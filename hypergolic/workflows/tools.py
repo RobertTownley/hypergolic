@@ -5,6 +5,7 @@ from pydantic import BaseModel, create_model
 
 from hypergolic.harness.primitives.approval import always
 from hypergolic.harness.primitives.bundles import OutputSchema
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.schemas import Session
@@ -88,12 +89,24 @@ def _build_transition_tool(
         description=description,
         input_schema=InputModel,
         run=_handle,
+        eval_behavior=always_execute,
         approval=always("REQUIRE_APPROVAL" if output_schema.requires_approval else "ALLOW"),
         approval_view=output_schema.approval_view,
     )
 
 
-def build_transition_tools(session: Session) -> tuple[list[Tool], str | None]:
+class _Unset:
+    pass
+
+
+_UNSET = _Unset()
+
+
+def build_transition_tools(
+    session: Session,
+    *,
+    wf_state: tuple[str, str] | _Unset | None = _UNSET,
+) -> tuple[list[Tool], str | None]:
     """Build workflow transition tools for a session's current state.
 
     Returns ``(tools, current_state_id)``. ``current_state_id`` is ``None``
@@ -101,11 +114,11 @@ def build_transition_tools(session: Session) -> tuple[list[Tool], str | None]:
     state lookup fails — callers use it to attribute the (possibly empty)
     tool list to a specific state for reason tracking.
     """
-    wf_state = get_session_workflow(session.id)
-    if wf_state is None:
+    resolved = get_session_workflow(session.id) if isinstance(wf_state, _Unset) else wf_state
+    if resolved is None:
         return [], None
 
-    workflow_id, current_state_id = wf_state
+    workflow_id, current_state_id = resolved
     wf = get_workflow(workflow_id)
     if wf is None:
         logger.warning("Active workflow '%s' not found in config", workflow_id)

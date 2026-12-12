@@ -9,7 +9,7 @@ from hypergolic.contrib.tools.review import (
     ReviewRepo,
     ReviewTool,
 )
-from hypergolic.dispatch.state import DispatchResult
+from hypergolic.dispatch.state import DispatchOutcome, DispatchResult
 from hypergolic.git.sandbox_integrate import SandboxGitError
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import ToolContext
@@ -28,7 +28,7 @@ async def _run(
     return await invoke(ReviewTool, ReviewInput(context=context, repo=repo), ctx)
 
 
-def _mock_dispatch(outcome: str = "success", conclusion: str = "LGTM"):
+def _mock_dispatch(outcome: DispatchOutcome = "success", conclusion: str = "LGTM"):
     return patch(
         "hypergolic.dispatch.runner.dispatch",
         new=AsyncMock(return_value=DispatchResult(
@@ -56,7 +56,7 @@ def _git(
 @pytest.fixture
 def clean():
     with patch(
-        "hypergolic.git.sandbox_integrate.assert_sandbox_worktree_clean",
+        "hypergolic.git.sandbox_integrate.assert_sandbox_workspace_clean",
         new=AsyncMock(),
     ) as clean:
         yield clean
@@ -85,7 +85,7 @@ async def test_review_fails_with_no_commits_beyond_base(session, monkeypatch):
     assert "--repo harness" in result.first_text()
 
 
-async def test_review_fails_on_dirty_worktree(session, clean):
+async def test_review_fails_on_dirty_workspace(session, clean):
     clean.side_effect = SandboxGitError("uncommitted changes")
     result = await _run(session)
     assert result.is_error
@@ -101,7 +101,7 @@ async def test_review_dispatches_reviewer_with_request(session):
     assert mock_dispatch.call_args[1]["role"] == "reviewer"
     assert "model" not in mock_dispatch.call_args[1]
     prompt_text = _prompt(mock_dispatch)
-    assert session.worktree_branch in prompt_text
+    assert session.workspace_branch in prompt_text
     assert "feat: add feature" in prompt_text
     assert "feature.py" in prompt_text
     assert "print('hi')" in prompt_text
@@ -117,18 +117,56 @@ async def test_review_includes_caller_context(session):
     assert "focus on error handling" in prompt_text
 
 
-async def test_review_omits_oversized_diff(session, monkeypatch):
-    monkeypatch.setattr(f"{_MOD}.MAX_INLINE_DIFF_CHARS", 100)
-    monkeypatch.setattr(f"{_MOD}._git", _git(diff="+x = 1\n" * 100))
+async def test_review_inlines_large_diff(session, monkeypatch):
+    large_diff = "+x = 1\n" * 10_000
+    monkeypatch.setattr(f"{_MOD}._git", _git(diff=large_diff))
 
     with _mock_dispatch() as mock_dispatch:
         await _run(session)
 
     prompt_text = _prompt(mock_dispatch)
-    assert "x = 1" not in prompt_text
-    assert "Too large to inline" in prompt_text
-    assert "git fetch origin refs/heads/main" in prompt_text
-    assert "diff FETCH_HEAD...HEAD" in prompt_text
+    assert large_diff in prompt_text
+
+
+async def test_review_carries_prior_blocking_findings_and_clears_on_approve(session):
+    from hypergolic.contrib.tools import review as review_mod
+
+    review_mod._prior_blocking.clear()
+    req_changes = DispatchResult(
+        outcome="success",
+        conclusion="Needs fixes",
+        output={
+            "status": "success",
+            "verdict": "request_changes",
+            "blocking": [{"location": "feature.py:12", "issue": "Handle None input"}],
+            "suggestions": [],
+        },
+    )
+    approved = DispatchResult(
+        outcome="success",
+        conclusion="LGTM",
+        output={
+            "status": "success",
+            "verdict": "approve",
+            "blocking": [],
+            "suggestions": [],
+        },
+    )
+    prompts: list[str] = []
+
+    async def fake_dispatch(**kwargs):
+        prompts.append(kwargs["content_blocks"][0]["text"])
+        return req_changes if len(prompts) == 1 else approved
+
+    with patch("hypergolic.dispatch.runner.dispatch", new=fake_dispatch):
+        await _run(session)
+        await _run(session)
+        await _run(session)
+
+    assert "Prior review findings" not in prompts[0]
+    assert "## Prior review findings" in prompts[1]
+    assert "`feature.py:12`: Handle None input" in prompts[1]
+    assert "Prior review findings" not in prompts[2]
 
 
 async def test_review_with_only_lockfile_changes_still_dispatches(session, monkeypatch):

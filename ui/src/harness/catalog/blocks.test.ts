@@ -22,40 +22,40 @@ function block(overrides: Partial<BuildingBlock>): BuildingBlock {
   };
 }
 
-const notion = block({ id: "notion", name: "Notion", tags: ["ticket"], content: "Move tickets to Done" });
+const taskwell = block({ id: "taskwell", name: "Taskwell", tags: ["ticket"], content: "Move tickets to Done" });
 const git = block({ id: "git", name: "Git", builtin: true, content: "land work; tickets optional" });
 const cmd = block({ kind: "tool", id: "cmd", name: "Cmd", builtin: true });
 
 describe("filterBlocks", () => {
   it("groups every block in kind order with no filters", () => {
-    const groups = filterBlocks([cmd, notion, git], { query: "", kinds: [], source: "all" });
+    const groups = filterBlocks([cmd, taskwell, git], { query: "", kinds: [], source: "all" });
     expect([...groups.keys()]).toEqual(["skill", "tool"]);
-    expect(groups.get("skill")!.map((m) => m.block.id)).toEqual(["git", "notion"]);
+    expect(groups.get("skill")!.map((m) => m.block.id)).toEqual(["git", "taskwell"]);
   });
 
   it("ranks metadata matches above body-only matches", () => {
-    const groups = filterBlocks([git, notion], { query: "ticket", kinds: [], source: "all" });
+    const groups = filterBlocks([git, taskwell], { query: "ticket", kinds: [], source: "all" });
     expect(groups.get("skill")!.map((m) => [m.block.id, m.contentOnly])).toEqual([
-      ["notion", false],
+      ["taskwell", false],
       ["git", true],
     ]);
   });
 
   it("requires every term to match", () => {
-    const groups = filterBlocks([git, notion], { query: "ticket done", kinds: [], source: "all" });
-    expect(groups.get("skill")!.map((m) => m.block.id)).toEqual(["notion"]);
+    const groups = filterBlocks([git, taskwell], { query: "ticket done", kinds: [], source: "all" });
+    expect(groups.get("skill")!.map((m) => m.block.id)).toEqual(["taskwell"]);
   });
 
   it("filters by kind and source", () => {
-    expect([...filterBlocks([cmd, notion, git], { query: "", kinds: ["tool"], source: "all" }).keys()]).toEqual(["tool"]);
-    const mine = filterBlocks([cmd, notion, git], { query: "", kinds: [], source: "mine" });
-    expect([...mine.values()].flat().map((m) => m.block.id)).toEqual(["notion"]);
+    expect([...filterBlocks([cmd, taskwell, git], { query: "", kinds: ["tool"], source: "all" }).keys()]).toEqual(["tool"]);
+    const mine = filterBlocks([cmd, taskwell, git], { query: "", kinds: [], source: "mine" });
+    expect([...mine.values()].flat().map((m) => m.block.id)).toEqual(["taskwell"]);
   });
 });
 
 describe("references", () => {
   it("names the file for file-backed blocks", () => {
-    expect(referencePath(notion)).toBe("/harness/x.md");
+    expect(referencePath(taskwell)).toBe("/harness/x.md");
   });
 
   it("marks generated content", () => {
@@ -72,6 +72,6 @@ describe("references", () => {
   });
 
   it("counts by kind", () => {
-    expect(countByKind([notion, git, cmd])).toMatchObject({ skill: 2, tool: 1, role: 0 });
+    expect(countByKind([taskwell, git, cmd])).toMatchObject({ skill: 2, tool: 1, role: 0 });
   });
 });

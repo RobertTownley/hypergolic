@@ -25,6 +25,7 @@ from hypergolic.sandbox.manager import sandbox_rows
 from hypergolic.sessions import session_rows
 from hypergolic.skills import activation_rows
 from hypergolic.workflows import workflow_rows
+from tests.helpers.watcher_tables import FakeEventRows, FakeWatchRows
 
 _last_now = datetime.min.replace(tzinfo=UTC)
 
@@ -58,7 +59,10 @@ class _Fake:
 
 
 class FakeSessionRows(_Fake):
-    module, names = session_rows, ("insert", "fetch", "find", "claim_resume_flags", "delete", "afetch", "update", "aupdate", "atransition")
+    module, names = session_rows, (
+        "insert", "fetch", "find", "afind", "claim_resume_flags", "delete",
+        "afetch", "fetch_prompt_blocks", "afetch_prompt_blocks", "update", "aupdate", "atransition",
+    )
 
     def __init__(self) -> None:
         self.by_id: dict[str, DBSession] = {}
@@ -76,6 +80,9 @@ class FakeSessionRows(_Fake):
     def find(self, **criteria: Any) -> list[DBSession]:
         return [row for row in self.by_id.values() if _matches(row, criteria)]
 
+    async def afind(self, **criteria: Any) -> list[DBSession]:
+        return self.find(**criteria)
+
     def claim_resume_flags(self) -> list[DBSession]:
         claimed = [row for row in self.by_id.values() if row.resume_pending]
         for row in claimed:
@@ -89,6 +96,13 @@ class FakeSessionRows(_Fake):
 
     async def afetch(self, session_id: str) -> DBSession | None:
         return self.fetch(session_id)
+
+    def fetch_prompt_blocks(self, session_id: str) -> list[dict[str, str]] | None:
+        row = self.by_id.get(session_id)
+        return row.prompt_blocks if row is not None else None
+
+    async def afetch_prompt_blocks(self, session_id: str) -> list[dict[str, str]] | None:
+        return self.fetch_prompt_blocks(session_id)
 
     def update(self, session_id: str, **values: Any) -> None:
         row = self.by_id.get(session_id)
@@ -107,7 +121,7 @@ class FakeSessionRows(_Fake):
 
 
 class FakeMessageRows(_Fake):
-    module, names = message_rows, ("for_session", "last", "insert", "truncate", "splice")
+    module, names = message_rows, ("for_session", "last", "insert", "ainsert", "truncate", "splice")
 
     def __init__(self) -> None:
         self.rows: list[DBMessage] = []
@@ -126,6 +140,9 @@ class FakeMessageRows(_Fake):
             _insert_defaults(m)
             self.rows.append(m)
 
+    async def ainsert(self, *messages: DBMessage) -> None:
+        self.insert(*messages)
+
     def truncate(self, session_id: str) -> None:
         for r in self.rows:
             if r.session_id == session_id:
@@ -140,7 +157,7 @@ class FakeMessageRows(_Fake):
 
 
 class FakeWorkflowRows(_Fake):
-    module, names = workflow_rows, ("active", "start", "move", "end")
+    module, names = workflow_rows, ("active", "aactive", "start", "move", "end")
 
     def __init__(self) -> None:
         self.live: dict[str, tuple[str, str]] = {}
@@ -150,6 +167,9 @@ class FakeWorkflowRows(_Fake):
 
     def active(self, session_id: str) -> tuple[str, str] | None:
         return self.live.get(session_id)
+
+    async def aactive(self, session_id: str) -> tuple[str, str] | None:
+        return self.active(session_id)
 
     async def start(self, session_id: str, workflow_id: str, state_id: str) -> None:
         self.live[session_id] = (workflow_id, state_id)
@@ -210,23 +230,55 @@ class FakeSandboxRows(_Fake):
                     setattr(row, key, value)
 
 
+@dataclass
+class _Activation:
+    skill_id: str
+    tool_use_id: str | None
+
+
 class FakeActivationRows(_Fake):
-    module, names = activation_rows, ("record", "skill_ids")
+    module, names = activation_rows, ("record", "skill_ids", "askill_ids", "loaded_by")
 
-    def __init__(self) -> None:
-        self.by_session: dict[str, list[str]] = {}
+    def __init__(self, messages: FakeMessageRows | None = None) -> None:
+        self.by_session: dict[str, list[_Activation]] = {}
+        self.messages = messages
 
-    async def record(self, session_id: str, skill_id: str) -> None:
-        ids = self.by_session.setdefault(session_id, [])
-        if skill_id not in ids:
-            ids.append(skill_id)
+    def _summarized_away(self, session_id: str) -> set[str]:
+        rows = self.messages.rows if self.messages else []
+        return {
+            b["tool_use_id"]
+            for r in rows
+            if r.session_id == session_id and r.role == "user" and r.truncated
+            for b in r.content
+            if b.get("type") == "tool_result"
+        }
+
+    async def record(self, session_id: str, skill_id: str, tool_use_id: str | None) -> None:
+        rows = self.by_session.setdefault(session_id, [])
+        existing = next((r for r in rows if r.skill_id == skill_id), None)
+        if existing is None:
+            rows.append(_Activation(skill_id, tool_use_id))
+        else:
+            existing.tool_use_id = tool_use_id
 
     def skill_ids(self, session_id: str) -> list[str]:
-        return list(self.by_session.get(session_id, ()))
+        gone = self._summarized_away(session_id)
+        return [r.skill_id for r in self.by_session.get(session_id, ()) if r.tool_use_id not in gone]
+
+    async def askill_ids(self, session_id: str) -> list[str]:
+        return self.skill_ids(session_id)
+
+    def loaded_by(self, session_id: str, tool_use_ids: Collection[str]) -> list[str]:
+        gone = self._summarized_away(session_id)
+        return [
+            r.skill_id
+            for r in self.by_session.get(session_id, ())
+            if r.tool_use_id in tool_use_ids and r.tool_use_id not in gone
+        ]
 
 
 class FakeInvocationRows(_Fake):
-    module, names = invocation_rows, ("insert", "update_row", "nested")
+    module, names = invocation_rows, ("insert", "ainsert", "update_row", "aupdate_row", "nested")
 
     def __init__(self, audit: FakeAuditRows | None = None) -> None:
         self.by_id: dict[str, DBToolInvocation] = {}
@@ -241,10 +293,16 @@ class FakeInvocationRows(_Fake):
         _insert_defaults(row)
         self.by_id[row.id] = row
 
+    async def ainsert(self, row: DBToolInvocation) -> None:
+        self.insert(row)
+
     def update_row(self, invocation_id: str, **values: Any) -> None:
         row = self.by_id.get(invocation_id)
         for key, value in values.items() if row else ():
             setattr(row, key, value)
+
+    async def aupdate_row(self, invocation_id: str, **values: Any) -> None:
+        self.update_row(invocation_id, **values)
 
     def nested(
         self, session_id: str, tool_use_ids: list[str] | None = None,
@@ -283,9 +341,12 @@ class MemoryTables:
     activations: FakeActivationRows = field(default_factory=FakeActivationRows)
     audit: FakeAuditRows = field(default_factory=FakeAuditRows)
     invocations: FakeInvocationRows = field(default_factory=FakeInvocationRows)
+    watches: FakeWatchRows = field(default_factory=lambda: FakeWatchRows(_insert_defaults))
+    events: FakeEventRows = field(default_factory=lambda: FakeEventRows(_insert_defaults))
 
     def __post_init__(self) -> None:
         self.invocations.audit = self.audit
+        self.activations.messages = self.messages
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         for fake in vars(self).values():

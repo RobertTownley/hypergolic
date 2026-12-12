@@ -3,15 +3,14 @@ from unittest.mock import patch
 import pytest
 
 from hypergolic.config.models import Model, Pricing
+from hypergolic.contrib.tools.land import LandTool
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.bundles import Role, Workflow, WorkflowState
 from hypergolic.harness.project import Project
-from hypergolic.output import CHAT_OUTPUT, TASK_OUTPUT
-from hypergolic.prompts.blocks import to_text_blocks
+from hypergolic.prompts.blocks import to_system_blocks, to_text_blocks
 from hypergolic.prompts.builder import (
     PromptBlock,
-    _build_activated_skills_block,
     _build_workflow_prompt_blocks,
     _session_context_block,
     build_prompt_blocks,
@@ -41,8 +40,8 @@ def _session(
         role=role,
         dispatch_prompt=dispatch_prompt,
         parent_id=parent_id,
-        worktree_path="/tmp/wt/main-s-1",
-        worktree_branch="main-s-1",
+        workspace_path="/tmp/wt/main-s-1",
+        workspace_branch="main-s-1",
         base_branch="main",
     )
 
@@ -52,7 +51,7 @@ def _app(
 ) -> App:
     app = App() if models is None else App(models=models, default_model=models[0].key, utility_model=models[0].key)
     if roles is None:
-        roles = [Role(id="generalist", name="Generalist", prompt="You are Hypergolic.", output_format=CHAT_OUTPUT)]
+        roles = [Role(id="generalist", name="Generalist", prompt="You are Hypergolic.")]
     for role in roles:
         app.register_role(role)
     app.register_project(
@@ -78,19 +77,19 @@ def _sources(blocks: list[PromptBlock]) -> list[str]:
 
 def test_prompt_block_to_text_block():
     block = PromptBlock(source="test", text="hello world")
-    assert block.to_text_block() == {"type": "text", "text": "hello world"}
+    assert block.to_text_block() == {"type": "text", "text": "hello world\n\n"}
 
 
 @pytest.mark.parametrize(
     "worker_role, session_role, expect_role_block",
     [
-        (Role(id="worker", name="Worker", prompt="Worker prompt", output_format=TASK_OUTPUT), "worker", True),
-        (Role(id="worker", name="Worker", output_format=TASK_OUTPUT), "worker", False),
+        (Role(id="worker", name="Worker", prompt="Worker prompt"), "worker", True),
+        (Role(id="worker", name="Worker"), "worker", False),
         (None, "nonexistent-role", False),
     ],
 )
 async def test_build_prompt_blocks_role_block(worker_role, session_role, expect_role_block):
-    roles = [Role(id="generalist", name="Generalist", prompt="Base", output_format=CHAT_OUTPUT)]
+    roles = [Role(id="generalist", name="Generalist", prompt="Base")]
     if worker_role:
         roles.append(worker_role)
     _app(roles=roles)
@@ -107,8 +106,8 @@ def _prompted_model(**kwargs) -> Model:
 
 def _worker_roles() -> list[Role]:
     return [
-        Role(id="generalist", name="Generalist", prompt="Base", output_format=CHAT_OUTPUT),
-        Role(id="worker", name="Worker", prompt="Worker prompt", output_format=TASK_OUTPUT),
+        Role(id="generalist", name="Generalist", prompt="Base"),
+        Role(id="worker", name="Worker", prompt="Worker prompt"),
     ]
 
 
@@ -145,7 +144,7 @@ async def test_build_prompt_blocks_tolerates_unknown_model_key():
 @pytest.mark.parametrize("project_prompt", ["Project-level prompt", None])
 async def test_build_prompt_blocks_project_prompt(project_prompt):
     _app(
-        roles=[Role(id="generalist", name="Generalist", prompt="Base", output_format=CHAT_OUTPUT)],
+        roles=[Role(id="generalist", name="Generalist", prompt="Base")],
         project=Project(id="p-1", name="P", description="d", git_root="/tmp", prompt=project_prompt),
     )
     sources = _sources(await _blocks())
@@ -161,11 +160,32 @@ async def test_build_prompt_blocks_dispatch_prompt():
     assert "Dispatch context" not in _sources(await _blocks())
 
 
-async def test_build_prompt_blocks_never_injects_conclude_instruction():
+async def test_build_prompt_blocks_tells_only_a_dispatched_child_to_conclude():
     _app()
     blocks = await _blocks(_session(dispatch_prompt="You are a worker", parent_id="parent"))
-    assert "Conclude instruction" not in _sources(blocks)
+    assert "Conclude instruction" in _sources(blocks)
     assert "Conclude instruction" not in _sources(await _blocks())
+
+
+@pytest.mark.parametrize("lands", [True, False])
+async def test_dispatch_context_lands_only_for_roles_with_land(lands):
+    _app(roles=[Role(id="generalist", name="Generalist", prompt="Base"),
+                Role(id="worker", name="Worker", prompt="W", tools=[LandTool] if lands else [])])
+    with (
+        patch("hypergolic.prompts.builder.visible_base", return_value="feature-x"),
+        patch("hypergolic.prompts.builder.harness_base_branch", return_value="main"),
+    ):
+        blocks = await _blocks(_session(role="worker", dispatch_prompt="Rules\n", parent_id="parent"))
+    text = next(b for b in blocks if b.source == "Dispatch context").text
+    assert ("git push origin HEAD:feature-x` in /app, `HEAD:main` in /harness" in text) is lands
+
+
+async def test_conclude_instruction_lists_the_role_conclusion_schema():
+    _app()
+    blocks = await _blocks(_session(dispatch_prompt="Rules", parent_id="parent"))
+    text = next(b for b in blocks if b.source == "Conclude instruction").text
+    assert "conclude @-" in text
+    assert "`status: success`" in text
 
 
 def _workflow_blocks(wf, state_id: str = "st-1") -> list[PromptBlock]:
@@ -182,25 +202,15 @@ def test_build_workflow_prompt_blocks_no_active_workflow():
     assert _workflow_blocks(None) == []
 
 
-def test_activated_skills_block_absent_until_something_is_activated():
-    _app()
-    make_session(project_id="p-1", sid="s-1")
-    assert _build_activated_skills_block(_session()) is None
-
-
-async def test_activated_skills_block_names_skills_and_points_at_reload():
+async def test_activating_a_skill_leaves_the_prompt_unchanged():
     from hypergolic.skills import activation_rows
 
     _app()
     make_session(project_id="p-1", sid="s-1")
-    await activation_rows.record("s-1", "git")
-    await activation_rows.record("s-1", "harness-engineering")
+    before = await live_prompt_blocks(_session())
+    await activation_rows.record("s-1", "git", None)
 
-    live = await live_prompt_blocks(_session())
-    block = next(b for b in live if b.source == "Activated skills")
-    assert "git, harness-engineering" in block.text
-    assert "activate_skill <id>" in block.text
-    assert "Activated skills" not in _sources(await frozen_prompt_blocks(_session(), persist=False))
+    assert await live_prompt_blocks(_session()) == before
 
 
 def test_build_workflow_prompt_blocks_workflow_not_found():
@@ -272,7 +282,23 @@ def test_sandbox_context_multi_container():
     assert "Sandbox acme-sandbox: containers api, frontend" in ctx
     assert "egress limited to pypi.org" in ctx
     assert "/shared" not in ctx
-    assert "Worktree at /app is one shared tree across containers" in ctx
+    assert "Workspace at /app is one shared tree across containers" in ctx
+
+
+def test_sandbox_context_scopes_shared_workspace_to_mounted_containers():
+    _sandbox_app(ProjectSandbox(
+        id="acme-sandbox",
+        containers=[
+            Container(id="api", image="python:3.12"),
+            Container(id="worker", image="python:3.12"),
+            Container(id="db", image="postgres:17", skip_workspace_mount=True),
+        ],
+    ))
+    session = build_session(sid="s-sb", project_id="acme", project_path="/tmp/acme")
+
+    ctx = _build_session_context(session)
+
+    assert "Workspace at /app is one shared tree across containers (api, worker)" in ctx
 
 
 def test_sandbox_context_single_container():
@@ -362,3 +388,27 @@ async def test_build_prompt_blocks_serves_stored_blocks_and_never_freezes():
 
 def _text(blocks: list[PromptBlock], source: str) -> str:
     return next(b.text for b in blocks if b.source == source)
+
+
+def test_to_system_blocks_pins_cache_control_on_shared_frozen_prefix():
+    frozen = [
+        PromptBlock(source="Base prompt", text="base"),
+        PromptBlock(source="Session context", text="ctx"),
+        PromptBlock(source="Dispatch context", text="task"),
+        PromptBlock(source="Conclude instruction", text="conclude"),
+    ]
+    live = [PromptBlock(source="Workflow: W", text="wf")]
+
+    child_blocks = to_system_blocks(frozen, live)
+    assert [i for i, b in enumerate(child_blocks) if "cache_control" in b] == [1]
+    assert child_blocks[1]["cache_control"] == {"type": "ephemeral"}
+
+    root_blocks = to_system_blocks(frozen[:2], live)
+    assert [i for i, b in enumerate(root_blocks) if "cache_control" in b] == [1]
+    assert "cache_control" not in root_blocks[2]
+
+    empty_tail = [
+        PromptBlock(source="Base prompt", text="base"),
+        PromptBlock(source="Session context", text="   "),
+    ]
+    assert [i for i, b in enumerate(to_system_blocks(empty_tail)) if "cache_control" in b] == [0]

@@ -35,14 +35,16 @@ from hypergolic.sandbox.manager.reap import bind_server_loop
 from hypergolic.search.router import router as search_router
 from hypergolic.sessions.recovery import (
     recover_in_flight_sessions,
-    recover_stranded_worktrees,
+    recover_stranded_workspaces,
 )
 from hypergolic.sessions.router import router as sessions_router
+from hypergolic.sessions.usage import load_startup_usage
 from hypergolic.system.loop_monitor import start_loop_lag_monitor
 from hypergolic.system.router import router as system_router
 from hypergolic.telemetry.router import router as telemetry_router
 from hypergolic.telemetry.startup import launch_context
 from hypergolic.telemetry.tracing import tracer
+from hypergolic.watchers.poller import run_watcher_poller
 from hypergolic.websocket.router import router as websocket_router
 from hypergolic.workflows.router import router as workflows_router
 
@@ -124,8 +126,8 @@ class AuthMiddleware:
 async def _startup_steps(app: FastAPI) -> None:
     with tracer.start_as_current_span("recover.in_flight_sessions"):
         await asyncio.to_thread(recover_in_flight_sessions)
-    with tracer.start_as_current_span("recover.stranded_worktrees"):
-        await asyncio.to_thread(recover_stranded_worktrees)
+    with tracer.start_as_current_span("recover.stranded_workspaces"):
+        await asyncio.to_thread(recover_stranded_workspaces)
     # Installs that predate git-controlled harnesses get healed here; without a
     # repo there is no /harness mount and no harness merge path.
     with tracer.start_as_current_span("harness_repo.ensure"):
@@ -136,6 +138,8 @@ async def _startup_steps(app: FastAPI) -> None:
     # died with the old process. Surviving stacks stay up and are resumed.
     with tracer.start_as_current_span("sandbox.reconcile_rows"):
         await reconcile_sandbox_rows()
+    with tracer.start_as_current_span("sessions.compute_usage"):
+        await asyncio.to_thread(load_startup_usage)
 
 
 @asynccontextmanager
@@ -157,8 +161,12 @@ async def lifespan(app: FastAPI):
             [s for p in get_app().projects if (s := p.resolved_sandbox) is not None]
         )
     )
+    watcher_poller = asyncio.create_task(run_watcher_poller(), name="watcher-poller")
     yield
     bind_server_loop(None)
+    watcher_poller.cancel()
+    with suppress(asyncio.CancelledError):
+        await watcher_poller
     maintenance.cancel()
     with suppress(asyncio.CancelledError):
         await maintenance

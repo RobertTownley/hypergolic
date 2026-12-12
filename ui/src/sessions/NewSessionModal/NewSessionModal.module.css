@@ -12,17 +12,74 @@
   min-width: 0;
 }
 
+.columnHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 22px;
+  padding: 0 var(--space-2);
+  gap: var(--space-2);
+}
+
 .label {
   font-size: var(--font-sm);
   font-weight: 700;
   color: var(--color-text-secondary);
-  padding: 0 var(--space-2);
+}
+
+.pager {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pageIndicator {
+  font-size: var(--font-xs);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-tertiary);
+  padding: 0 2px;
+  user-select: none;
+}
+
+.pageBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-sm);
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.pageBtn:hover:not(:disabled) {
+  background: var(--color-hover);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+.pageBtn:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 .optionList {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+.paginatedSingleLine {
+  min-height: 158px;
+}
+
+.paginatedTwoLine {
+  min-height: 213px;
 }
 
 .optionBtn {
@@ -42,7 +99,7 @@
 }
 
 .optionBtn:hover {
-  background: var(--color-bg-hover);
+  background: var(--color-hover);
   color: var(--color-text);
 }
 
@@ -81,11 +138,6 @@
   white-space: nowrap;
 }
 
-.scrollList {
-  max-height: 360px;
-  overflow-y: auto;
-}
-
 .optionText {
   display: flex;
   flex-direction: column;
@@ -109,10 +161,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
   width: 100%;
 }
 
+.footerControls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
 .hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   font-size: var(--font-sm);
   color: var(--color-text-tertiary);
 }

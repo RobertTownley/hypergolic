@@ -1,7 +1,7 @@
 import { Tooltip } from "@/shared/components/Tooltip";
 import { BookIcon, ChartColumnIcon, FolderIcon, GitBranchIcon, LayoutGridIcon, MessageSquareIcon, SquareKanbanIcon, WrenchIcon } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { selectActiveSessionId } from "@/store/selectors";
+import { selectActiveSessionId, selectActiveWorkspace } from "@/store/selectors";
 import { useCompactLayout } from "@/hooks/useCompactLayout";
 import { setLeftTab, setLeftPanelCollapsed, type LeftTab } from "@/store/uiSlice";
 import { useIconBar } from "./useIconBar";
@@ -31,6 +31,7 @@ export function IconBar() {
   const activeTab = useAppSelector((s) => s.ui.leftTab);
   const leftPanelCollapsed = useAppSelector((s) => s.ui.leftPanelCollapsed);
   const activeSessionId = useAppSelector(selectActiveSessionId);
+  const { status: gitStatus } = useAppSelector(selectActiveWorkspace);
   const compact = useCompactLayout();
 
   const { setTab, handleFocusToggle, isFocusActive } = useIconBar({
@@ -38,6 +39,10 @@ export function IconBar() {
   });
 
   const hasSession = activeSessionId !== null;
+  const hasDirtyGit =
+    hasSession &&
+    !!gitStatus &&
+    gitStatus.staged.length + gitStatus.unstaged.length + gitStatus.untracked.length > 0;
 
   return (
     <div className={styles.container}>
@@ -74,6 +79,7 @@ export function IconBar() {
               data-tab={tab}
             >
               {icon}
+              {tab === "git" && hasDirtyGit && <span className={styles.dirtyDot} />}
             </button>
           </Tooltip>
         );

@@ -1,4 +1,5 @@
 from typing import Any
+from unittest.mock import AsyncMock
 
 from hypergolic.commands.registry import SHELL_COMMAND_ID
 from hypergolic.harness.app.core import App
@@ -6,9 +7,8 @@ from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.approval import ApprovalContext, always
 from hypergolic.harness.primitives.bundles import Role
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
-from hypergolic.harness.primitives.tool import Tool
+from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.harness.project import Project
-from hypergolic.output import CHAT_OUTPUT
 from tests._factories import build_session, build_skill, commands_for
 from tests.conftest import make_project, make_session
 
@@ -36,7 +36,7 @@ def shorthand_tool(tool_id: str = "deploy", **overrides) -> Tool:
 
 def _app_with(*, skills=(), tools=()) -> App:
     app = App()
-    app.register_role(Role(id="generalist", name="G", prompt="t", output_format=CHAT_OUTPUT))
+    app.register_role(Role(id="generalist", name="G", prompt="t"))
     for skill in skills:
         app.register_skill(skill)
     if tools:
@@ -145,10 +145,45 @@ def test_the_shell_is_the_wire_tool_and_never_a_command():
     assert SHELL_COMMAND_ID not in commands_for(_session())
 
 
+def test_only_a_dispatched_child_can_conclude_and_with_its_roles_schema():
+    from hypergolic.contrib.roles.review import REVIEW_CONCLUSION, Review
+
+    app = _app_with()
+    app.register_role(Role(id="reviewer", name="R", prompt="r", conclusion_schema=REVIEW_CONCLUSION))
+    top = _session()
+    assert "conclude" not in commands_for(top)
+    conducted = top.model_copy(update={"parent_id": "p", "conducted_by": "p"})
+    assert "conclude" not in commands_for(conducted)
+
+    child = top.model_copy(update={"parent_id": "p", "role": "reviewer"})
+    conclude = commands_for(child)["conclude"]
+    assert conclude.input_schema is REVIEW_CONCLUSION
+    assert "`verdict`" in conclude.guidance
+    assert conclude.parse is not None
+    parsed = conclude.parse(['{"status": "success", "verdict": "approve"}'])
+    assert isinstance(parsed.root, Review)
+
+
+async def test_conclude_records_the_validated_input_for_the_end_of_turn():
+    from hypergolic.dispatch.state import _conclusions, pop_conclusion
+
+    _app_with()
+    child = _session().model_copy(update={"parent_id": "p"})
+    conclude = commands_for(child)["conclude"]
+    inp = conclude.parse(['{"status": "failure", "message": "no key"}'])
+    try:
+        result = await conclude.run(inp, ToolContext(session=child, broadcast=AsyncMock(), tool_id="conclude"))
+        assert not result.is_error
+        recorded = pop_conclusion(child.id)
+        assert recorded is not None and recorded.data == {"status": "failure", "message": "no key"}
+    finally:
+        _conclusions.clear()
+
+
 def _dispatching_app(**limits) -> App:
     app = App(**limits)
     app.register_role(Role(
-        id="generalist", name="G", prompt="t", output_format=CHAT_OUTPUT, dispatch_targets=["generalist"],
+        id="generalist", name="G", prompt="t", dispatch_targets=["generalist"],
     ))
     return app
 
@@ -191,3 +226,48 @@ def test_a_parent_that_fails_to_load_still_counts(monkeypatch):
     monkeypatch.setattr("hypergolic.sessions.operations.load_session", missing)
 
     assert not can_dispatch(app, child)
+
+
+def test_session_commands_queries_workflow_and_parent_chain_once(monkeypatch):
+    from hypergolic.commands.registry import session_commands
+
+    set_app(_dispatching_app(max_dispatch_depth=3))
+    parent = build_session("parent", role="generalist")
+    child = build_session("child", role="generalist", parent_id="parent")
+    wf_calls = 0
+    load_calls = 0
+
+    def fake_wf(_sid):
+        nonlocal wf_calls
+        wf_calls += 1
+
+    def fake_load(sid):
+        nonlocal load_calls
+        load_calls += 1
+        assert sid == "parent"
+        return parent
+
+    monkeypatch.setattr("hypergolic.commands.registry.get_session_workflow", fake_wf)
+    monkeypatch.setattr("hypergolic.sessions.operations.load_session", fake_load)
+
+    commands = session_commands(child)
+    assert "dispatch" in commands and "evaluate" in commands
+    assert wf_calls == 1
+    assert load_calls == 1
+
+
+def test_resolve_prompt_caches_file_reads_until_modified(tmp_path):
+    import os
+
+    from hypergolic.harness.primitives.bundles import Skill, resolve_prompt
+
+    prompt_file = tmp_path / "SKILL.md"
+    prompt_file.write_text("v1")
+    skill = Skill(id="s", name="S", description="d", prompt_path=str(prompt_file))
+    app = _app_with()
+
+    assert resolve_prompt(skill, app) == "v1"
+    prompt_file.write_text("v2-updated")
+    st = prompt_file.stat()
+    os.utime(prompt_file, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+    assert resolve_prompt(skill, app) == "v2-updated"

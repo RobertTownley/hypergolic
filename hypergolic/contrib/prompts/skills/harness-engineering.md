@@ -1,28 +1,23 @@
 # Harness Engineering
 
-You're changing the user's Hypergolic instance: the Python config at /harness (session clone of `~/.hypergolic`).
+You edit the user's Hypergolic instance at `/harness` (session clone of `~/.hypergolic`).
 
 ## Principles
-- The harness is itself a project. Keep it maintainable and extensible
-- Progressive discovery is core to proper skills, prompts, and tools. Keep files and prompts succinct and token-efficient
-- `history` records every session, message and tool call
-- Writing any prompt, description or help text: `activate_skill writing-prompts`
+- Treat the harness as production software: modular, typed, and easy to extend across org, team, and personal layers.
+- Use progressive discovery so prompts stay lean and skills load knowledge only when needed.
+- Inspect past sessions, messages, and tool calls with `history`.
+- Activate `writing-prompts` before authoring prompts, descriptions, or help text.
 
 ## Building blocks
-Signatures: `/hypergolic/harness/primitives/` (Tool, Skill, Role, Workflow), `/hypergolic/harness/project.py`, `/hypergolic/sandbox/model.py`. Before authoring a skill, MCP server, or sandbox, activate `creating-skills`, `harness-mcp`, or `harness-sandbox`
+Signatures live in `/hypergolic/harness/primitives/`, `/hypergolic/harness/project.py`, `/hypergolic/harness/extension.py`, and `/hypergolic/sandbox/model/`. Before authoring skills, MCP servers, sandboxes, or extensions, activate `creating-skills`, `harness-mcp`, `harness-sandbox`, or `harness-extensions`.
 
-Where capability lives:
-- Harness tool: needs host access, credentials, or an approval gate
-- Sandbox image (`ProjectSandbox`): tools, binaries, or services used inside the container
-- Skill: knowledge, costing no tokens until needed
-
-Refine built-ins in main.py with `app.override_tool()`, `app.modify_role()`, `app.override_skill()`, `app.remove_tool()`
+Choose the right layer:
+- Use a plugin (`app.use`) for org-wide models, MCP servers, policies, and reusable tool or skill exports
+- Use an extension (`app.extend`) for repo-committed `Project` config shared by a team
+- Use `/harness` to layer personal prompts, overrides, watchers, and experimental tools onto `app` or a `Project` (`append_prompt`, `append_skill_prompt`, `modify_skill`, `override_tool`, `override_skill`, `register_watcher`, `after_tool`, `override_watcher`, `modify_role`, `modify_sandbox`)
 
 ## Landing changes
-1. Edit and commit in /harness
-2. `validate_harness`
-3. `git push origin main` from /harness; it runs the merge gates (user approval by default) and squash-lands on main
-4. `reload_harness` takes it live without interrupting other sessions
-
-`restart` is only for hypergolic package edits; it interrupts every session.
-
+1. Edit and commit in `/harness`.
+2. Run `validate_harness`.
+3. Run `git push origin main` from `/harness` to run merge gates and squash-land on `main`.
+4. Run `reload_harness` to apply changes without interrupting running sessions (`restart` is only for Hypergolic package changes).

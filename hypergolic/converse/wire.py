@@ -139,8 +139,11 @@ def _messages(messages: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
     anchor: tuple[int, int] | None = None
     cached: set[tuple[int, int]] = set()
     for message in messages:
-        content: list[dict[str, Any]] = []
-        out.append({"role": message["role"], "content": content})
+        if out and out[-1]["role"] == message["role"]:
+            content = out[-1]["content"]
+        else:
+            content = []
+            out.append({"role": message["role"], "content": content})
         for block in _blocks(message["content"]):
             if message["role"] == "assistant":
                 content += _assistant_content(block)
@@ -182,18 +185,13 @@ def request_body(
     system: str | Iterable[Mapping[str, Any]] | None = None,
     tools: Iterable[Mapping[str, Any]] | None = None,
     thinking: Mapping[str, Any] | None = None,
-    output_config: Mapping[str, Any] | None = None,
+    output_config: Mapping[str, Any] | None = None,  # accepted for parity; Converse has no effort knob
 ) -> dict[str, Any]:
     body: dict[str, Any] = {"messages": _messages(messages), "inferenceConfig": {"maxTokens": max_tokens}}
     if system and (system_parts := _system(system)):
         body["system"] = system_parts
     if tools and (tool_specs := _tools(tools)):
         body["toolConfig"] = {"tools": tool_specs}
-    fmt = (output_config or {}).get("format")
-    if fmt and fmt.get("type") == "json_schema":
-        body["outputConfig"] = {"textFormat": {"type": "json_schema", "structure": {
-            "jsonSchema": {"name": "response", "schema": json.dumps(fmt["schema"])},
-        }}}
     return body
 
 

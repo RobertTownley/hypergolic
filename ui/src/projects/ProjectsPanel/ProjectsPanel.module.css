@@ -1,26 +1,60 @@
 .panelFocus {
-  background: var(--color-bg-base);
+  background: var(--color-bg-sider);
 }
 
-.addBtn {
+.searchWrap {
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid var(--color-border-secondary);
+  flex-shrink: 0;
+}
+
+.searchBox {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
+  gap: 6px;
+  padding: 0 6px 0 9px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  font-size: 13px;
-  transition: var(--transition-fast);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-container);
 }
 
-.addBtn:hover {
+.searchBox:focus-within {
   border-color: var(--color-primary);
-  color: var(--color-primary-light);
-  background: var(--color-primary-subtle);
+}
+
+.searchIcon {
+  width: 13px;
+  height: 13px;
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 12.5px;
+}
+
+.searchInput::placeholder {
+  color: var(--color-text-muted);
+}
+
+.clearBtn {
+  display: inline-flex;
+  padding: 2px;
+  border: none;
+  background: none;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.clearBtn:hover {
+  color: var(--color-text);
 }
 
 .projectList {
@@ -30,8 +64,9 @@
 .projectRow {
   display: flex;
   align-items: center;
-  padding: 10px 12px;
+  padding: 9px 11px;
   border-radius: var(--radius-md);
+  border: 1px solid transparent;
   cursor: pointer;
   transition: all 0.12s;
   margin-bottom: 2px;
@@ -42,13 +77,14 @@
 }
 
 .projectRowActive {
-  border-left: 2px solid var(--color-primary);
-  background: var(--color-primary-subtle);
+  background: var(--color-bg-elevated);
+  border-color: var(--color-border);
+  box-shadow: inset 2.5px 0 0 var(--color-primary);
 }
 
 .projectRowFocused {
-  background: rgb(var(--rgb-primary) / 0.12);
-  outline: 1px solid rgb(var(--rgb-primary) / 0.3);
+  background: var(--color-hover);
+  border-color: var(--color-border-hover);
 }
 
 .projectInfo {
@@ -56,24 +92,46 @@
   min-width: 0;
 }
 
+.projectTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .projectName {
-  display: block;
+  display: flex;
+  align-items: center;
   font-size: 13px;
   font-weight: 600;
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .projectIconHarness {
   color: var(--color-primary-light);
   margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.sessionCount {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--color-primary-light);
+  background: rgb(var(--rgb-primary) / 0.12);
+  border-radius: 999px;
+  padding: 0 7px;
+  line-height: 18px;
+  flex-shrink: 0;
 }
 
 .projectPath {
   display: block;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
   white-space: nowrap;
@@ -86,35 +144,4 @@
   padding: 48px 24px;
   gap: 12px;
   flex: 1;
-}
-
-.registerForm {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.formLabel {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  font-weight: 600;
-}
-
-.formInput {
-  background: var(--color-bg-container) !important;
-  border-color: var(--color-border) !important;
-  color: var(--color-text) !important;
-}
-
-.formError {
-  font-size: 12px;
-}
-
-.formActions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-top: 4px;
 }

@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { clearCommitDetail } from "@/store/workspaceSlice";
 import { selectCommitDetail, selectCommitDetailLoading } from "@/store/selectors";
@@ -12,7 +12,8 @@ export function useCommitDetail() {
   const onClose = useCallback(() => dispatch(clearCommitDetail()), [dispatch]);
 
   const isOpen = !!(commitDetail || commitDetailLoading);
-  const diffLines = commitDetail?.diff ? parseDiff(commitDetail.diff, { fileHeaders: true }) : [];
+  const diff = commitDetail?.diff;
+  const diffLines = useMemo(() => (diff ? parseDiff(diff, { fileHeaders: true }) : []), [diff]);
 
   return { commitDetail, commitDetailLoading, isOpen, diffLines, onClose };
 }

@@ -23,8 +23,12 @@ export interface LedgerCall {
   skill?: string;
   /** Pending only: the model is still streaming the input, so nothing runs yet. */
   writing?: boolean;
+  queued?: boolean;
   /** Pending only: epoch ms the current phase (writing, then running) began. */
   startedAt?: number;
+  stoppedAt?: number;
+  inputTruncated?: boolean;
+  inputTokens?: number;
 }
 
 export type LedgerItem =
@@ -75,6 +79,12 @@ export type LedgerItem =
       key: string;
       skill: string;
       call: LedgerCall;
+    }
+  | {
+      kind: "event";
+      key: string;
+      message: Message;
+      sequence?: number;
     };
 
 const TURN_SUMMARY_PREFIX = "[Turn Summary]";
@@ -228,6 +238,11 @@ export function buildLedger(messages: Message[]): LedgerItem[] {
       }
 
       if (answered) i++;
+      continue;
+    }
+
+    if (message.role === "event") {
+      items.push({ kind: "event", key: message.id, message, sequence });
       continue;
     }
 

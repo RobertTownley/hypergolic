@@ -15,7 +15,12 @@ function CustomTooltip({ active, payload }: { active?: boolean; payload?: Array<
   );
 }
 
-export function ContextChart({ data, onClickPoint }: { data: ContextDataPoint[]; onClickPoint: (messageId: string) => void }) {
+interface ContextChartProps {
+  data: ContextDataPoint[];
+  onClickPoint: (messageId: string) => void;
+}
+
+export function ContextChart({ data, onClickPoint }: ContextChartProps) {
   const activePointRef = useRef<ContextDataPoint | null>(null);
 
   if (data.length < 2) return null;
@@ -37,11 +42,10 @@ export function ContextChart({ data, onClickPoint }: { data: ContextDataPoint[];
 
   return (
     <div className={styles.chartContainer}>
-      <div className={styles.chartLabel}>Context size</div>
-      <ResponsiveContainer width="100%" height={80}>
+      <ResponsiveContainer width="100%" height={54}>
         <AreaChart
           data={data}
-          margin={{ top: 4, right: 4, bottom: 0, left: 4 }}
+          margin={{ top: 4, right: 2, bottom: 0, left: 2 }}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           onClick={handleClick}
@@ -49,7 +53,7 @@ export function ContextChart({ data, onClickPoint }: { data: ContextDataPoint[];
         >
           <defs>
             <linearGradient id="contextGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.3} />
+              <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.28} />
               <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0.02} />
             </linearGradient>
           </defs>
@@ -66,7 +70,7 @@ export function ContextChart({ data, onClickPoint }: { data: ContextDataPoint[];
             strokeWidth={1.5}
             fill="url(#contextGradient)"
             dot={false}
-            activeDot={{ r: 4, fill: "var(--color-primary-light)", stroke: "var(--color-primary)", strokeWidth: 1, cursor: "pointer" }}
+            activeDot={{ r: 3.5, fill: "var(--color-primary-light)", stroke: "var(--color-primary)", strokeWidth: 1, cursor: "pointer" }}
             isAnimationActive={false}
           />
         </AreaChart>

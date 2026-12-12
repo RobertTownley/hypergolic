@@ -18,6 +18,7 @@ from typing import Any, cast
 
 from anthropic.types import Message, TextBlock, Usage
 
+from hypergolic.enums import Effort
 from hypergolic.harness.primitives import (
     OutputSchema,
     Skill,
@@ -25,7 +26,7 @@ from hypergolic.harness.primitives import (
     Workflow,
     WorkflowState,
 )
-from hypergolic.schemas import Session, WorktreeStatus
+from hypergolic.schemas import Session, WorkspaceStatus
 
 
 def build_app(*, project_id: str = "p-1", set_active: bool = True):
@@ -78,24 +79,26 @@ def build_session(
     project_path: str = "/tmp/p",
     role: str = "generalist",
     model: str = "sonnet",
+    effort: Effort | None = None,
     parent_id: str | None = None,
     dispatch_prompt: str | None = None,
     conducted_by: str | None = None,
     origin: str | None = None,
-    worktree_path: str | None = None,
-    worktree_branch: str | None = None,
+    workspace_path: str | None = None,
+    workspace_branch: str | None = None,
     base_branch: str = "main",
-    worktree_status: WorktreeStatus = "ready",
+    workspace_status: WorkspaceStatus = "ready",
 ) -> Session:
     """Construct a Session domain object (does not touch the DB).
 
     Covers every field test call sites need, so per-file
-    ``_session`` / ``_worktree_session`` helpers can be deleted in favour of
+    ``_session`` / ``_workspace_session`` helpers can be deleted in favour of
     this one.
     """
     return Session(
         id=sid,
         model=model,
+        effort=effort,
         project_id=project_id,
         project_path=project_path,
         role=role,
@@ -103,10 +106,10 @@ def build_session(
         dispatch_prompt=dispatch_prompt,
         conducted_by=conducted_by,
         origin=origin,
-        worktree_path=worktree_path or f"/tmp/hg-test-wt/{sid}",
-        worktree_branch=worktree_branch or f"{base_branch}-{sid}",
+        workspace_path=workspace_path or f"/tmp/hg-test-wt/{sid}",
+        workspace_branch=workspace_branch or f"{base_branch}-{sid}",
         base_branch=base_branch,
-        worktree_status=worktree_status,
+        workspace_status=workspace_status,
     )
 
 

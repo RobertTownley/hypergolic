@@ -4,23 +4,30 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from anthropic.types import MessageParam
 
+from hypergolic.harness.primitives.conclusion import Conclusion
+
 TurnRunnerFn = Callable[[str, MessageParam | None], Any]
+
+DispatchOutcome = Literal[
+    "success", "failure", "suppressed", "error", "interrupted", "ended_turn", "started",
+    "awaiting_approval",
+]
 
 
 @dataclass
 class DispatchResult:
-    outcome: str  # "success", "failure", "ended_turn", "suppressed", "started", "awaiting_approval"
+    outcome: DispatchOutcome
     conclusion: str
     merge_ready: bool = False
-    worktree_branch: str | None = None
+    workspace_branch: str | None = None
     child_session_id: str | None = None
     auto_concluded: bool = False
     reply_text: str | None = None  # the child's final message text that turn
-    output: dict[str, Any] | None = None  # parsed structured output from role output_format
+    output: dict[str, Any] | None = None  # the child's validated `conclude` input
     conducted: bool = False
 
 
@@ -30,6 +37,19 @@ _child_to_parent: dict[str, str] = {}
 # callers that cannot reply). Every other child stays live instead.
 _finalize_on_auto_conclude: set[str] = set()
 _turn_runner: TurnRunnerFn | None = None
+_conclusions: dict[str, Conclusion] = {}
+
+
+def record_conclusion(session_id: str, conclusion: Conclusion) -> None:
+    _conclusions[session_id] = conclusion
+
+
+def has_conclusion(session_id: str) -> bool:
+    return session_id in _conclusions
+
+
+def pop_conclusion(session_id: str) -> Conclusion | None:
+    return _conclusions.pop(session_id, None)
 
 
 def register_turn_runner(runner: TurnRunnerFn) -> None:

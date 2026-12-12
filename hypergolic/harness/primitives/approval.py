@@ -24,13 +24,16 @@ class MCPApprovalContext:
 
     ``server`` and ``tool`` identify the specific MCP call; ``input`` is the
     raw dict the agent passed; ``session`` carries the usual runtime state
-    (project_id, worktree, etc.).
+    (project_id, workspace, etc.).
     """
 
     server: str
     tool: str
     input: JsonObject
     session: Session
+
+
+MCPApprovalPolicy = Callable[[MCPApprovalContext], ToolApprovalDecision]
 
 
 @dataclass
@@ -42,19 +45,14 @@ class ApprovalContext:
     """
 
     input: Any
-    session: Any  # hypergolic.schemas.Session (avoid circular import)
+    session: Any
 
 
 ApprovalPolicy = Callable[[ApprovalContext], ToolApprovalDecision]
 
 
 class TotalPolicy:
-    """One decision for every input.
-
-    A distinct type rather than a closure so a caller can *recognize* totality:
-    documentation may state the posture of a total policy up front, while an
-    arbitrary callable has to be invoked with real arguments to know anything.
-    """
+    """One decision for every input."""
 
     def __init__(self, decision: ApprovalDecision, reason: str | None = None) -> None:
         self.decision = decision
@@ -70,10 +68,5 @@ class TotalPolicy:
 
 
 def always(decision: ApprovalDecision, reason: str | None = None) -> ApprovalPolicy:
-    """The trivial total policy: one decision for every input.
-
-    Approval policies are callables rather than ``Callable | str`` so there is a
-    single code path deciding a command's posture, and so an agent reading
-    ``/tools/<name>/source`` can predict exactly what will block on a human.
-    """
+    """The trivial total policy: one decision for every input."""
     return TotalPolicy(decision, reason)

@@ -2,30 +2,32 @@
 
 from __future__ import annotations
 
-import logging
-from collections.abc import Mapping
-from typing import TypeVar
+from pathlib import Path
+from typing import TYPE_CHECKING
 
-from hypergolic.harness.app.prompts import _SystemPrompt
 from hypergolic.harness.primitives.bundles import (
     Role,
     Skill,
     Workflow,
     WorkflowState,
-    resolve_prompt,
+    own_skill,
+    own_workflow,
 )
+from hypergolic.harness.primitives.overrides import ScopedOverridesMixin
 from hypergolic.harness.primitives.tool import Tool
+from hypergolic.harness.primitives.watcher import Watcher
 
-logger = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from hypergolic.harness.project import Project
 
-T = TypeVar("T", Tool, Skill, Workflow)
 
-
-class OverridesMixin:
+class OverridesMixin(ScopedOverridesMixin):
     tools: list[Tool]
     roles: list[Role]
     skills: list[Skill]
     workflows: list[Workflow]
+    watchers: list[Watcher]
+    projects: list[Project]
 
     def get_role(self, role_id: str) -> Role | None:
         return next((r for r in self.roles if r.id == role_id), None)
@@ -36,18 +38,16 @@ class OverridesMixin:
             raise KeyError(f"Role '{role_id}' is not registered")
         return role
 
-    @staticmethod
-    def _normalize_prompt_fields(fields: Mapping[str, object]) -> Mapping[str, object]:
-        """Setting one prompt source clears the other two (exclusivity)."""
-        prompt_keys = ("prompt", "prompt_path", "prompt_fn")
-        if any(k in fields for k in prompt_keys):
-            fields = dict(fields)
-            for k in prompt_keys:
-                fields.setdefault(k, None)
-        return fields
+    def _detach_scope(self, memo: dict[int, Skill] | None = None) -> None:
+        scope_memo = {} if memo is None else memo
+        super()._detach_scope(scope_memo)
+        for r in self.roles:
+            r.skills = [own_skill(s, scope_memo) for s in r.skills]
+            r.workflows = [own_workflow(wf, scope_memo) for wf in r.workflows]
+        for p in self.projects:
+            p._detach_scope(scope_memo)
 
     def _containers(self) -> list[Skill | Role | Workflow | WorkflowState]:
-        """Every Skill/Role/Workflow/WorkflowState reachable from the registries."""
         seen: set[int] = set()
         out: list[Skill | Role | Workflow | WorkflowState] = []
 
@@ -83,50 +83,32 @@ class OverridesMixin:
                 add_workflow(wf)
         for wf in self.workflows:
             add_workflow(wf)
+        for p in self.projects:
+            for s in p.skills:
+                add_skill(s)
+            for wf in p.workflows:
+                add_workflow(wf)
         return out
 
     def _tool_lists(self) -> list[list[Tool]]:
-        return [self.tools, *(c.tools for c in self._containers())]
+        return [
+            self.tools,
+            *(p.tools for p in self.projects),
+            *(c.tools for c in self._containers()),
+        ]
 
     def _skill_lists(self) -> list[list[Skill]]:
-        return [self.skills, *(c.skills for c in self._containers())]
+        return [
+            self.skills,
+            *(p.skills for p in self.projects),
+            *(c.skills for c in self._containers()),
+        ]
 
-    @staticmethod
-    def _replace_everywhere(lists: list[list[T]], item_id: str, fields: Mapping[str, object], kind: str) -> None:
-        replacement = None
-        found = False
-        for lst in lists:
-            for i, item in enumerate(lst):
-                if item.id == item_id:
-                    if replacement is None:
-                        replacement = item.model_copy(update=fields)
-                    lst[i] = replacement
-                    found = True
-        if not found:
-            raise KeyError(f"{kind} '{item_id}' is not registered")
-
-    @staticmethod
-    def _drop_everywhere(lists: list[list[T]], item_id: str, kind: str) -> None:
-        found = False
-        for lst in lists:
-            kept = [x for x in lst if x.id != item_id]
-            if len(kept) != len(lst):
-                lst[:] = kept
-                found = True
-        if not found:
-            raise KeyError(f"{kind} '{item_id}' is not registered")
-
-    def override_tool(self, tool_id: str, **fields: object) -> None:
-        """Replace fields on a registered tool, everywhere it appears."""
-        self._replace_everywhere(self._tool_lists(), tool_id, self._normalize_prompt_fields(fields), "Tool")
-
-    def remove_tool(self, tool_id: str) -> None:
-        """Drop a tool everywhere it appears (app, roles, skills, workflows)."""
-        self._drop_everywhere(self._tool_lists(), tool_id, "Tool")
-
-    def override_skill(self, skill_id: str, **fields: object) -> None:
-        """Replace fields on a registered skill, everywhere it appears."""
-        self._replace_everywhere(self._skill_lists(), skill_id, self._normalize_prompt_fields(fields), "Skill")
+    def _watcher_lists(self) -> list[list[Watcher]]:
+        return [
+            self.watchers,
+            *(p.watchers for p in self.projects),
+        ]
 
     def remove_skill(self, skill_id: str, *, role_id: str | None = None) -> None:
         """Drop a skill from a single role (``role_id=...``) or everywhere."""
@@ -136,33 +118,37 @@ class OverridesMixin:
                 raise KeyError(f"Skill '{skill_id}' is not on role '{role_id}'")
             self.modify_role(role_id, remove_skills=[skill_id])
             return
-        self._drop_everywhere(self._skill_lists(), skill_id, "Skill")
+        super().remove_skill(skill_id)
 
     def override_role(self, role_id: str, **fields: object) -> None:
         """Replace fields on a registered role (e.g. its prompt)."""
-        normalized = self._normalize_prompt_fields(fields)
+        normalized, clear_layers = self._normalize_prompt_fields(fields)
         for i, r in enumerate(self.roles):
             if r.id == role_id:
-                self.roles[i] = r.model_copy(update=normalized)
+                updated = r.model_copy(update=normalized)
+                if clear_layers:
+                    updated.clear_prompt_layers()
+                self.roles[i] = updated
                 return
         raise KeyError(f"Role '{role_id}' is not registered")
 
-    def append_role_prompt(self, role_id: str, path: str | None = None, prompt: str | None = None) -> None:
-        """Append guidance after a registered role's prompt, keeping it intact.
+    def append_role_prompt(
+        self,
+        role_id: str,
+        path: str | Path | None = None,
+        prompt: str | None = None,
+    ) -> None:
+        """Append guidance after a registered role's prompt, keeping it intact."""
+        self._require_role(role_id).append_prompt(path=path, prompt=prompt)
 
-        May be called multiple times; additions stack in order. Pass exactly
-        one of ``path`` (``~`` expanded; read lazily per session) or ``prompt``.
-        """
-        self._require_role(role_id)
-        addition = _SystemPrompt.one_of(path, prompt)
-        original = self._require_role(role_id).model_copy()
-
-        def combined(app, _orig=original, _add=addition) -> str:
-            base = resolve_prompt(_orig, app)
-            extra = _add.read()
-            return f"{base.rstrip()}\n\n{extra}" if base else extra
-
-        self.override_role(role_id, prompt_fn=combined)
+    def prepend_role_prompt(
+        self,
+        role_id: str,
+        path: str | Path | None = None,
+        prompt: str | None = None,
+    ) -> None:
+        """Prepend guidance before a registered role's prompt, keeping it intact."""
+        self._require_role(role_id).prepend_prompt(path=path, prompt=prompt)
 
     def modify_role(
         self,
@@ -189,20 +175,3 @@ class OverridesMixin:
             role.dispatch_targets[:] = [
                 t for t in role.dispatch_targets if t not in remove_dispatch_targets
             ]
-
-    @staticmethod
-    def _edit_by_id(target: list[T], additions: list[T] | None, removal_ids: list[str] | None,
-                    role_id: str, kind: str) -> None:
-        if removal_ids:
-            present = {x.id for x in target}
-            for rid in removal_ids:
-                if rid not in present:
-                    logger.warning("modify_role(%r): no %s %r to remove", role_id, kind, rid)
-            drop = set(removal_ids)
-            target[:] = [x for x in target if x.id not in drop]
-        if additions:
-            existing = {x.id for x in target}
-            for x in additions:
-                if x.id not in existing:
-                    target.append(x)
-                    existing.add(x.id)

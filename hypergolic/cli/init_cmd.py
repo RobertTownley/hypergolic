@@ -98,7 +98,6 @@ def init_impl(
 _REQUIRED_GITIGNORE_ENTRIES = [
     "*.log.*",
     "mcp_tokens/",
-    "worktrees/",
 ]
 
 

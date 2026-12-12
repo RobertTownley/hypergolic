@@ -16,7 +16,7 @@ from tests._factories import build_session
 def _session(**kw) -> Any:
     defaults: dict[str, Any] = dict(
         sid="s1", project_id="p1", base_branch="main",
-        worktree_branch="main-S1", worktree_path="/x/wt",
+        workspace_branch="main-S1", workspace_path="/x/wt",
     )
     return build_session(**{**defaults, **kw})
 

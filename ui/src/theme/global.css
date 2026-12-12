@@ -23,16 +23,16 @@
   --color-on-accent: #1a0f04;
 
   /* Colors — backgrounds */
-  --color-bg-base: #070908;
-  --color-bg-container: #0b0e0e;
-  --color-bg-elevated: #161b1a;
-  --color-bg-surface: #0f1212;
-  --color-bg-sider: #090c0c;
+  --color-bg-base: #060708;
+  --color-bg-container: #0c0f10;
+  --color-bg-elevated: #161a1d;
+  --color-bg-surface: #101315;
+  --color-bg-sider: #090b0c;
 
   /* Colors — borders */
-  --color-border: #242928;
-  --color-border-secondary: #1b1f1f;
-  --color-border-hover: #353b3a;
+  --color-border: #252b2f;
+  --color-border-secondary: #191d20;
+  --color-border-hover: #363e44;
   --color-border-subtle: rgb(255 255 255 / 0.04);
 
   /* Colors — state layers */
@@ -60,7 +60,9 @@
   --color-on-error: #1a0706;
   --color-link: var(--color-primary-light);
 
-  /* Colors — charts */
+  /* Colors — ticket & charts */
+  --rgb-ticket: 157 180 245;
+  --color-ticket: rgb(var(--rgb-ticket));
   --color-chart-rose: #c98b9b;
   --color-chart-sand: #b7a57a;
 

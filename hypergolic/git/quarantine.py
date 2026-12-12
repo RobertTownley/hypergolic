@@ -84,6 +84,7 @@ set -- --repo %REPO% --branch "${1#refs/heads/}" --sha "$3"
 [ -n "$msg" ] && set -- "$@" --message "$msg"
 [ -n "$mode" ] && set -- "$@" --mode "$mode"
 [ -n "$desc" ] && set -- "$@" --description "$desc"
+[ -x /tools/bin/land ] || { echo "rejected: no land command here (the role cannot land, or /tools is unavailable)" >&2; exit 1; }
 exec /tools/bin/land "$@"
 """
 

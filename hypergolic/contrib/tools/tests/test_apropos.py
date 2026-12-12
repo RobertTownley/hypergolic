@@ -98,6 +98,7 @@ async def test_an_invocable_hit_includes_compact_usage(monkeypatch):
     async def _noop(ctx): ...
 
     hist = Tool(
+        approval="ALLOW",
         id="history",
         name="History",
         description="Query past session telemetry.",
@@ -106,6 +107,7 @@ async def test_an_invocable_hit_includes_compact_usage(monkeypatch):
         run=_noop,
     )
     long_cmd = Tool(
+        approval="ALLOW",
         id="dispatch",
         name="Dispatch",
         description="Start a child session for telemetry work.",

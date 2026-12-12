@@ -23,9 +23,9 @@ def _publish(**overrides: Any) -> PullRequestInput:
     return PullRequestInput.model_validate({"action": "publish", "branch": "b1", "title": "t", **overrides})
 
 
-def _ctx(worktree_path: str = "/tmp/wt") -> ToolContext:
+def _ctx(workspace_path: str = "/tmp/wt") -> ToolContext:
     return ToolContext(
-        session=build_session(worktree_path=worktree_path, worktree_branch="wt-branch"),
+        session=build_session(workspace_path=workspace_path, workspace_branch="wt-branch"),
         broadcast=AsyncMock(), tool_id="pull_request",
     )
 

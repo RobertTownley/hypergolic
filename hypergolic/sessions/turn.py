@@ -35,6 +35,7 @@ from hypergolic.telemetry.log_context import log_context
 from hypergolic.telemetry.session_trace import session_link
 from hypergolic.telemetry.tracing import root_span
 from hypergolic.tools.handlers import ApprovalCallback
+from hypergolic.watchers.inbox import schedule_inbox_drain, stage_queued_events
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +122,7 @@ async def _run_turn(
         except Exception:
             logger.debug("Failed to include git_status in done event", exc_info=True)
         await notify(done_payload)
+        schedule_inbox_drain(session_id)
         return response
     except asyncio.CancelledError:
         # A hard cancel (interrupt escalation or process shutdown) must not
@@ -143,6 +145,8 @@ async def _run_turn(
         logger.error("Error during session turn %s", session_id, exc_info=True)
         detail = format_error_detail(exc)
         await set_session_status_and_broadcast(session_id, SessionStatus.ERROR, broadcast)
+        with suppress(Exception):
+            await stage_queued_events(session_id)
         await asyncio.to_thread(persist_error_message, session_id, detail)
         await asyncio.to_thread(persist_error, session_id, exc)
         fail_dispatch_if_child(session_id, detail, broadcast)

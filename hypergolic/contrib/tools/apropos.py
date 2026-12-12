@@ -8,6 +8,7 @@ already reaches for, pointed at the harness's own command set.
 
 from __future__ import annotations
 
+import asyncio
 import shlex
 
 from pydantic import Field
@@ -16,12 +17,13 @@ from hypergolic.commands.argv import positional
 from hypergolic.commands.registry import session_commands
 from hypergolic.commands.search import Match, search, terms
 from hypergolic.harness.primitives.approval import always
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.results import (
     CommandExample,
     CommandResult,
     InputSchema,
 )
-from hypergolic.harness.primitives.tool import HOST, Tool, ToolContext
+from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.mcptools.discovery import MCP_SERVER_ORIGIN, server_commands
 
 
@@ -101,12 +103,12 @@ def _render(query: str, matches: list[Match], limit: int) -> str:
     return f"No match for {query!r}. {_retry(query)}"
 
 
-async def run_apropos(inp: AproposInput, ctx: ToolContext) -> CommandResult:
-    commands = session_commands(ctx.session)
+def _search_apropos(inp: AproposInput, session) -> CommandResult:
+    commands = session_commands(session)
     # Never answer with itself: its own tags name every discovery word there is.
     searchable = [c for c in commands.values() if c.id != apropos_tool.id]
     # Plus configured MCP servers, which have no commands until activated.
-    searchable += server_commands(ctx.session.project_path)
+    searchable += server_commands(session.project_path)
     matches = search(searchable, inp.query, limit=None)
     return CommandResult(
         stdout=_render(inp.query, matches, inp.limit) + "\n",
@@ -116,6 +118,10 @@ async def run_apropos(inp: AproposInput, ctx: ToolContext) -> CommandResult:
             total=len(commands),
         ).model_dump(),
     )
+
+
+async def run_apropos(inp: AproposInput, ctx: ToolContext) -> CommandResult:
+    return await asyncio.to_thread(_search_apropos, inp, ctx.session)
 
 
 apropos_tool = Tool(
@@ -144,8 +150,8 @@ apropos_tool = Tool(
             command="apropos 'compare models on a coding task' --limit 3",
         ),
     ],
-    domain=HOST,
     # Reads the session's own command registry and nothing else.
     approval=always("ALLOW"),
     run=run_apropos,
+    eval_behavior=always_execute,
 )

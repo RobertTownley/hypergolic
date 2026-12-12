@@ -25,6 +25,9 @@ from contextlib import contextmanager
 import psycopg
 from psycopg import sql
 
+from hypergolic.config.settings import settings
+from hypergolic.db.reader import ensure_reader_role, reader_role
+
 TEST_CONTAINER = "hypergolic-postgres-test"
 TEST_PORT = 54329
 _CREDS = "hypergolic:hypergolic"
@@ -95,9 +98,11 @@ def _server_url() -> str:
 
 
 def ensure_test_database() -> None:
-    """Create this run's scratch DB and export it as HYPERGOLIC_DATABASE_URL."""
+    """Create this run's scratch DB and point settings at it."""
     server = _server_url()
     name = f"hg_test_{os.getpid()}_{secrets.token_hex(3)}"
+    owner = f"{server}/{name}"
+    reader = reader_role(owner)
     with psycopg.connect(f"{server}/postgres", autocommit=True) as conn:
         conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
 
@@ -109,18 +114,20 @@ def ensure_test_database() -> None:
                         sql.Identifier(name)
                     )
                 )
+                conn.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(reader)))
         except psycopg.OperationalError:
             pass
 
     atexit.register(_drop)
-    os.environ["HYPERGOLIC_DATABASE_URL"] = f"{server}/{name}"
+    settings.HYPERGOLIC_DATABASE_URL = owner
+    ensure_reader_role(owner)
 
 
 
 @contextmanager
 def scratch_database(suffix: str):
     """A second throwaway DB on this run's server (e.g. for migration tests)."""
-    base = os.environ["HYPERGOLIC_DATABASE_URL"]
+    base = settings.HYPERGOLIC_DATABASE_URL
     server, _, _ = base.rpartition("/")
     name = f"hg_test_{os.getpid()}_{suffix}_{secrets.token_hex(3)}"
     with psycopg.connect(f"{server}/postgres", autocommit=True) as conn:

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { matchSlashCommands, parseSlashCommand, slashMenuQuery, workflowMenuQuery } from "./slashCommands";
+import {
+  effortMenuQuery,
+  matchSlashCommands,
+  parseSlashCommand,
+  slashMenuQuery,
+  workflowMenuQuery,
+} from "./slashCommands";
 
 describe("slashMenuQuery", () => {
   it("opens on a lone slash", () => expect(slashMenuQuery("/")).toBe(""));
@@ -18,6 +24,15 @@ describe("workflowMenuQuery", () => {
   it("closes on other commands", () => expect(workflowMenuQuery("/fork hi")).toBeNull());
   it("closes on newlines", () => expect(workflowMenuQuery("/workflow a\nb")).toBeNull());
   it("closes on newline before the name", () => expect(workflowMenuQuery("/workflow\nfoo")).toBeNull());
+});
+
+describe("effortMenuQuery", () => {
+  it("opens after /effort plus space", () => expect(effortMenuQuery("/effort ")).toBe(""));
+  it("tracks partial level", () => expect(effortMenuQuery("/effort HI")).toBe("hi"));
+  it("closes without space or on other commands", () => {
+    expect(effortMenuQuery("/effort")).toBeNull();
+    expect(effortMenuQuery("/fork hi")).toBeNull();
+  });
 });
 
 describe("matchSlashCommands", () => {

@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from pydantic import BaseModel, ConfigDict, Field, SkipValidation
 
+from hypergolic.attachments.processing import (
+    build_image_block,
+    build_image_block_from_file,
+)
 from hypergolic.json_types import JsonObject
 
 if TYPE_CHECKING:
@@ -41,15 +46,59 @@ class ToolResult(BaseModel):
         """Build a ToolResult containing a single text block."""
         return cls(content=[{"type": "text", "text": text}], is_error=is_error, meta=meta)
 
+    @classmethod
+    def image(
+        cls,
+        data: bytes,
+        media_type: str,
+        *,
+        text: str | None = None,
+        is_error: bool = False,
+        meta: JsonObject | None = None,
+    ) -> ToolResult:
+        blocks: list[JsonObject] = []
+        if text is not None:
+            blocks.append({"type": "text", "text": text})
+        blocks.append(build_image_block(data, media_type))
+        return cls(content=blocks, is_error=is_error, meta=meta)
+
+    @classmethod
+    def image_file(
+        cls,
+        path: str | Path,
+        *,
+        text: str | None = None,
+        is_error: bool = False,
+        meta: JsonObject | None = None,
+    ) -> ToolResult:
+        blocks: list[JsonObject] = []
+        if text is not None:
+            blocks.append({"type": "text", "text": text})
+        blocks.append(build_image_block_from_file(path))
+        return cls(content=blocks, is_error=is_error, meta=meta)
+
     def append_text(self, text: str) -> ToolResult:
         """Return a new ToolResult with an additional text block appended."""
         return self.model_copy(update={"content": [*self.content, {"type": "text", "text": text}]})
 
+    def append_image(self, data: bytes, media_type: str) -> ToolResult:
+        block = build_image_block(data, media_type)
+        return self.model_copy(update={"content": [*self.content, block]})
+
+    def append_image_file(self, path: str | Path) -> ToolResult:
+        block = build_image_block_from_file(path)
+        return self.model_copy(update={"content": [*self.content, block]})
+
     def iter_text_blocks(self) -> Iterator[TextBlockParam]:
         """Yield only the TextBlockParam entries from content, properly typed."""
         for block in self.content:
-            if isinstance(block, dict) and block.get("type") == "text":
+            if block.get("type") == "text":
                 yield cast("TextBlockParam", block)
+
+    def iter_image_blocks(self) -> Iterator[JsonObject]:
+        for block in self.content:
+            if block.get("type") == "image":
+                yield block
 
     def total_text_chars(self) -> int:
         """Sum the character count of all text blocks."""
@@ -60,9 +109,8 @@ class ToolResult(BaseModel):
         if not self.content:
             raise IndexError("ToolResult has no content blocks")
         block = self.content[0]
-        if not (isinstance(block, dict) and block.get("type") == "text"):
-            actual = block.get("type") if isinstance(block, dict) else type(block).__name__
-            raise TypeError(f"Expected text block, got {actual!r}")
+        if block.get("type") != "text":
+            raise TypeError(f"Expected text block, got {block.get('type')!r}")
         return cast("TextBlockParam", block)["text"]
 
 
@@ -89,14 +137,35 @@ class CommandResult(BaseModel):
     stderr: str = ""
     exit_code: int = 0
     data: Any = None
+    images: SkipValidation[list[JsonObject]] = Field(default_factory=list)
 
     @property
     def is_error(self) -> bool:
         return self.exit_code != 0
 
     @classmethod
-    def ok(cls, stdout: str = "", *, data: Any = None) -> CommandResult:
-        return cls(stdout=stdout, data=data)
+    def ok(
+        cls,
+        stdout: str = "",
+        *,
+        data: Any = None,
+        images: list[JsonObject] | None = None,
+    ) -> CommandResult:
+        return cls(stdout=stdout, data=data, images=list(images) if images else [])
+
+    @classmethod
+    def image(cls, data: bytes, media_type: str, *, stdout: str = "") -> CommandResult:
+        return cls(stdout=stdout, images=[build_image_block(data, media_type)])
+
+    @classmethod
+    def image_file(cls, path: str | Path, *, stdout: str = "") -> CommandResult:
+        return cls(stdout=stdout, images=[build_image_block_from_file(path)])
+
+    def append_image(self, data: bytes, media_type: str) -> CommandResult:
+        return self.model_copy(update={"images": [*self.images, build_image_block(data, media_type)]})
+
+    def append_image_file(self, path: str | Path) -> CommandResult:
+        return self.model_copy(update={"images": [*self.images, build_image_block_from_file(path)]})
 
     @classmethod
     def fail(cls, stderr: str, *, exit_code: int = 1) -> CommandResult:
@@ -111,6 +180,7 @@ class CommandResult(BaseModel):
         with an exit code it can branch on, not a pydantic repr.
         """
         text = "\n".join(block["text"] for block in result.iter_text_blocks())
+        images = list(result.iter_image_blocks())
         if result.is_error:
-            return cls(stderr=text, exit_code=1)
-        return cls(stdout=text)
+            return cls(stderr=text, exit_code=1, images=images)
+        return cls(stdout=text, images=images)

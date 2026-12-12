@@ -7,7 +7,6 @@ from hypergolic.harness.catalog.content import (
     Body,
     file_body,
     generated_body,
-    prompt_body,
 )
 from hypergolic.harness.catalog.graph import Graph
 from hypergolic.harness.catalog.schemas import BuildingBlock
@@ -20,16 +19,14 @@ def _system_prompt_body(block: _SystemPrompt, id: str) -> Body:
 
 
 def _base_body(graph: Graph) -> tuple[str, Body] | None:
-    from hypergolic.prompts.builder import _GENERALIST_MD
+    from hypergolic.prompts.builder import _BASE_MD
 
     override = graph.app._system_prompt
     if override is None:
         return None
     if not isinstance(override, _Unset):
         return "Base system prompt (overridden with set_system_prompt)", _system_prompt_body(override, "base")
-    base_role = graph.app.get_role("generalist")
-    body = prompt_body(base_role, graph.app, "role") if base_role else file_body(_GENERALIST_MD)
-    return "Base system prompt every session starts from", body
+    return "Base system prompt every session starts from", file_body(_BASE_MD)
 
 
 def add_prompts(graph: Graph) -> None:

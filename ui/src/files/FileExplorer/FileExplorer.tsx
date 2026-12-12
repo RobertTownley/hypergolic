@@ -1,8 +1,9 @@
 import { Tree } from "@/shared/components/Tree";
-import { FolderIcon, RotateCwIcon } from "lucide-react";
+import { FolderIcon, PanelLeftCloseIcon, RotateCwIcon } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { selectFileSource } from "@/store/selectors";
 import { setFileSource } from "@/store/workspaceSlice";
+import { toggleSubSidebar } from "@/store/uiSlice";
 import { type FileSource } from "@/store/workspace/state";
 import { useFileExplorer } from "./useFileExplorer";
 import { useSandboxExplorer } from "./useSandboxExplorer";
@@ -26,6 +27,7 @@ export function FileExplorer() {
 }
 
 function HostView() {
+  const dispatch = useAppDispatch();
   const {
     loading,
     tree,
@@ -42,7 +44,16 @@ function HostView() {
     <>
       <PanelHeader
         icon={<FolderIcon />}
-        actions={<IconButton icon={<RotateCwIcon />} tooltip="Refresh" onClick={refresh} />}
+        actions={
+          <>
+            <IconButton icon={<RotateCwIcon />} tooltip="Refresh" onClick={refresh} />
+            <IconButton
+              icon={<PanelLeftCloseIcon />}
+              tooltip="Hide file tree"
+              onClick={() => dispatch(toggleSubSidebar("files"))}
+            />
+          </>
+        }
       >
         {rootName}
       </PanelHeader>
@@ -65,6 +76,7 @@ function HostView() {
 }
 
 function SandboxView() {
+  const dispatch = useAppDispatch();
   const {
     containers,
     containersLoaded,
@@ -92,12 +104,19 @@ function SandboxView() {
       <PanelHeader
         icon={<FolderIcon />}
         actions={
-          <IconButton
-            icon={<RotateCwIcon />}
-            tooltip="Refresh"
-            onClick={refresh}
-            disabled={noSandbox}
-          />
+          <>
+            <IconButton
+              icon={<RotateCwIcon />}
+              tooltip="Refresh"
+              onClick={refresh}
+              disabled={noSandbox}
+            />
+            <IconButton
+              icon={<PanelLeftCloseIcon />}
+              tooltip="Hide file tree"
+              onClick={() => dispatch(toggleSubSidebar("files"))}
+            />
+          </>
         }
       >
         {container ?? "Sandbox"}

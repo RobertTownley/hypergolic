@@ -1,20 +1,14 @@
 # Creating Skills
-Skills let agents uncover core knowledge on demand. Without them, knowledge bloats system prompts or is never provided.
 
-## Progressive Discovery
-Design for how the agent will find the skill.
-- Make it discoverable through `apropos` and searchable source documentation in /hypergolic.
-- Give it an anticipated path through the top level. Example:
-  - `apropos`: matches `git` by tags and description when a task is done
-  - `git` skill: activation lists its subskill `git-pr`
-  - `git-pr` subskill: the process for opening a pull request
+Skills load specialized knowledge, tools, and subskills on demand so base prompts stay small.
 
-## Prompting
-Follow `activate_skill writing-prompts`.
-- Don't duplicate content between skills that are discovered progressively.
-- Keep skill names self-documenting, since activation lists a skill's subskills by name.
+## Progressive discovery
+- Write concise, task-oriented `description` and `tags` fields so `apropos` surfaces the skill when needed.
+- Nest subskills (`skills=[...]`) for distinct workflows or subsystems; keep subskill names self-documenting and avoid repeating parent content.
 
-## Tooling
-- `Skill(id, tags, name, description, prompt_path, tools, skills=[...])`: /hypergolic/harness/primitives/bundles.py
-- User skills: /harness/skills. Built-ins: /hypergolic/contrib/skills/registry.py; change one with `app.override_skill`
-- `apropos` searches tags and description
+## Authoring and customizing
+- Construct skills with `Skill(id, name, description, tags=[...], prompt_path=..., tools=[...], skills=[...])` (`/hypergolic/harness/primitives/bundles.py`).
+- Layer or customize shared skills on `app` or on a single `project` without forking files (scoped edits copy on write, leaving other projects untouched):
+  - `append_skill_prompt(skill_id, path=... | prompt=...)` and `prepend_skill_prompt(...)`
+  - `modify_skill(skill_id, add_tools=[...], remove_tools=[...], add_skills=[...], remove_skills=[...])`
+  - `override_skill(skill_id, ...)` and `remove_skill(skill_id)`

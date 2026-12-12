@@ -20,7 +20,7 @@ def _publish(**overrides: Any) -> PullRequestInput:
 
 def _ctx() -> ToolContext:
     return ToolContext(
-        session=build_session(worktree_path="/tmp/wt", worktree_branch="wt-branch"),
+        session=build_session(workspace_path="/tmp/wt", workspace_branch="wt-branch"),
         broadcast=AsyncMock(), tool_id="pull_request",
     )
 
@@ -76,6 +76,13 @@ async def test_publish_pushes_host_branch_and_opens_draft_pr():
     assert "--draft" in create and "--base" not in create
     assert create[create.index("--reviewer") + 1] == "ann"
     assert "PR created: https://gh/pr/9" in _text(result)
+    assert result.meta == {
+        "action": "publish",
+        "created": True,
+        "branch": "ABC-1-x",
+        "url": "https://gh/pr/9",
+        "pr_number": 9,
+    }
 
 
 async def test_publish_updates_existing_pr_without_creating():
@@ -85,6 +92,13 @@ async def test_publish_updates_existing_pr_without_creating():
         result = await invoke(pull_request_tool, _publish(title=None), _ctx())
     assert not result.is_error, _text(result)
     assert "updated PR #3" in _text(result) and _text(result).endswith("Heads-up: 2 behind")
+    assert result.meta == {
+        "action": "publish",
+        "created": False,
+        "branch": "ABC-1-x",
+        "pr_number": 3,
+        "url": "u3",
+    }
     assert git_mock.note.await_args.args[2] == "dev"
     assert gh_mock.await_count == 1
 

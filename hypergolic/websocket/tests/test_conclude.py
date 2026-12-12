@@ -12,7 +12,7 @@ from tests.conftest import make_session
 @pytest.fixture(autouse=True)
 def _sandbox_running():
     with patch(
-        "hypergolic.dispatch.conclude.worktree.session_container",
+        "hypergolic.dispatch.conclude.workspace.session_container",
         AsyncMock(return_value="ws-container"),
     ):
         yield
@@ -22,14 +22,14 @@ def _make_msg(
     session_id="s-1",
     rating=4,
     feedback="good",
-    delete_worktree=True,
+    delete_workspace=True,
     delete_branch=True,
 ):
     return ConcludeSessionMessage(
         session_id=session_id,
         rating=rating,
         feedback=feedback,
-        delete_worktree=delete_worktree,
+        delete_workspace=delete_workspace,
         delete_branch=delete_branch,
     )
 

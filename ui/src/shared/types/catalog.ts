@@ -1,4 +1,4 @@
-export type BlockKind = "prompt" | "role" | "skill" | "tool" | "workflow" | "project" | "sandbox";
+export type BlockKind = "prompt" | "role" | "skill" | "tool" | "watcher" | "workflow" | "project" | "sandbox";
 
 export interface BlockRef {
   kind: BlockKind;

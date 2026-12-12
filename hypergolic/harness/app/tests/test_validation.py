@@ -19,7 +19,6 @@ from hypergolic.harness.primitives.bundles import (
 )
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
-from hypergolic.output import CHAT_OUTPUT
 from tests._factories import build_skill as _skill
 
 
@@ -28,13 +27,13 @@ async def _noop(inp, ctx):
 
 
 def _tool(tid: str) -> Tool:
-    return Tool(id=tid, name=tid, description="d", run=_noop)
+    return Tool(approval="ALLOW", id=tid, name=tid, description="d", run=_noop)
 
 
 def _app(*roles: Role) -> App:
     """App with a generalist role (validation's baseline requirement)."""
     app = App()
-    app.register_role(Role(id="generalist", name="Generalist", prompt="test", output_format=CHAT_OUTPUT))
+    app.register_role(Role(id="generalist", name="Generalist", prompt="test"))
     for role in roles:
         app.register_role(role)
     return app
@@ -109,7 +108,7 @@ def test_validate_no_roles_error():
 
 def test_validate_missing_generalist_role():
     app = App()
-    app.register_role(Role(id="other", name="Other", prompt="test", output_format=CHAT_OUTPUT))
+    app.register_role(Role(id="other", name="Other", prompt="test"))
     errors = validate_app(app)
     assert any("generalist" in e for e in errors)
 
@@ -192,7 +191,7 @@ def test_validate_skill_on_app_and_role_is_not_duplicate():
 
 def test_validate_skill_on_multiple_roles_is_not_duplicate():
     shared = _skill("shared")
-    app = _app(Role(id="other", name="Other", prompt="p", skills=[shared], output_format=CHAT_OUTPUT))
+    app = _app(Role(id="other", name="Other", prompt="p", skills=[shared]))
     role = app.get_role("generalist")
     assert role is not None
     role.skills.append(shared)
@@ -219,7 +218,7 @@ def test_validate_reports_missing_model_prompt_path(tmp_path):
         pricing=Pricing(input=1.0, output=1.0, cache_write=1.0, cache_read=1.0),
     )
     app = App(models=[model], default_model="m", utility_model="m")
-    app.register_role(Role(id="generalist", name="Generalist", prompt="test", output_format=CHAT_OUTPUT))
+    app.register_role(Role(id="generalist", name="Generalist", prompt="test"))
     assert f"Model 'm' prompt_path not found: {missing}" in validate_app(app)
 
 
@@ -233,3 +232,33 @@ def test_validate_reports_unknown_agentic_review_model(tmp_path):
     assert "AgenticReview model 'ultra' is not a configured model" in errors
     assert "AgenticReview model 'mega' is not a configured model" in errors
     assert not any("'opus'" in e for e in errors)
+
+
+def test_validate_custom_default_role_ok():
+    app = App(default_role="reviewer")
+    app.register_role(Role(id="reviewer", name="Reviewer", prompt="test"))
+    errors = validate_app(app)
+    assert not any("default_role" in e for e in errors)
+
+
+def test_validate_unregistered_default_role_error():
+    app = App(default_role="missing-role")
+    app.register_role(Role(id="generalist", name="Generalist", prompt="test"))
+    errors = validate_app(app)
+    assert any("default_role 'missing-role' is not a registered role" in e for e in errors)
+
+
+def test_validate_default_project_ok(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    app = App(default_project="p1")
+    app.register_role(Role(id="generalist", name="Generalist", prompt="test"))
+    app.register_project(_project(str(repo), pid="p1"))
+    assert validate_app(app) == []
+
+
+def test_validate_unregistered_default_project_error():
+    app = App(default_project="missing-proj")
+    app.register_role(Role(id="generalist", name="Generalist", prompt="test"))
+    errors = validate_app(app)
+    assert any("default_project 'missing-proj' is not a registered project" in e for e in errors)

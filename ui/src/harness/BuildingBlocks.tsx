@@ -1,6 +1,8 @@
-import { BlocksIcon, FileCodeIcon } from "lucide-react";
+import { BlocksIcon, FileCodeIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { selectHarnessView, setHarnessView, type HarnessView } from "@/store/catalogSlice";
+import { toggleSubSidebar } from "@/store/uiSlice";
+import { IconButton } from "@/shared/components/IconButton";
 import { cx } from "@/utils/cx";
 import { HarnessExplorer } from "./HarnessExplorer";
 import { HarnessFileViewer } from "./HarnessFileViewer";
@@ -19,8 +21,12 @@ interface LayoutClasses {
   mainContent: string;
 }
 
-/** The Harness tab: a catalog of the running harness's building blocks, plus its raw source. */
-export function BuildingBlocks({ layout }: { layout: LayoutClasses }) {
+interface BuildingBlocksProps {
+  layout: LayoutClasses;
+  sidebarCollapsed?: boolean;
+}
+
+export function BuildingBlocks({ layout, sidebarCollapsed = false }: BuildingBlocksProps) {
   const dispatch = useAppDispatch();
   const view = useAppSelector(selectHarnessView);
 
@@ -40,11 +46,19 @@ export function BuildingBlocks({ layout }: { layout: LayoutClasses }) {
             {t.label}
           </button>
         ))}
+        <div className={styles.tabBarSpacer} />
+        <IconButton
+          icon={sidebarCollapsed ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
+          tooltip={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+          onClick={() => dispatch(toggleSubSidebar("harness"))}
+        />
       </div>
-      <div className={cx(styles.tabBody, layout.container)} role="tabpanel">
-        <div className={layout.sidebar}>
-          {view === "catalog" ? <CatalogSidebar /> : <HarnessExplorer />}
-        </div>
+      <div className={cx(styles.tabBody, !sidebarCollapsed && layout.container)} role="tabpanel">
+        {!sidebarCollapsed && (
+          <div className={layout.sidebar}>
+            {view === "catalog" ? <CatalogSidebar /> : <HarnessExplorer />}
+          </div>
+        )}
         <div className={layout.mainContent}>
           {view === "catalog" ? <BlockViewer /> : <HarnessFileViewer />}
         </div>

@@ -5,12 +5,17 @@ HTTP or database fixtures.
 """
 
 import json
+from typing import cast
 
 from hypergolic.commands.docs import resolved_decision
+from hypergolic.commands.flag_parser import GrammarError
 from hypergolic.commands.registry import session_commands
+from hypergolic.commands.tree import leaves
 from hypergolic.db.models import DBSession
 from hypergolic.db.utils import to_iso_utc
+from hypergolic.enums import Effort
 from hypergolic.harness.primitives.tool import Tool
+from hypergolic.harness.primitives.tool_group import ToolGroup
 from hypergolic.schemas import Session
 from hypergolic.sessions.schemas import (
     SessionResponse,
@@ -28,11 +33,14 @@ def session_response(
     workflow_state_id: str | None = None,
     workflow_name: str | None = None,
     workflow_state_name: str | None = None,
+    active_watch_count: int = 0,
+    staged_event_count: int = 0,
 ) -> SessionResponse:
     """Map a DBSession row to a SessionResponse."""
     return SessionResponse(
         id=row.id,
         model=row.model,
+        effort=cast(Effort | None, getattr(row, "effort", None)),
         project_id=row.project_id,
         project_name=project_name,
         role=row.role,
@@ -49,10 +57,12 @@ def session_response(
         conclusion_rating=row.conclusion_rating,
         conclusion_feedback=row.conclusion_feedback,
         concluded_at=to_iso_utc(row.concluded_at) if row.concluded_at else None,
-        worktree_path=row.worktree_path,
-        worktree_branch=row.worktree_branch,
+        workspace_path=row.workspace_path,
+        workspace_branch=row.workspace_branch,
         base_branch=row.base_branch,
-        worktree_status=row.worktree_status,
+        workspace_status=row.workspace_status,
+        active_watch_count=active_watch_count,
+        staged_event_count=staged_event_count,
     )
 
 
@@ -87,6 +97,11 @@ def _gated(command: Tool) -> bool:
     write or a shell command can ask for.
     """
 
+    if isinstance(command, ToolGroup):
+        try:
+            return any(_gated(leaf) for leaf in leaves(command).values())
+        except GrammarError:
+            return True
     decision = resolved_decision(command)
     return decision is None or decision.decision != "ALLOW"
 

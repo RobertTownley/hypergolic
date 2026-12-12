@@ -1,18 +1,27 @@
 import type { AppDispatch } from "@/store";
 import {
   addAssistantMessage,
+  addEventMessage,
   addToolResult,
   appendToolOutput,
   upsertInvocation,
   startContentBlock,
   appendContentDelta,
+  stopContentBlock,
   clearStreamingContent,
   loadMessages,
   setPendingApproval,
   clearPendingApproval,
   syncPendingApprovals,
 } from "@/store/messagesSlice";
-import { updateSessionWorkflow, updateSessionDescription, setConcludeError } from "@/store/sessionsSlice";
+import {
+  updateSessionWorkflow,
+  updateSessionDescription,
+  updateSessionEffort,
+  setConcludeError,
+  updateSessionWatchCounts,
+} from "@/store/sessionsSlice";
+import { setSessionStagedEvents, setSessionWatches } from "@/store/watchesSlice";
 import {
   handleDone, handleInterrupted, handleError, handleDispatchStarted, handleSessionConcluded,
   handleSessionStatusChange, handleSandboxStatusChange,
@@ -32,17 +41,36 @@ export function handleWsEvent(dispatch: AppDispatch, event: WsEvent): void {
     case "content_block_delta": {
       const d = event.content[0];
       dispatch(appendContentDelta({
-        sessionId: event.session_id, index: d.index, text: d.text, thinking: d.thinking, partialJson: d.partial_json,
+        sessionId: event.session_id,
+        index: d.index,
+        text: d.text,
+        thinking: d.thinking,
+        partialJson: d.partial_json,
+        receivedAt: d.partial_json !== undefined ? Date.now() : undefined,
       }));
       break;
     }
-    case "content_block_stop":
+    case "content_block_stop": {
+      const s = event.content[0];
+      dispatch(stopContentBlock({
+        sessionId: event.session_id,
+        index: s.index,
+        stoppedAt: Date.now(),
+      }));
       break;
+    }
     case "assistant_message":
       dispatch(clearStreamingContent(event.session_id));
       dispatch(addAssistantMessage({
         sessionId: event.session_id, content: event.content, model: event.model,
         stopReason: event.stop_reason, messageId: event.message_id, usage: event.usage,
+      }));
+      break;
+    case "event_message":
+      dispatch(addEventMessage({
+        sessionId: event.session_id,
+        content: event.content,
+        messageId: event.message_id,
       }));
       break;
     case "tool_result":
@@ -109,9 +137,26 @@ export function handleWsEvent(dispatch: AppDispatch, event: WsEvent): void {
       dispatch(updateSessionDescription({ sessionId: event.session_id, description: desc.description }));
       break;
     }
+    case "session_effort_update": {
+      const item = event.content[0];
+      dispatch(updateSessionEffort({ sessionId: event.session_id, effort: item?.effort ?? null }));
+      break;
+    }
     case "session_concluded":
       handleSessionConcluded(dispatch, event);
       break;
+    case "session_watches_updated": {
+      const w = event.content[0];
+      dispatch(setSessionWatches({ sessionId: event.session_id, watches: w.watches }));
+      dispatch(updateSessionWatchCounts({ sessionId: event.session_id, activeWatches: w.active_count }));
+      break;
+    }
+    case "session_events_updated": {
+      const e = event.content[0];
+      dispatch(setSessionStagedEvents({ sessionId: event.session_id, events: e.events }));
+      dispatch(updateSessionWatchCounts({ sessionId: event.session_id, stagedEvents: e.staged_count }));
+      break;
+    }
     case "conclude_error":
       // Store-backed so the error survives the session's ChatView being
       // unmounted: useConcludeModals re-opens the modal from this record

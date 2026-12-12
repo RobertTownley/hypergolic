@@ -7,23 +7,29 @@ from anthropic.types import Message, TextBlock, Usage
 
 from hypergolic.dispatch.lifecycle import (
     _extract_final_text,
-    auto_conclude_if_needed,
     cancel_child_dispatches,
     fail_dispatch_if_child,
+    finish_child_turn,
+    needs_conclude_reminder,
 )
 from hypergolic.dispatch.state import (
     DispatchResult,
     _child_to_parent,
+    _conclusions,
     _finalize_on_auto_conclude,
     _pending_dispatches,
+    record_conclusion,
 )
 from hypergolic.enums import SessionStatus
+from hypergolic.harness.primitives.conclusion import Conclusion
+from tests._factories import build_session
 
 
 def _clear():
     _pending_dispatches.clear()
     _child_to_parent.clear()
     _finalize_on_auto_conclude.clear()
+    _conclusions.clear()
 
 
 def _make_message(text: str = "hello") -> Message:
@@ -66,63 +72,53 @@ def test_extract_final_text_multiple_blocks():
     assert "A" in result and "B" in result
 
 
-# ── auto_conclude_if_needed ───────────────────────────────────────────────
+# ── finish_child_turn ───────────────────────────────────────────────────
 
 
 async def _noop_broadcast(event):
     pass
 
 
-async def test_auto_conclude_no_parent():
+def _finalize_patches(branch: str | None = "br-1"):
+    return (
+        patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value=None),
+        patch("hypergolic.dispatch.lifecycle._teardown_for_auto_conclude", new=AsyncMock(return_value=branch)),
+        patch("hypergolic.dispatch.lifecycle.set_session_status_and_broadcast", new=AsyncMock()),
+        patch("hypergolic.dispatch.lifecycle.set_concluded_at"),
+        patch("hypergolic.dispatch.lifecycle.schedule_session_sandbox_cleanup"),
+        patch("hypergolic.dispatch.lifecycle.release_harness_snapshots"),
+    )
+
+
+async def test_finish_no_parent_drops_the_conclusion():
     _clear()
-    assert await auto_conclude_if_needed("s1", None, _make_message(), _noop_broadcast) is False
+    record_conclusion("s1", Conclusion("success", {"status": "success"}))
+    assert await finish_child_turn("s1", None, _make_message(), _noop_broadcast) is False
+    assert "s1" not in _conclusions
 
 
-async def test_auto_conclude_no_pending_future():
+async def test_finish_no_pending_future():
     _clear()
-    assert await auto_conclude_if_needed("s1", "parent-1", _make_message(), _noop_broadcast) is False
+    assert await finish_child_turn("s1", "parent-1", _make_message(), _noop_broadcast) is False
 
 
-async def test_auto_conclude_future_already_done():
+async def test_finish_future_already_done():
     _clear()
     try:
         future = asyncio.get_running_loop().create_future()
         future.set_result(DispatchResult(outcome="success", conclusion="done"))
         _pending_dispatches["done-child"] = future
-        assert await auto_conclude_if_needed("done-child", "parent", _make_message(), _noop_broadcast) is False
+        assert await finish_child_turn("done-child", "parent", _make_message(), _noop_broadcast) is False
     finally:
         _clear()
 
 
-async def test_auto_conclude_send_turn_child_stays_live():
-    """send_turn children (not marked finalize) resolve but are not concluded."""
-    _clear()
-    try:
-        future = asyncio.get_running_loop().create_future()
-        _pending_dispatches["child-3"] = future
-        with (
-            patch("hypergolic.dispatch.lifecycle.set_session_status_and_broadcast") as set_status,
-            patch("hypergolic.dispatch.lifecycle._teardown_for_auto_conclude") as teardown,
-        ):
-            result = await auto_conclude_if_needed(
-                "child-3", "parent-1", _make_message("the final message"), _noop_broadcast
-            )
-        assert result is True
-        dr = future.result()
-        assert dr.outcome == "ended_turn"
-        assert "child-3" in dr.conclusion
-        assert "the final message" in dr.conclusion
-        assert dr.auto_concluded is True
-        assert dr.reply_text == "the final message"
-        assert dr.worktree_branch is None
-        set_status.assert_not_called()
-        teardown.assert_not_called()
-    finally:
-        _clear()
-
-
-async def test_auto_conclude_dispatch_child_is_finalized():
-    """dispatch() children get the full conclude lifecycle on auto-conclude."""
+@pytest.mark.parametrize("status,data", [
+    ("success", {"status": "success", "summary": "Shipped"}),
+    ("failure", {"status": "failure", "message": "No API key"}),
+    ("suppressed", {"status": "suppressed"}),
+])
+async def test_terminal_conclusion_resolves_with_its_input_and_finalizes(status, data):
     _clear()
     events = []
 
@@ -131,35 +127,158 @@ async def test_auto_conclude_dispatch_child_is_finalized():
 
     try:
         future = asyncio.get_running_loop().create_future()
+        _pending_dispatches["child"] = future
+        record_conclusion("child", Conclusion(status, data))
+        conducted, teardown, set_status, set_concluded, cleanup, _ = _finalize_patches()
+        with conducted, teardown as td, set_status as ss, set_concluded as sc, cleanup as cl, _:
+            assert await finish_child_turn("child", "parent-1", _make_message("bye"), broadcast) is True
+        dr = future.result()
+        assert dr.outcome == status
+        assert dr.output == data
+        assert dr.auto_concluded is False
+        assert dr.workspace_branch == "br-1"
+        assert f"status: {status}" in dr.conclusion
+        td.assert_awaited_once_with("child", broadcast)
+        assert ss.await_args.args[1] == SessionStatus.CONCLUDED
+        sc.assert_called_once_with("child")
+        cl.assert_called_once_with("child")
+        assert [e.type for e in events] == ["dispatch_concluded"]
+        assert "child" not in _conclusions
+    finally:
+        _clear()
+
+
+async def test_awaiting_reply_keeps_the_child_live():
+    from hypergolic.contrib.tools.child_session import _result
+
+    _clear()
+    try:
+        future = asyncio.get_running_loop().create_future()
+        _pending_dispatches["child-ask"] = future
+        data = {"status": "awaiting_reply", "message": "Where does this copy appear?"}
+        record_conclusion("child-ask", Conclusion("awaiting_reply", data))
+        with (
+            patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value=None),
+            patch("hypergolic.dispatch.lifecycle._teardown_for_auto_conclude") as teardown,
+            patch("hypergolic.dispatch.lifecycle.set_session_status_and_broadcast") as set_status,
+        ):
+            await finish_child_turn("child-ask", "parent-1", _make_message(), _noop_broadcast)
+        dr = future.result()
+        assert dr.outcome == "ended_turn"
+        assert dr.output == data
+        dr.child_session_id = "child-ask"
+        text = _result(dr).first_text()
+        assert "awaiting your reply" in text
+        assert "Where does this copy appear?" in text
+        teardown.assert_not_called()
+        set_status.assert_not_called()
+    finally:
+        _clear()
+
+
+async def test_awaiting_reply_finalizes_a_child_nobody_can_reply_to():
+    _clear()
+    try:
+        future = asyncio.get_running_loop().create_future()
         _pending_dispatches["child-4"] = future
         _finalize_on_auto_conclude.add("child-4")
-        with (
-            patch(
-                "hypergolic.dispatch.lifecycle._teardown_for_auto_conclude",
-                new=AsyncMock(return_value="branch-x"),
-            ) as teardown,
-            patch(
-                "hypergolic.dispatch.lifecycle.set_session_status_and_broadcast",
-                new=AsyncMock(),
-            ) as set_status,
-            patch("hypergolic.dispatch.lifecycle.set_concluded_at") as set_concluded,
-            patch("hypergolic.dispatch.lifecycle.schedule_session_sandbox_cleanup") as cleanup,
-        ):
-            result = await auto_conclude_if_needed(
-                "child-4", "parent-1", _make_message("done here"), broadcast
-            )
-        assert result is True
-        dr = future.result()
-        assert dr.auto_concluded is True
-        assert dr.worktree_branch == "branch-x"
-        teardown.assert_awaited_once_with("child-4", broadcast)
-        set_status.assert_awaited_once()
-        assert set_status.await_args is not None
-        assert set_status.await_args.args[1] == SessionStatus.CONCLUDED
-        set_concluded.assert_called_once_with("child-4")
-        cleanup.assert_called_once_with("child-4")
-        assert [e.type for e in events] == ["dispatch_concluded"]
+        record_conclusion("child-4", Conclusion("awaiting_reply", {"status": "awaiting_reply", "message": "?"}))
+        conducted, teardown, set_status, set_concluded, cleanup, release = _finalize_patches("branch-x")
+        with conducted, teardown as td, set_status, set_concluded, cleanup, release:
+            assert await finish_child_turn("child-4", "parent-1", _make_message(), _noop_broadcast) is True
+        assert future.result().workspace_branch == "branch-x"
+        td.assert_awaited_once()
         assert "child-4" not in _finalize_on_auto_conclude
+    finally:
+        _clear()
+
+
+async def test_child_that_never_concluded_errors_and_finalizes():
+    from hypergolic.contrib.tools.child_session import _result
+
+    _clear()
+    try:
+        future = asyncio.get_running_loop().create_future()
+        _pending_dispatches["child-x"] = future
+        conducted, teardown, set_status, set_concluded, cleanup, release = _finalize_patches()
+        with conducted, teardown as td, set_status, set_concluded, cleanup, release:
+            await finish_child_turn("child-x", "parent-1", _make_message("rambling"), _noop_broadcast)
+        dr = future.result()
+        assert dr.outcome == "error"
+        assert dr.output is None
+        assert dr.conclusion == (
+            "Error: Child session failed to conclude. Complete message and tool contents "
+            "for session child-x can be viewed with the history tool"
+        )
+        td.assert_awaited_once()
+        dr.child_session_id = "child-x"
+        result = _result(dr)
+        assert result.is_error and result.first_text() == dr.conclusion
+    finally:
+        _clear()
+
+
+async def test_child_stopped_before_concluding_is_interrupted_not_failed():
+    from hypergolic.contrib.tools.child_session import _result
+
+    _clear()
+    try:
+        future = asyncio.get_running_loop().create_future()
+        _pending_dispatches["child-s"] = future
+        with (
+            patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value=None),
+            patch("hypergolic.dispatch.lifecycle._teardown_for_auto_conclude") as teardown,
+        ):
+            await finish_child_turn(
+                "child-s", "parent-1", _make_message("partial"), _noop_broadcast, stopped=True,
+            )
+        dr = future.result()
+        assert dr.outcome == "interrupted"
+        assert dr.conclusion == (
+            "Child session child-s was stopped before it concluded. Complete message and "
+            "tool contents can be viewed with the history tool"
+        )
+        teardown.assert_not_called()
+        dr.child_session_id = "child-s"
+        result = _result(dr)
+        assert result.is_error and result.first_text() == dr.conclusion
+    finally:
+        _clear()
+
+
+async def test_conducted_child_stays_live_with_its_final_text():
+    _clear()
+    try:
+        future = asyncio.get_running_loop().create_future()
+        _pending_dispatches["child-eval"] = future
+        with (
+            patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value="parent-1"),
+            patch("hypergolic.dispatch.lifecycle._teardown_for_auto_conclude") as teardown,
+        ):
+            await finish_child_turn("child-eval", "parent-1", _make_message("Finished"), _noop_broadcast)
+        dr = future.result()
+        assert dr.outcome == "ended_turn"
+        assert dr.conducted is True
+        assert dr.conclusion == "Finished"
+        teardown.assert_not_called()
+    finally:
+        _clear()
+
+
+async def test_reminder_only_for_a_waiting_dispatched_child_without_a_conclusion():
+    _clear()
+    try:
+        child = build_session(sid="c1", parent_id="p1")
+        with patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value=None):
+            assert await needs_conclude_reminder(child) is False
+            _pending_dispatches["c1"] = asyncio.get_running_loop().create_future()
+            assert await needs_conclude_reminder(child) is True
+            assert await needs_conclude_reminder(child.model_copy(update={"conducted_by": "p1"})) is False
+        with patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value="p1"):
+            assert await needs_conclude_reminder(child) is False
+        record_conclusion("c1", Conclusion("success", {"status": "success"}))
+        with patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value=None):
+            assert await needs_conclude_reminder(child) is False
     finally:
         _clear()
 
@@ -185,7 +304,7 @@ async def test_fail_dispatch_with_parent_fails_the_call_then_ends_the_child():
 
         assert result is True
         dr = future.result()
-        assert dr.outcome == "failure"
+        assert dr.outcome == "error"
         assert "DB crashed" in dr.conclusion
         # Same cleanup as `dispatch --conclude`, but the child keeps ERROR.
         end.assert_awaited_once_with("child-fail", broadcast, status=SessionStatus.ERROR)
@@ -205,7 +324,7 @@ async def test_fail_dispatch_keeps_a_conducted_child_live():
         ):
             assert fail_dispatch_if_child("child-eval", "HTTP 504", AsyncMock()) is True
             await asyncio.sleep(0)
-        assert future.result().outcome == "failure"
+        assert future.result().outcome == "error"
         end.assert_not_awaited()
     finally:
         _clear()
@@ -225,7 +344,7 @@ def test_cancel_interrupts_children():
         with (
             patch("hypergolic.dispatch.lifecycle.set_session_status") as mock_status,
             patch("hypergolic.dispatch.lifecycle.schedule_session_sandbox_cleanup"),
-            patch("hypergolic.dispatch.lifecycle._teardown_child_worktree", new_callable=AsyncMock),
+            patch("hypergolic.dispatch.lifecycle._teardown_child_workspace", new_callable=AsyncMock),
         ):
             loop.run_until_complete(cancel_child_dispatches("parent-c"))
 
@@ -254,7 +373,7 @@ def test_cancel_swallows_teardown_errors():
         with (
             patch("hypergolic.dispatch.lifecycle.set_session_status"),
             patch("hypergolic.dispatch.lifecycle.schedule_session_sandbox_cleanup"),
-            patch("hypergolic.dispatch.lifecycle._teardown_child_worktree", new_callable=AsyncMock, side_effect=RuntimeError("boom")),
+            patch("hypergolic.dispatch.lifecycle._teardown_child_workspace", new_callable=AsyncMock, side_effect=RuntimeError("boom")),
         ):
             try:
                 loop.run_until_complete(cancel_child_dispatches("parent-err"))
@@ -264,142 +383,4 @@ def test_cancel_swallows_teardown_errors():
         assert future.result().outcome == "suppressed"
     finally:
         loop.close()
-        _clear()
-
-
-async def test_schema_driven_terminal_outcome_finalizes_child():
-    import json
-    from unittest.mock import MagicMock
-
-    from hypergolic.output import TASK_OUTPUT
-
-    _clear()
-    events = []
-
-    async def broadcast(event):
-        events.append(event)
-
-    try:
-        future = asyncio.get_running_loop().create_future()
-        _pending_dispatches["child-done"] = future
-        payload = json.dumps({"outcome": "done", "summary": "Shipped shortcuts", "files": ["a.tsx"]})
-        with (
-            patch("hypergolic.dispatch.lifecycle.load_session", return_value=MagicMock(role="worker")),
-            patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value=None),
-            patch("hypergolic.dispatch.lifecycle.role_output_format", return_value=TASK_OUTPUT),
-            patch("hypergolic.dispatch.lifecycle._teardown_for_auto_conclude", new=AsyncMock(return_value="br-1")) as teardown,
-            patch("hypergolic.dispatch.lifecycle.set_session_status_and_broadcast", new=AsyncMock()) as set_status,
-            patch("hypergolic.dispatch.lifecycle.set_concluded_at") as set_concluded,
-            patch("hypergolic.dispatch.lifecycle.schedule_session_sandbox_cleanup") as cleanup,
-            patch("hypergolic.dispatch.lifecycle.release_harness_snapshots") as release,
-        ):
-            ok = await auto_conclude_if_needed("child-done", "parent-1", _make_message(payload), broadcast)
-
-        assert ok is True
-        dr = future.result()
-        assert dr.outcome == "success"
-        assert dr.auto_concluded is False
-        assert dr.output == {"outcome": "done", "summary": "Shipped shortcuts", "files": ["a.tsx"]}
-        assert dr.worktree_branch == "br-1"
-        assert "Shipped shortcuts" in dr.conclusion
-        teardown.assert_awaited_once_with("child-done", broadcast)
-        set_status.assert_awaited_once()
-        set_concluded.assert_called_once_with("child-done")
-        cleanup.assert_called_once_with("child-done")
-        release.assert_called_once_with("child-done")
-        assert [e.type for e in events] == ["dispatch_concluded"]
-    finally:
-        _clear()
-
-
-async def test_schema_driven_failed_outcome_reports_failure_and_finalizes():
-    import json
-    from unittest.mock import MagicMock
-
-    from hypergolic.output import TASK_OUTPUT
-
-    _clear()
-    try:
-        future = asyncio.get_running_loop().create_future()
-        _pending_dispatches["child-fail"] = future
-        payload = json.dumps({"outcome": "failed", "reason": "Spec missing"})
-        with (
-            patch("hypergolic.dispatch.lifecycle.load_session", return_value=MagicMock(role="worker")),
-            patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value=None),
-            patch("hypergolic.dispatch.lifecycle.role_output_format", return_value=TASK_OUTPUT),
-            patch("hypergolic.dispatch.lifecycle._teardown_for_auto_conclude", new=AsyncMock(return_value=None)),
-            patch("hypergolic.dispatch.lifecycle.set_session_status_and_broadcast", new=AsyncMock()),
-            patch("hypergolic.dispatch.lifecycle.set_concluded_at"),
-            patch("hypergolic.dispatch.lifecycle.schedule_session_sandbox_cleanup"),
-            patch("hypergolic.dispatch.lifecycle.release_harness_snapshots"),
-        ):
-            await auto_conclude_if_needed("child-fail", "parent-1", _make_message(payload), _noop_broadcast)
-
-        dr = future.result()
-        assert dr.outcome == "failure"
-        assert "Spec missing" in dr.conclusion
-    finally:
-        _clear()
-
-
-async def test_schema_driven_non_terminal_outcome_keeps_child_live():
-    import json
-    from unittest.mock import MagicMock
-
-    from hypergolic.contrib.tools.child_session import _result
-    from hypergolic.output import EDITOR_OUTPUT
-
-    _clear()
-    try:
-        future = asyncio.get_running_loop().create_future()
-        _pending_dispatches["child-ask"] = future
-        payload = json.dumps({"outcome": "needs_input", "question": "Where does this copy appear?"})
-        with (
-            patch("hypergolic.dispatch.lifecycle.load_session", return_value=MagicMock(role="editor")),
-            patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value=None),
-            patch("hypergolic.dispatch.lifecycle.role_output_format", return_value=EDITOR_OUTPUT),
-            patch("hypergolic.dispatch.lifecycle._teardown_for_auto_conclude") as teardown,
-            patch("hypergolic.dispatch.lifecycle.set_session_status_and_broadcast") as set_status,
-        ):
-            await auto_conclude_if_needed("child-ask", "parent-1", _make_message(payload), _noop_broadcast)
-
-        dr = future.result()
-        assert dr.outcome == "ended_turn"
-        assert dr.output == {"outcome": "needs_input", "question": "Where does this copy appear?"}
-        dr.child_session_id = "child-ask"
-        tool_res = _result(dr)
-        text = tool_res.first_text()
-        assert "paused with outcome `needs_input`" in text
-        assert "Where does this copy appear?" in text
-        assert '{"outcome"' not in text
-        teardown.assert_not_called()
-        set_status.assert_not_called()
-    finally:
-        _clear()
-
-
-async def test_conducted_child_stays_live_even_on_terminal_outcome():
-    import json
-    from unittest.mock import MagicMock
-
-    from hypergolic.output import CHAT_OUTPUT
-
-    _clear()
-    try:
-        future = asyncio.get_running_loop().create_future()
-        _pending_dispatches["child-eval"] = future
-        payload = json.dumps({"outcome": "done", "summary": "Finished"})
-        with (
-            patch("hypergolic.dispatch.lifecycle.load_session", return_value=MagicMock(role="generalist")),
-            patch("hypergolic.dispatch.lifecycle.load_conducted_by", return_value="parent-1"),
-            patch("hypergolic.dispatch.lifecycle.role_output_format", return_value=CHAT_OUTPUT),
-            patch("hypergolic.dispatch.lifecycle._teardown_for_auto_conclude") as teardown,
-        ):
-            await auto_conclude_if_needed("child-eval", "parent-1", _make_message(payload), _noop_broadcast)
-
-        dr = future.result()
-        assert dr.outcome == "ended_turn"
-        assert dr.conducted is True
-        teardown.assert_not_called()
-    finally:
         _clear()

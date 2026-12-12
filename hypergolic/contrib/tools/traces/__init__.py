@@ -22,7 +22,7 @@ from hypergolic.harness.primitives.results import (
     CommandResult,
     InputSchema,
 )
-from hypergolic.harness.primitives.tool import HOST, Tool, ToolContext
+from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.telemetry.session_trace import session_trace_id_hex
 from hypergolic.telemetry.status import telemetry_status
 
@@ -110,7 +110,6 @@ traces_tool = Tool(
             note="Which code sends the most SQL right now.",
         ),
     ],
-    domain=HOST,
     approval=always("ALLOW"),
     argv=positional(
         joined="query", values={"trace", "session", "logs", "metric", "since", "limit"},

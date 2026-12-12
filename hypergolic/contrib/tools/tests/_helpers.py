@@ -18,4 +18,4 @@ def seed_parent_and_child(
     make_project(project_id, "P", str(project_path))
     make_session(project_id, parent_id)
     make_session(project_id, child_id, parent_id=parent_id, status=SessionStatus.CONCLUDED.value,
-                 worktree_branch=branch, base_branch=f"main-{parent_id}", role=child_role)
+                 workspace_branch=branch, base_branch=f"main-{parent_id}", role=child_role)

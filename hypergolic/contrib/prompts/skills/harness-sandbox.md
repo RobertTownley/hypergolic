@@ -1,9 +1,9 @@
 Configure a **project sandbox** — the containerized environment the agent runs every shell command in. A destructive command is contained to a disposable environment, not the host.
 
 ## The model
-Signatures are in `/hypergolic/sandbox/model.py` (`ProjectSandbox`, `Container`, `Image`, `Port`, `Healthcheck`, `Volume`, `Network`, `Egress`, `HostMount`). Read it before authoring.
+Signatures are in `/hypergolic/sandbox/model/` (`ProjectSandbox`, `Container`, `Image`, `Port`, `Healthcheck`, `Volume`, `Network`, `Egress`, `HostMount`). Read them before authoring.
 
-Author the sandbox in the user's `main.py` and attach it with `project.configure_sandbox(sandbox)`. It compiles to a generated Compose file (never hand-edit) and validates on construction, surfaced by `validate_harness`.
+Attach a sandbox with `project.configure_sandbox(sandbox)`, replace one with `project.replace_sandbox(sandbox)`, or layer personal adjustments onto a shared sandbox with `project.modify_sandbox(fn)` (`sb.allow_egress(...)`, `sb.get_container("dev").add_host_mount(..., optional=True)`, `.set_env(...)`). Set `HostMount(..., optional=True)` for machine-specific directories so missing host paths are skipped cleanly.
 
 ## Semantics
 - **Three states**:
@@ -25,6 +25,9 @@ Author the sandbox in the user's `main.py` and attach it with `project.configure
   - Idle JVMs are the usual memory cost, so pair `mem_limit` with `-Xmx`.
 - **Dynamic ports**: `expose=[Port(...)]` allocates a free host port per session, surfaced in session context. Never hardcode a host port.
 - **Custom tools that run in the sandbox**: call `hypergolic.run_in_project_sandbox(ctx, sandbox, command, container=...)`. It uses the same containers as `cmd`, starting them if needed. Don't import `hypergolic.sandbox.*` internals.
+- Append `*BROWSER_STEPS` from `hypergolic.sandbox.model` to a Debian Python 3 container's `Image.steps` to bake pinned Playwright (`PLAYWRIGHT_VERSION`), headless Chromium, and `/usr/local/bin/hg-browser`
+- Wrap `make_browser_tool(...)` from `hypergolic.contrib.tools.browser` to expose a project-specific screenshot or UI-inspection command
+- Return visual assets from custom tools with `ToolResult.image` / `ToolResult.image_file` or `CommandResult.image` / `CommandResult.image_file`
 
 ## Advising the user
 - **No external Dockerfiles**: `Container.image` is a registry ref or `Image(steps=[...])` of verbatim instructions. Registry refs are pull-only for `skip_workspace_mount` infra; workspace containers build FROM them. To reuse a Dockerfile, read its body into `steps`.

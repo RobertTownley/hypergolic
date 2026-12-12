@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { selectActiveSessionId, selectSelectedDiff, selectDiffLoading } from "@/store/selectors";
 import { clearDiff, selectFile } from "@/store/workspaceSlice";
@@ -59,7 +59,8 @@ export function useDiffViewer(onAttachSelection?: (selection: CodeSelection) => 
     setLineSelection(null);
   }, [bounds, selectedDiff, onAttachSelection, setLineSelection]);
 
-  const diffLines = selectedDiff?.diff ? parseDiff(selectedDiff.diff) : [];
+  const diff = selectedDiff?.diff;
+  const diffLines = useMemo(() => (diff ? parseDiff(diff) : []), [diff]);
   const lineCount = bounds ? bounds.selEnd - bounds.selStart + 1 : 0;
   const selectionLabel = lineCount === 1 ? "1 line selected" : `${lineCount} lines selected`;
 

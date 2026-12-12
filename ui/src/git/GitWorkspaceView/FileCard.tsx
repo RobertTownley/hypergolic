@@ -40,7 +40,7 @@ export function FileCard({ file, defaultCollapsed = false }: { file: GitReviewFi
         (rows.length === 0 ? (
           <div className={styles.noPreview}>No preview available</div>
         ) : (
-          <DiffRows rows={rows} />
+          <DiffRows rows={rows} path={file.path} />
         ))}
     </div>
   );

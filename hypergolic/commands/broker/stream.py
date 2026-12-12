@@ -1,6 +1,7 @@
 import json
 import logging
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 
 from pydantic import BaseModel
 
@@ -14,7 +15,8 @@ from hypergolic.commands.broker.approval import (
     record_invocation,
 )
 from hypergolic.commands.broker.auth import InvokeRequest
-from hypergolic.commands.broker.parsing import fill_stdin, parse_argv, unroutable_reason
+from hypergolic.commands.broker.parsing import fill_stdin, parse_argv
+from hypergolic.commands.broker.routing import HelpRequested, route
 from hypergolic.commands.parsers import UsageError
 from hypergolic.harness.bridge import call_handler, run_tool_call_validation
 from hypergolic.harness.primitives.results import CommandResult, ToolResult
@@ -22,11 +24,12 @@ from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.harness.primitives.validation import ValidationResult
 from hypergolic.ids import new_id
 from hypergolic.invocations import recorder
-from hypergolic.sandbox.exec_env import ExecRecord
+from hypergolic.sandbox.exec_env import ExecRecord, attach_exec_images
 from hypergolic.schemas import Session
 from hypergolic.telemetry.tracing import tracer
 from hypergolic.tools.approval_outcome import format_denial
 from hypergolic.tools.eval_conduct import conduct_decision, is_conducted_call
+from hypergolic.watchers.service import run_after_tool_hooks
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +38,13 @@ logger = logging.getLogger(__name__)
 #: denied, bad arguments, handler error, connection lost \u2014 is distinguishable.
 EXIT_USAGE = 2
 EXIT_DENIED = 77  # EX_NOPERM
-EXIT_UNAVAILABLE = 69  # EX_UNAVAILABLE
+
+
+@dataclass(frozen=True)
+class Routed:
+    argv: list[str]
+    label: str
+    error: UsageError | None
 
 
 def _frame(kind: str, **fields: object) -> bytes:
@@ -51,7 +60,9 @@ async def _noop_broadcast(_event: object) -> None:
     return None
 
 
-def _context(command: Tool, session: Session, cwd: str | None, invocation_id: str) -> ToolContext:
+def _context(
+    command: Tool, session: Session, cwd: str | None, invocation_id: str, tool_use_id: str | None
+) -> ToolContext:
     channel = approval_bus.channel(session.id)
     return ToolContext(
         session=session,
@@ -59,20 +70,38 @@ def _context(command: Tool, session: Session, cwd: str | None, invocation_id: st
         tool_id=command.id,
         invocation_cwd=cwd,
         invocation_id=invocation_id,
+        tool_use_id=tool_use_id,
     )
 
 
-async def run_command(command: Tool, parsed: BaseModel | None, ctx: ToolContext) -> CommandResult:
+async def run_command(
+    command: Tool,
+    parsed: BaseModel | None,
+    ctx: ToolContext,
+    *,
+    hook_ids: tuple[str, ...] = (),
+) -> CommandResult:
+    ids = (*hook_ids, command.id)
     try:
         result = await call_handler(command, parsed, ctx)
     except Exception as exc:
         logger.error("Tool '%s' failed", command.id, exc_info=True)
         return CommandResult.fail(f"{command.id}: {type(exc).__name__}: {exc}")
     if isinstance(result, CommandResult):
+        meta = result.data if isinstance(result.data, dict) else None
+        as_tool = ToolResult.text(
+            result.stderr if result.is_error else result.stdout,
+            is_error=result.is_error,
+            meta=meta,
+        )
+        await run_after_tool_hooks(ids, parsed, as_tool, ctx)
         return result
     if isinstance(result, ToolResult):
+        await run_after_tool_hooks(ids, parsed, result, ctx)
         return CommandResult.from_tool_result(result)
-    return CommandResult(stdout=str(result))
+    text = str(result)
+    await run_after_tool_hooks(ids, parsed, ToolResult.text(text), ctx)
+    return CommandResult(stdout=text)
 
 
 async def stream(
@@ -92,6 +121,15 @@ async def stream(
     generator runs in one task (``with_heartbeat``'s pump), so the span stays
     current across yields.
     """
+    argv, label, unrouted = body.argv, command.id, None
+    try:
+        command, argv, label = route(command, body.argv)
+    except HelpRequested as help_text:
+        yield _frame("stdout", data=help_text.text)
+        yield _frame("exit", code=0)
+        return
+    except UsageError as exc:
+        unrouted = exc
     with tracer.start_as_current_span(
         f"broker {command.id}",
         context=record.trace_context,
@@ -104,7 +142,7 @@ async def stream(
         )
         code: int | None = None
         try:
-            async for chunk in _stream(session, record, command, body, inv):
+            async for chunk in _stream(session, record, command, body, Routed(argv, label, unrouted), inv):
                 frame = json.loads(chunk)
                 if frame["type"] == "exit":
                     code = frame["code"]
@@ -132,26 +170,25 @@ async def _stream(
     record: ExecRecord,
     command: Tool,
     body: InvokeRequest,
+    routed: Routed,
     inv: recorder.Invocation,
 ) -> AsyncIterator[bytes]:
     request_id = new_id()
     await recorder.begin(inv)
 
-    unroutable = unroutable_reason(command)
-    if unroutable is not None:
-        yield _frame("stderr", data=unroutable + "\n")
-        yield _frame("exit", code=EXIT_UNAVAILABLE)
+    if routed.error is not None:
+        yield _frame("stderr", data=f"{routed.label}: {routed.error}\n")
+        yield _frame("exit", code=EXIT_USAGE)
         return
-
     try:
-        parsed = parse_argv(command, fill_stdin(body.argv, body.stdin))
+        parsed = parse_argv(command, fill_stdin(routed.argv, body.stdin))
     except UsageError as exc:
         usage = f"\nUsage: {command.usage}" if command.usage else ""
-        yield _frame("stderr", data=f"{command.id}: {exc}{usage}\n")
+        yield _frame("stderr", data=f"{routed.label}: {exc}{usage}\n")
         yield _frame("exit", code=EXIT_USAGE)
         return
 
-    ctx = _context(command, session, body.cwd, inv.id)
+    ctx = _context(command, session, body.cwd, inv.id, record.tool_use_id)
     conducted = await is_conducted_call(command, parsed, session)
     validation = (
         ValidationResult.valid() if conducted
@@ -169,7 +206,7 @@ async def _stream(
     decision = conduct_decision(decide(command, parsed, session), conducted)
 
     if decision.decision == DENY:
-        reason = decision.reason or f"`{command.id}` is not permitted in this session."
+        reason = decision.reason or f"`{routed.label}` is not permitted in this session."
         await record_invocation(session.id, inv.id, request_id, "policy", False, reason)
         inv.status, inv.decided_by, inv.denial_reason = recorder.DENIED, "policy", reason
         yield _frame("stderr", data=reason + "\n")
@@ -206,7 +243,9 @@ async def _stream(
     else:
         inv.decided_by = "policy"
 
-    result = await run_command(command, parsed, ctx)
+    result = await run_command(command, parsed, ctx, hook_ids=(body.command,))
+    if result.images:
+        attach_exec_images(body.exec_id, result.images)
     if result.stdout:
         yield _frame("stdout", data=result.stdout)
     if result.stderr:

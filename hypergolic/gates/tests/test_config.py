@@ -1,7 +1,14 @@
 from types import SimpleNamespace
 
 from hypergolic.gates.config import gates_for
-from hypergolic.gates.model import Check, SandboxRepo, UserApproval
+from hypergolic.gates.model import (
+    AgenticReview,
+    Check,
+    Parallel,
+    SandboxRepo,
+    UserApproval,
+)
+from hypergolic.harness.project import Project
 
 
 def _app(harness_gates=None):
@@ -37,3 +44,39 @@ def test_bare_harness_gates_apply_to_harness():
     assert gates_for(_app([UserApproval()]), _project([]), SandboxRepo.HARNESS) == [
         UserApproval(repo=SandboxRepo.HARNESS),
     ]
+
+
+def _extension_project(gates):
+    project = Project(id="storefront", name="R", description="d", git_root="/tmp", merge_gates=gates)
+    project._extension_dir = "harness"
+    return project
+
+
+def test_extension_edits_also_run_harness_gates():
+    review = Check(name="validate", cmd="hg validate")
+    project = _extension_project([review])
+    gates = gates_for(_app([UserApproval()]), project, SandboxRepo.APP, ["harness/tools.py"])
+    assert gates == [review, UserApproval(repo=SandboxRepo.APP)]
+
+
+def test_edits_outside_extension_use_project_gates_only():
+    project = _extension_project([])
+    assert gates_for(_app(), project, SandboxRepo.APP, ["harnessy/x.py", "api/app.py"]) == []
+
+
+def test_harness_checks_are_not_escalated_to_the_app_repo():
+    harness = [
+        Check(name="validate", cmd="hg validate"),
+        Parallel(Check(name="lint", cmd="lint"), AgenticReview()),
+        UserApproval(),
+    ]
+    project = _extension_project([])
+    assert gates_for(_app(harness), project, SandboxRepo.APP, ["harness/x.py"]) == [
+        AgenticReview(repo=SandboxRepo.APP),
+        UserApproval(repo=SandboxRepo.APP),
+    ]
+
+
+def test_harness_gate_already_in_project_pipeline_runs_once():
+    project = _extension_project([UserApproval()])
+    assert gates_for(_app(), project, SandboxRepo.APP, ["harness/x.py"]) == [UserApproval()]

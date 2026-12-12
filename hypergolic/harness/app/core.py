@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import copy
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable, Sequence
+from pathlib import Path
+from typing import Any, Literal, overload
 
 from hypergolic.config.models import (
     DEFAULT_MODEL_KEY,
@@ -14,6 +16,7 @@ from hypergolic.config.models import (
     WorkingHours,
 )
 from hypergolic.config.settings import (
+    DEFAULT_ROLE_ID,
     DEFAULT_TRUNCATE_TOKEN_THRESHOLD,
     DEFAULT_TURN_COMPACTION_FLOOR_TOKENS,
 )
@@ -26,21 +29,29 @@ from hypergolic.harness.app.overrides import OverridesMixin
 from hypergolic.harness.app.prompts import _UNSET, SystemPromptMixin
 from hypergolic.harness.app.run import expand_paths, run_app
 from hypergolic.harness.app.validation import validate_app
+from hypergolic.harness.extension import ExtensionError, Plugin
 from hypergolic.harness.primitives.approval import (
     MCPApprovalContext,
+    MCPApprovalPolicy,
     ToolApprovalDecision,
 )
 from hypergolic.harness.primitives.bundles import Role, Skill, Workflow
 from hypergolic.harness.primitives.tool import Tool, ToolRegistryMixin
+from hypergolic.harness.primitives.watcher import (
+    AfterToolHook,
+    Watcher,
+    WatcherRegistryMixin,
+)
 from hypergolic.harness.project import Project
 
-MCPApprovalPolicy = Callable[[MCPApprovalContext], ToolApprovalDecision]
+__all__ = ["App", "MCPApprovalContext", "MCPApprovalPolicy", "ToolApprovalDecision"]
 
 logger = logging.getLogger(__name__)
 
 
-class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
+class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin, WatcherRegistryMixin):
     tools: list[Tool]
+    watchers: list[Watcher]
 
     def __init__(
         self,
@@ -51,6 +62,8 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
         max_chain_depth: int | None = None,
         models: Iterable[Model] | None = None,
         default_model: str = DEFAULT_MODEL_KEY,
+        default_role: str = DEFAULT_ROLE_ID,
+        default_project: str | None = None,
         utility_model: str = UTILITY_MODEL_KEY,
         turn_compaction_floor_tokens: int = DEFAULT_TURN_COMPACTION_FLOOR_TOKENS,
         sso: SsoConfig | None = None,
@@ -61,6 +74,8 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
         self.models: tuple[Model, ...] = tuple(models) if models is not None else DEFAULT_MODELS
         self._models_by_key = _index_models(self.models)
         self.default_model = _require_model_key(self._models_by_key, "default_model", default_model)
+        self.default_role = default_role
+        self.default_project = default_project
         self.utility_model = _require_model_key(self._models_by_key, "utility_model", utility_model)
         self.turn_compaction_floor_tokens = turn_compaction_floor_tokens
         self.sso = sso or SsoConfig()
@@ -85,6 +100,8 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
         self.roles: list[Role] = []
         self.skills: list[Skill] = []
         self.workflows: list[Workflow] = []
+        self.watchers = []
+        self._after_tool_hooks: dict[str, list[AfterToolHook]] = {}
         self._mcp_servers: dict[str, dict[str, object]] = {}
         self.mcp_approval_policy: MCPApprovalPolicy | None = None
         self._system_prompt = _UNSET
@@ -93,11 +110,90 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
     def find_model(self, key: str) -> Model | None:
         return self._models_by_key.get(key)
 
+    def set_models(
+        self,
+        models: Iterable[Model],
+        *,
+        default_model: str | None = None,
+        utility_model: str | None = None,
+    ) -> None:
+        updated = tuple(models)
+        by_key = _index_models(updated)
+        next_default = default_model if default_model is not None else self.default_model
+        next_utility = utility_model if utility_model is not None else self.utility_model
+        self.default_model = _require_model_key(by_key, "default_model", next_default)
+        self.utility_model = _require_model_key(by_key, "utility_model", next_utility)
+        self.models = updated
+        self._models_by_key = by_key
+
+    def register_models(self, models: Iterable[Model]) -> None:
+        merged = (*self.models, *tuple(models))
+        by_key = _index_models(merged)
+        self.models = merged
+        self._models_by_key = by_key
+
+    @overload
+    def use[OptsT, ExportsT](
+        self,
+        plugin_or_path: Plugin[OptsT, ExportsT],
+        ref: str | Sequence[str] | None = "main",
+        **options: object,
+    ) -> ExportsT: ...
+
+    @overload
+    def use(
+        self,
+        plugin_or_path: str | Path,
+        ref: str | Sequence[str] | None = "main",
+        **options: object,
+    ) -> Any: ...
+
+    def use(
+        self,
+        plugin_or_path: Plugin[Any, Any] | str | Path,
+        ref: str | Sequence[str] | None = "main",
+        **options: object,
+    ) -> Any:
+        from hypergolic.harness.extension import load_plugin
+
+        return load_plugin(self, plugin_or_path, ref, options)
+
     def register_project(self, project: Project) -> None:
         self.projects.append(project)
 
     def register_projects(self, projects: list[Project]) -> None:
         self.projects.extend(projects)
+
+    def extend(
+        self,
+        path: str | Path,
+        ref: str | Sequence[str] | None = "main",
+        *,
+        on_error: Literal["raise", "warn"] = "raise",
+        project_id: str | None = None,
+        **options: object,
+    ) -> Project:
+        from hypergolic.harness.extension import _try_git_root, load_extension
+
+        try:
+            project = load_extension(path, ref, options, app=self)
+        except ExtensionError as exc:
+            if on_error != "warn":
+                raise
+            logger.warning("Failed to load extension from %s: %s", path, exc)
+            raw = Path(path).expanduser()
+            repo = _try_git_root(raw)
+            fallback_root = repo if repo is not None else raw
+            pid = project_id or fallback_root.name or "extension"
+            project = Project(
+                id=pid,
+                name=pid,
+                description=f"Extension failed to load: {exc}",
+                git_root=str(fallback_root),
+            )
+            project._load_error = str(exc)
+        self.register_project(project)
+        return project
 
     def register_role(self, role: Role) -> None:
         self.roles.append(_own(role))
@@ -119,6 +215,11 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin):
 
     def register_mcp_server(self, id: str, **kwargs: object) -> None:
         self._mcp_servers[id] = kwargs
+
+    def remove_mcp_server(self, id: str) -> None:
+        if id not in self._mcp_servers:
+            raise KeyError(f"MCP server '{id}' is not registered")
+        del self._mcp_servers[id]
 
     def use_defaults(self) -> None:
         """Register the built-in (contrib) tools, roles, and skills as deep

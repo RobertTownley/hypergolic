@@ -1,63 +1,47 @@
-import asyncio
 import subprocess
 
 from pydantic import Field
 
 from hypergolic.commands.argv import host_argv
 from hypergolic.harness.primitives.approval import always
-from hypergolic.harness.primitives.results import InputSchema, ToolResult
+from hypergolic.harness.primitives.results import CommandResult, InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.tools.approval_view import (
     ApprovalView,
     BadgeBlock,
     CodeBlock,
-    ForEachBlock,
 )
 from hypergolic.tools.subprocess_util import format_exec_output, run_subprocess
 
 
 class CommandInput(InputSchema):
-    commands: list[str] = Field(min_length=1)
+    command: str = Field(min_length=1)
     working_directory: str | None = None
     timeout: int = Field(default=60, gt=0)
 
 
-async def _run_one(command: str, cwd: str, timeout: int) -> tuple[str, bool]:
+async def run_host_command(inp: CommandInput, ctx: ToolContext) -> CommandResult:
+    cwd = inp.working_directory or str(ctx.session.working_directory())
     try:
         result = await run_subprocess(
-            command,
+            inp.command,
             shell=True,
-            timeout=timeout,
+            timeout=inp.timeout,
             cwd=cwd,
         )
-        text = format_exec_output(result.stdout, result.stderr, result.returncode)
-        return text, result.returncode == 0
     except subprocess.TimeoutExpired:
-        return (
-            f"Command timed out after {timeout} seconds.",
-            False,
-        )
+        return CommandResult.fail(f"Command timed out after {inp.timeout} seconds.\n", exit_code=124)
     except FileNotFoundError:
-        return f"Working directory not found: {cwd}", False
+        return CommandResult.fail(f"Working directory not found: {cwd}\n", exit_code=126)
     except Exception as e:
-        return f"Error executing command: {e!s}", False
+        return CommandResult.fail(f"Error executing command: {e!s}\n", exit_code=125)
+    return CommandResult(stdout=result.stdout, stderr=result.stderr, exit_code=result.returncode)
 
 
 async def run_command(inp: CommandInput, ctx: ToolContext) -> ToolResult:
-    cwd = inp.working_directory or str(ctx.session.working_directory())
-
-    results = await asyncio.gather(*(_run_one(c, cwd, inp.timeout) for c in inp.commands))
-
-    if len(results) == 1:
-        text, ok = results[0]
-        return ToolResult.text(text, is_error=not ok)
-
-    all_ok = all(ok for _, ok in results)
-    text = "\n\n".join(
-        f"$ {command}\n{output}"
-        for command, (output, _) in zip(inp.commands, results, strict=True)
-    )
-    return ToolResult.text(text, is_error=not all_ok)
+    result = await run_host_command(inp, ctx)
+    text = format_exec_output(result.stdout, result.stderr, result.exit_code)
+    return ToolResult.text(text, is_error=result.is_error)
 
 
 command_tool = Tool(
@@ -68,15 +52,10 @@ command_tool = Tool(
     input_schema=CommandInput,
     argv=host_argv,
     usage="host_cmd [--cwd DIR] [--timeout SECONDS] <command...>",
-    run=run_command,
+    run=run_host_command,
     approval=always("REQUIRE_APPROVAL"),
-    requires_worktree=True,
     approval_view=ApprovalView(blocks=[
-        ForEachBlock(
-            field="commands",
-            template=[CodeBlock(field=".", language="bash", max_height=104)],
-            separator="gap",
-        ),
+        CodeBlock(field="command", language="bash", max_height=104),
         BadgeBlock(field="working_directory", label="CWD", tone="info"),
     ]),
 )
@@ -85,5 +64,5 @@ command_tool = Tool(
 # *is* `cmd` — same familiar id, and no description (the standard host-approval
 # line would misdirect the model).
 dangerous_command_tool = command_tool.model_copy(
-    update={"id": "cmd", "description": ""}
+    update={"id": "cmd", "description": "", "run": run_command}
 )

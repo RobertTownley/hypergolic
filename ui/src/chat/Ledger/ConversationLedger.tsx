@@ -8,6 +8,7 @@ import { Turn } from "./items/Turn";
 import { Summary } from "./items/Summary";
 import { Transition } from "./items/Transition";
 import { Activation } from "./items/Activation";
+import { EventCard } from "./items/EventCard";
 import { LedgerModeToggle } from "./LedgerModeToggle";
 import styles from "./Ledger.module.css";
 
@@ -40,7 +41,7 @@ export function ConversationLedger({
   const items = useAppSelector((s) => selectLedgerItems(s, sessionId));
   return (
     <div className={styles.viewport} ref={viewportRef}>
-      <LedgerModeToggle />
+      <LedgerModeToggle sessionId={sessionId} />
       <div className={styles.lane} ref={contentRef}>
         <Transcript items={items} />
         {children}
@@ -78,6 +79,9 @@ const Transcript = memo(function Transcript({ items }: { items: LedgerItem[] }) 
         }
         if (item.kind === "activation") {
           return <Activation key={item.key} skill={item.skill} call={item.call} />;
+        }
+        if (item.kind === "event") {
+          return <EventCard key={item.key} message={item.message} sequence={item.sequence} />;
         }
         if (item.kind === "say") {
           return (

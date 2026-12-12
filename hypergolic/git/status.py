@@ -28,7 +28,7 @@ def _numstat_from_output(stdout: str) -> dict[str, tuple[int, int]]:
 
 
 def _all_changes_against_base(repo: Path, base_branch: str) -> list[ChangedFile]:
-    """Return every file that differs between the worktree and *base_branch*.
+    """Return every file that differs between the workspace and *base_branch*.
 
     Combines committed work on the branch with uncommitted edits in the
     working tree (``git diff <merge-base>`` covers both), plus untracked
@@ -85,7 +85,7 @@ def get_git_status(
     omit it and get an empty string.
 
     When ``base_branch`` is provided, ``all_changes`` is populated with
-    every file that differs between the worktree and that branch's
+    every file that differs between the workspace and that branch's
     merge-base — i.e. committed branch work plus uncommitted edits. The
     frontend's "All changes" toggle reads this list; the staged/unstaged
     /untracked fields are always populated regardless so the

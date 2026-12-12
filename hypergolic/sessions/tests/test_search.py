@@ -3,7 +3,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from hypergolic.sessions.schemas import SessionSearchMatch, SessionSearchResponse
-from hypergolic.sessions.search import extract_text
 from tests.conftest import make_message, make_project, make_session
 
 NOW = datetime.now(UTC)
@@ -48,8 +47,3 @@ def test_search_filters_by_project_and_caps_results(api_client):
 
     assert [m.session_id for m in _search(api_client, query="common", project_id="p2")] == ["b"]
     assert len(_search(api_client, query="common", max_results=2)) == 2
-
-
-def test_extract_text_reads_text_blocks_and_plain_strings():
-    content = [{"type": "text", "text": "a"}, "b", {"type": "tool_use", "name": "cmd"}]
-    assert extract_text(content) == "a\nb"

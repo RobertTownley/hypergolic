@@ -20,13 +20,16 @@ from __future__ import annotations
 import hashlib
 import logging
 import shutil
+import threading
 from pathlib import Path
 
 from hypergolic.commands.docs import index_markdown, readme
+from hypergolic.commands.flag_parser import GrammarError
 from hypergolic.commands.shim import SHIM_SOURCE
 from hypergolic.commands.validate import assert_valid
 from hypergolic.config.settings import HARNESS_DIR, session_internals_dir
 from hypergolic.harness.primitives.tool import Tool
+from hypergolic.harness.primitives.tool_group import ToolGroup
 from hypergolic.sandbox.model.constants import HARNESS_MOUNT, PACKAGE_MOUNT
 
 logger = logging.getLogger(__name__)
@@ -126,11 +129,29 @@ def ensure_materialized(session_id: str, commands: dict[str, Tool]) -> str | Non
     return None
 
 
+_LOCKS_GUARD = threading.Lock()
+_SESSION_LOCKS: dict[str, threading.Lock] = {}
+
+
+def _session_lock(session_id: str) -> threading.Lock:
+    with _LOCKS_GUARD:
+        lock = _SESSION_LOCKS.get(session_id)
+        if lock is None:
+            lock = threading.Lock()
+            _SESSION_LOCKS[session_id] = lock
+        return lock
+
+
 def discard(session_id: str) -> None:
-    _FINGERPRINTS.pop(session_id, None)
-    root = tools_dir(session_id)
-    if root.exists():
-        shutil.rmtree(root, ignore_errors=True)
+    lock = _session_lock(session_id)
+    with lock:
+        _FINGERPRINTS.pop(session_id, None)
+        root = tools_dir(session_id)
+        if root.exists():
+            shutil.rmtree(root, ignore_errors=True)
+    with _LOCKS_GUARD:
+        if _SESSION_LOCKS.get(session_id) is lock:
+            _SESSION_LOCKS.pop(session_id, None)
 
 
 #: session_id -> fingerprint of the command set last written. Rewriting a few
@@ -140,6 +161,15 @@ def discard(session_id: str) -> None:
 _FINGERPRINTS: dict[str, str] = {}
 
 
+def _tree_signature(command: Tool) -> str:
+    if not isinstance(command, ToolGroup):
+        return ""
+    try:
+        return readme(command)
+    except GrammarError:
+        return ""
+
+
 def fingerprint(commands: dict[str, Tool]) -> str:
     parts = [
         "\x1f".join(
@@ -147,11 +177,11 @@ def fingerprint(commands: dict[str, Tool]) -> str:
                 command.id,
                 command.description,
                 command.usage,
-                command.domain,
                 command.origin,
                 ",".join(command.tags),
                 "1" if command.invocable else "0",
                 str(len(command.guidance)),
+                _tree_signature(command),
             )
         )
         for _, command in sorted(commands.items())
@@ -165,9 +195,10 @@ def sync(session_id: str, commands: dict[str, Tool]) -> str | None:
     Returns a diagnostic when generation failed, ``None`` on success.
     """
     current = fingerprint(commands)
-    if _FINGERPRINTS.get(session_id) == current and tools_dir(session_id).is_dir():
-        return None
-    problem = ensure_materialized(session_id, commands)
-    if problem is None:
-        _FINGERPRINTS[session_id] = current
-    return problem
+    with _session_lock(session_id):
+        if _FINGERPRINTS.get(session_id) == current and tools_dir(session_id).is_dir():
+            return None
+        problem = ensure_materialized(session_id, commands)
+        if problem is None:
+            _FINGERPRINTS[session_id] = current
+        return problem

@@ -6,7 +6,8 @@ files bind-mounted rw at ``/harness`` from :func:`harness_workspace_path`,
 gitdir in the session's ``/var/git`` volume — provisioned alongside the app
 clone (:mod:`hypergolic.sandbox.manager.repo_provision`). Changes land on the
 harness's main branch only through gated ``git push origin main`` from the
-/harness clone.
+/harness clone; a dispatched child's push lands in its parent's /harness
+instead (:mod:`hypergolic.git.parent_land`).
 
 A ``~/.hypergolic`` that isn't a git repo gets no clone (and an empty
 /harness): editability is the point of the mount, and an unversioned config
@@ -51,8 +52,8 @@ def remove_session_workspaces(session_id: str) -> None:
     delete_session_quarantines(session_id)
 
 
-def harness_session_branch(worktree_branch: str) -> str:
-    return f"{worktree_branch}{HARNESS_BRANCH_SUFFIX}"
+def harness_session_branch(workspace_branch: str) -> str:
+    return f"{workspace_branch}{HARNESS_BRANCH_SUFFIX}"
 
 
 def ensure_harness_repo() -> None:
@@ -74,7 +75,7 @@ def ensure_harness_repo() -> None:
         logger.info("Initialized git repo at %s", harness)
     if run_git_command("rev-parse", "--verify", "HEAD", cwd=harness).returncode == 0:
         return
-    # First commit: make sure runtime exhaust (db, worktrees, ...) stays out.
+    # First commit: make sure runtime exhaust (db, workspaces, ...) stays out.
     try:
         setup_gitignore(root_dir=harness)
     except Exception:  # pragma: no cover - defensive

@@ -5,7 +5,7 @@ import pytest
 from anthropic.types import TextBlock, ToolUseBlock
 from pydantic import BaseModel
 
-from hypergolic.git.worktree_lifecycle import WorktreeUnavailableError
+from hypergolic.git.workspace_lifecycle import WorkspaceUnavailableError
 from hypergolic.harness.primitives.approval import ToolApprovalDecision
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
@@ -38,7 +38,7 @@ def _tool(tid: str = "t1", call_tool: Any = _echo, **kwargs: Any) -> Tool:
         kwargs["approval"] = "REQUIRE_APPROVAL" if kwargs.pop("requires_approval") else "ALLOW"
     run = kwargs.pop("call_tool", call_tool)
     defaults: dict[str, Any] = dict(
-        id=tid, name="Test", description="d", input_schema=_DummyInput, run=run,
+        id=tid, name="Test", description="d", input_schema=_DummyInput, run=run, approval="ALLOW",
     )
     defaults.update(kwargs)
     return Tool(**defaults)
@@ -65,7 +65,10 @@ async def _process(block, tools, session=None, callback=None):
 @pytest.fixture(autouse=True)
 def _patch_db():
     app = build_app(set_active=False)
-    with patch("hypergolic.harness.app.state.get_app", return_value=app):
+    with (
+        patch("hypergolic.harness.app.state.get_app", return_value=app),
+        patch("hypergolic.tools.handlers.wait_for_ready", new_callable=AsyncMock),
+    ):
         yield
 
 
@@ -222,19 +225,8 @@ async def test_record_approval_called_for_approval_and_denial(monkeypatch, respo
     assert recorded[0]["response"].denial_reason == response.denial_reason
 
 
-def _session_with_worktree():
-    return _session("s-wt", worktree_path="/tmp/wt")
-
-
-async def test_process_tool_without_requires_worktree_never_waits():
-    with patch(
-        "hypergolic.tools.handlers.wait_for_ready", new_callable=AsyncMock,
-    ) as mock_wait:
-        result = await _process(
-            _tool_use_block(), {"t1": _tool()}, session=_session_with_worktree(),
-        )
-    mock_wait.assert_not_awaited()
-    assert result["is_error"] is False
+def _session_with_workspace():
+    return _session("s-wt", workspace_path="/tmp/wt")
 
 
 async def test_process_tool_awaits_wait_for_ready_before_invoking():
@@ -247,30 +239,30 @@ async def test_process_tool_awaits_wait_for_ready_before_invoking():
     async def tracking_wait(session_id):
         call_order.append("wait")
 
-    tool = _tool(requires_worktree=True, call_tool=tracking_tool)
+    tool = _tool(call_tool=tracking_tool)
     with patch("hypergolic.tools.handlers.wait_for_ready", side_effect=tracking_wait):
         result = await _process(
-            _tool_use_block(), {"t1": tool}, session=_session_with_worktree(),
+            _tool_use_block(), {"t1": tool}, session=_session_with_workspace(),
         )
     assert call_order == ["wait", "tool"]
     assert result["is_error"] is False
 
 
-async def test_process_tool_returns_error_on_worktree_unavailable():
+async def test_process_tool_returns_error_on_workspace_unavailable():
     async def failing_wait(session_id):
-        raise WorktreeUnavailableError("create_failed")
+        raise WorkspaceUnavailableError("create_failed")
 
     async def should_not_run(inp, ctx):
         raise AssertionError("tool body should not be invoked")
 
-    tool = _tool(requires_worktree=True, call_tool=should_not_run)
+    tool = _tool(call_tool=should_not_run)
     with patch("hypergolic.tools.handlers.wait_for_ready", side_effect=failing_wait):
         result = await _process(
-            _tool_use_block(), {"t1": tool}, session=_session_with_worktree(),
+            _tool_use_block(), {"t1": tool}, session=_session_with_workspace(),
         )
     assert result["is_error"] is True
     text = str(result["content"])
-    assert "requires a ready worktree" in text
+    assert "workspace is unavailable" in text
     assert "create_failed" in text
 
 

@@ -70,17 +70,20 @@ from hypergolic.api import app
 from hypergolic.config.settings import settings
 from hypergolic.db.engine import get_engine
 from hypergolic.db.models import Base
-from hypergolic.git import worktree_lifecycle
+from hypergolic.git import workspace_lifecycle
 from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
+from hypergolic.sessions.usage import reset_session_usage
 from tests._factories import build_app
 from tests.conftest import make_project
 from tests.helpers.tables import (
     FakeArtifactRows,
     FakeAuditRows,
+    FakeEventRows,
     FakeInvocationRows,
     FakeMessageRows,
     FakeSessionRows,
+    FakeWatchRows,
     FakeWorkflowRows,
     MemoryTables,
 )
@@ -141,7 +144,7 @@ def _clean_db(request):
             pytrace=False,
         )
     for thread in list(threading.enumerate()):
-        if thread.name.startswith(("worktree-create-", "worktree-teardown-")):
+        if thread.name.startswith(("workspace-create-", "workspace-teardown-")):
             thread.join(timeout=5.0)
 
 
@@ -158,8 +161,10 @@ def _forbid_real_sandbox_dir(tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def _fresh_app():
+    reset_session_usage()
     set_app(App())
     yield
+    reset_session_usage()
     set_app(App())
 
 
@@ -183,13 +188,13 @@ def _no_background_sandbox_work(monkeypatch):
 @pytest.fixture
 def seed_project(monkeypatch):
     project_dir = "/nonexistent/seed_project"
-    wt_root = "/nonexistent/seed_project_worktrees"
-    monkeypatch.setattr(settings, "HYPERGOLIC_WORKTREES_ROOT", wt_root)
+    wt_root = "/nonexistent/seed_project_workspaces"
+    monkeypatch.setattr("hypergolic.git.workspace.workspaces_root", lambda: Path(wt_root))
 
     def noop_schedule(*, session_id, **_):
-        worktree_lifecycle._get_or_create_event(session_id)
-        worktree_lifecycle.set_worktree_status(session_id, "ready")
-        worktree_lifecycle._signal_ready(session_id)
+        workspace_lifecycle._get_or_create_event(session_id)
+        workspace_lifecycle.set_workspace_status(session_id, "ready")
+        workspace_lifecycle._signal_ready(session_id)
         thread = threading.Thread(target=lambda: None)
         thread.start()
         thread.join()
@@ -244,6 +249,16 @@ def invocation_rows(_memory_tables: MemoryTables) -> FakeInvocationRows:
     return _memory_tables.invocations
 
 
+@pytest.fixture
+def watch_rows(_memory_tables: MemoryTables) -> FakeWatchRows:
+    return _memory_tables.watches
+
+
+@pytest.fixture
+def event_rows(_memory_tables: MemoryTables) -> FakeEventRows:
+    return _memory_tables.events
+
+
 @pytest.fixture(autouse=True)
 def _no_host_harness_repo():
     with patch("hypergolic.api.ensure_harness_repo"):
@@ -255,6 +270,7 @@ def _client_without_startup() -> Generator[TestClient]:
     with (
         patch("hypergolic.api._startup_steps", AsyncMock()),
         patch("hypergolic.api.run_startup_maintenance", AsyncMock()),
+        patch("hypergolic.api.run_watcher_poller", AsyncMock()),
         TestClient(app) as client,
     ):
         yield client

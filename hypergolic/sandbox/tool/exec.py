@@ -19,7 +19,7 @@ from hypergolic.sandbox.manager.types import (
     SandboxUnavailableError,
 )
 from hypergolic.sandbox.model.constants import SANDBOX_TOOL_ID
-from hypergolic.sandbox.tool.images import extract_image_blocks
+from hypergolic.sandbox.tool.images import MAX_IMAGES, extract_image_blocks
 from hypergolic.sandbox.tool.overflow import spill_long_output
 from hypergolic.tools.subprocess_util import format_exec_output
 
@@ -145,7 +145,16 @@ async def run_in_sandbox(
             raise RuntimeError(r.stderr.strip() or f"could not read {path}")
         return base64.b64decode(r.stdout.encode("ascii"), validate=False)
 
-    stdout, images = await extract_image_blocks(result.stdout, _fetch_file)
+    broker_images = result.images[:MAX_IMAGES]
+    dropped = result.dropped_images + max(0, len(result.images) - MAX_IMAGES)
+    remaining = max(0, MAX_IMAGES - len(broker_images))
+    stdout, sentinel_images = await extract_image_blocks(
+        result.stdout, _fetch_file, max_images=remaining,
+    )
+    if dropped > 0:
+        note = f"[images: {dropped} skipped, max {MAX_IMAGES} images per command]"
+        stdout = f"{stdout}\n{note}" if stdout and not stdout.endswith("\n") else f"{stdout}{note}\n"
+    images = [*broker_images, *sentinel_images]
     formatted = await spill_long_output(
         _format_result(result, stdout, images), _run, ctx.tool_use_id or "last",
     )

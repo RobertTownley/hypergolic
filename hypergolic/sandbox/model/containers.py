@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -107,6 +108,7 @@ class HostMount(BaseModel):
     source: str
     target: str
     read_only: bool = True
+    optional: bool = False
 
     @model_validator(mode="after")
     def _validate(self) -> HostMount:
@@ -121,6 +123,9 @@ class HostMount(BaseModel):
         if self.target.rstrip("/") in reserved:
             raise ValueError(f"HostMount target '{self.target}' collides with a built-in mount")
         return self
+
+    def is_available(self) -> bool:
+        return not self.optional or Path(self.source).expanduser().exists()
 
 
 class Network(BaseModel):
@@ -163,4 +168,27 @@ class Container(BaseModel):
             raise ValueError(
                 f"Container '{self.id}' has duplicate host mount targets: {sorted(dupes)}"
             )
+        return self
+
+    def add_host_mount(
+        self,
+        source: str,
+        target: str,
+        *,
+        read_only: bool = True,
+        optional: bool = False,
+    ) -> Self:
+        mount = HostMount(source=source, target=target, read_only=read_only, optional=optional)
+        normalized = target.rstrip("/")
+        self.host_mounts = [m for m in self.host_mounts if m.target.rstrip("/") != normalized]
+        self.host_mounts.append(mount)
+        return self
+
+    def remove_host_mount(self, target: str) -> Self:
+        normalized = target.rstrip("/")
+        self.host_mounts = [m for m in self.host_mounts if m.target.rstrip("/") != normalized]
+        return self
+
+    def set_env(self, **env: str) -> Self:
+        self.environment.update(env)
         return self

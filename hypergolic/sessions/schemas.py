@@ -2,16 +2,21 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from hypergolic.enums import SessionStatus
+from hypergolic.enums import Effort, SessionStatus
 
 
 class CreateSessionRequest(BaseModel):
     model: str | None = Field(default=None)
+    effort: Effort | None = Field(default=None)
     project_id: str
-    role: str = "generalist"
+    role: str | None = Field(default=None)
     base_branch: str = Field(
-        description="Branch to root the session's worktree on. Required.",
+        description="Branch to root the session's workspace on. Required.",
     )
+
+
+class UpdateSessionRequest(BaseModel):
+    effort: Effort | None = Field(default=None)
 
 
 class ForkSessionRequest(BaseModel):
@@ -19,7 +24,6 @@ class ForkSessionRequest(BaseModel):
 
 
 class ConcludePreview(BaseModel):
-    is_worktree_session: bool
     branch_has_unmerged_commits: bool = False
     unmerged_count: int = 0
 
@@ -27,6 +31,7 @@ class ConcludePreview(BaseModel):
 class SessionResponse(BaseModel):
     id: str
     model: str
+    effort: Effort | None = None
     project_id: str
     project_name: str
     role: str
@@ -43,10 +48,12 @@ class SessionResponse(BaseModel):
     conclusion_rating: int | None = None
     conclusion_feedback: str | None = None
     concluded_at: str | None = None
-    worktree_path: str | None = None
-    worktree_branch: str | None = None
+    workspace_path: str | None = None
+    workspace_branch: str | None = None
     base_branch: str | None = None
-    worktree_status: str | None = None
+    workspace_status: str | None = None
+    active_watch_count: int = 0
+    staged_event_count: int = 0
     context: SessionContextResponse | None = None
 
 
@@ -84,7 +91,6 @@ class RoleInfo(BaseModel):
     id: str
     name: str
     source: str
-    output_format: dict[str, Any] | None = None
 
 
 class SkillInfo(BaseModel):

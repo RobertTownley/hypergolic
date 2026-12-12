@@ -15,7 +15,7 @@ without it, `harness-tools` beats `history` on "how the harness gets used",
 because ids like `harness-*` donate a word every harness question contains.
 
 A word that exactly equals a whole id or one of its hyphenated parts scores above
-any tag: a tool named `slack` must outrank every skill that merely tags "slack".
+any tag: a tool named `chat` must outrank every skill that merely tags "chat".
 Prefix hits on an id score as tags. Ties go to more words answered, then more
 words matched exactly in their best field, then invocable commands, then id.
 """

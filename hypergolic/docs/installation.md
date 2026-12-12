@@ -71,11 +71,16 @@ app = App(
 
 Each `Model` has a `key` (used by sessions, the CLI, and `dispatch`), a display `label`, the
 provider's model `id`, a `provider`, and `pricing` in USD per million tokens. Optional fields are
-`max_tokens` (default 64000), `adaptive_thinking` (default `True`), and `prompt` or `prompt_path`,
-which adds a "Model prompt" block to the system prompt of that model's sessions.
+`max_tokens` (default 64000), `adaptive_thinking` (default `True`), `effort` (`low`, `medium`,
+`high`, `xhigh`, or `max`; default unset), `efforts` (tuple of supported effort levels; inferred
+from the provider when omitted), and `prompt` or `prompt_path`, which adds a "Model prompt" block
+to the system prompt of that model's sessions. `effort` sets the model's default
+`output_config.effort`; users can override effort per session in the UI, and `dispatch` inherits
+the parent session's effort unless `--effort` is passed.
 
 `default_model` names the model for new sessions. `utility_model` runs background calls such as
-session descriptions. Both must be keys in `models`.
+session descriptions. Both must be keys in `models`. You can also set `default_role` and
+`default_project` on `App` to choose the default role and project for new sessions.
 
 Providers:
 
@@ -86,9 +91,10 @@ Providers:
 - `BedrockConverse(aws_profile=None, aws_region=None)`: Bedrock's Converse API, for non-Claude
   models such as Amazon Ergo and Nova. Use an inference profile id such as
   `global.amazon.ergo-1.0`. Encrypted reasoning is replayed on every turn but not shown, and
-  `adaptive_thinking` has no effect.
+  `adaptive_thinking` and `effort` have no effect.
 - `Gemini(api_key=None, base_url=None)`: Google's Gemini API. Unset values fall back to
-  `GEMINI_API_KEY` and `HYPERGOLIC_GEMINI_BASE_URL`.
+  `GEMINI_API_KEY` and `HYPERGOLIC_GEMINI_BASE_URL`. With thinking enabled, `effort` of `low` or
+  `medium` sets `thinking_level`; other values use `high`.
 
 Every provider accepts `headers`, which it sends on every request. Models that share a provider
 share one client. Unset AWS values use the default AWS credential chain. With AWS SSO, run

@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.orm import aliased
 
-from hypergolic.db.engine import get_db
+from hypergolic.db.engine import get_db, run_db
 from hypergolic.db.models import DBToolApproval, DBToolInvocation
 
 
@@ -14,9 +14,19 @@ def insert(row: DBToolInvocation) -> None:
         db.add(row)
 
 
+async def ainsert(row: DBToolInvocation) -> None:
+    await run_db(lambda db: db.add(row))
+
+
 def update_row(invocation_id: str, **values: Any) -> None:
     with get_db() as db:
         db.execute(update(DBToolInvocation).where(DBToolInvocation.id == invocation_id).values(**values))
+
+
+async def aupdate_row(invocation_id: str, **values: Any) -> None:
+    await run_db(lambda db: db.execute(
+        update(DBToolInvocation).where(DBToolInvocation.id == invocation_id).values(**values)
+    ))
 
 
 def nested(

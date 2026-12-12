@@ -51,3 +51,34 @@ def test_run_git_command_default_cwd():
         mock.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
         run_git_command("log")
     assert mock.call_args[1]["cwd"] == Path("/r")
+
+
+async def test_aroute_for_sandbox_and_aargv(tmp_path):
+    from unittest.mock import AsyncMock
+
+    from hypergolic.db.models import DBSandbox
+    from hypergolic.git import container_git
+    from tests.conftest import make_session
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    sid = make_session(project_id="proj-1", workspace_path=str(workspace))
+
+    routed, route = await container_git.aroute_for_sandbox(workspace)
+    assert routed is True
+    assert route == ("/app", sid, "proj-1")
+    assert await container_git.aroutes_to_sandbox(workspace) is True
+
+    fake_sandbox = DBSandbox(
+        session_id=sid,
+        tool_id="cmd",
+        status="running",
+        compose_project="hg-s1-cmd",
+        config_path="/tmp/c.yml",
+    )
+    with (
+        patch.object(container_git, "_arunning_sandbox_row", AsyncMock(return_value=fake_sandbox)),
+        patch.object(container_git, "_container_for_sandbox", return_value="hg-s1-cmd-dev-1"),
+    ):
+        argv = await container_git._aargv(workspace, ("status",), route=route)
+    assert argv == ["docker", "exec", "-i", "hg-s1-cmd-dev-1", "git", "-C", "/app", "status"]

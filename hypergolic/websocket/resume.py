@@ -10,6 +10,7 @@ import logging
 
 from hypergolic.dispatch.state import TurnRunnerFn
 from hypergolic.sessions.resume import claim_resumable_sessions, set_session_resume
+from hypergolic.watchers.inbox import reconcile_queued_events
 
 logger = logging.getLogger(__name__)
 
@@ -34,3 +35,8 @@ async def resume_interrupted_sessions(start_turn: TurnRunnerFn) -> None:
         except Exception:
             logger.error("Failed to resume session %s; re-flagging", session_id, exc_info=True)
             set_session_resume(session_id, True)
+
+    try:
+        await reconcile_queued_events()
+    except Exception:
+        logger.warning("Failed to reconcile queued watcher events after resume", exc_info=True)

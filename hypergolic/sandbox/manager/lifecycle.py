@@ -13,6 +13,7 @@ from hypergolic.sandbox.manager.provisioning import (
 from hypergolic.sandbox.manager.start import _compose_down, _start_lock
 from hypergolic.sandbox.manager.types import SandboxError
 from hypergolic.sessions.status import session_ended
+from hypergolic.telemetry.exec_metrics import evict_container_ids
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,8 @@ async def stop_sandbox(
                 )
     finally:
         await sandbox_rows.update(sandbox.id, status="stopped")
+        if sandbox.compose_project:
+            evict_container_ids(sandbox.compose_project)
         if sandbox.config_path and sandbox.compose_project:
             _cleanup_resolved_config(
                 str(_resolved_config_path(sandbox.config_path, sandbox.compose_project))
@@ -81,7 +84,7 @@ async def cleanup_session_sandboxes(session_id: str) -> None:
 
 
     discard_session_token(session_id)
-    discard_tools(session_id)
+    await asyncio.to_thread(discard_tools, session_id)
 
 
 async def remove_session_gitdir_volumes(session_id: str) -> None:

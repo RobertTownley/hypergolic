@@ -1,12 +1,45 @@
 import base64
 import io
+from pathlib import Path, PurePosixPath
 
 from PIL import Image
+
+from hypergolic.json_types import JsonObject
 
 ANTHROPIC_MAX_BYTES = 3_800_000  # ~3.8MB to leave headroom under 4MB
 MAX_DIMENSION = 2048
 SUPPORTED_MEDIA_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
 SUPPORTED_DOCUMENT_TYPES = {"application/pdf"}
+IMAGE_EXTENSIONS = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+}
+
+
+def media_type_for_path(path: str | Path) -> str | None:
+    suffix = Path(path).suffix.lower() if isinstance(path, Path) else PurePosixPath(path).suffix.lower()
+    return IMAGE_EXTENSIONS.get(suffix)
+
+
+def build_image_block(data: bytes, media_type: str) -> JsonObject:
+    if media_type not in SUPPORTED_MEDIA_TYPES:
+        raise ValueError(f"Unsupported image media type: {media_type!r}")
+    encoded, out_media_type = process_image(data, media_type)
+    return {
+        "type": "image",
+        "source": {"type": "base64", "media_type": out_media_type, "data": encoded},
+    }
+
+
+def build_image_block_from_file(path: str | Path) -> JsonObject:
+    file_path = Path(path)
+    media_type = media_type_for_path(file_path)
+    if media_type is None:
+        raise ValueError(f"Unsupported image extension: {file_path.suffix or '<none>'}")
+    return build_image_block(file_path.read_bytes(), media_type)
 
 
 def process_pdf(data: bytes) -> str:

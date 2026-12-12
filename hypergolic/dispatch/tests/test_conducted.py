@@ -17,7 +17,6 @@ from hypergolic.dispatch.state import (
     resolve_dispatch,
 )
 from hypergolic.enums import SessionStatus
-from hypergolic.messages.conversation.retry import _output_format
 from hypergolic.tools import approval_delegate
 from tests._factories import build_session
 from tests.helpers.blocks import first_text
@@ -35,7 +34,9 @@ def _clean():
 
 
 def _child(conducted_by: str | None = PARENT, parent_id: str | None = PARENT):
-    return SimpleNamespace(id=CHILD, base_branch="pin/abc", conducted_by=conducted_by, parent_id=parent_id)
+    return SimpleNamespace(
+        id=CHILD, base_branch="pin/abc", conducted_by=conducted_by, parent_id=parent_id, repo_pins={},
+    )
 
 
 def _end_turn(text: str) -> DispatchResult:
@@ -110,8 +111,5 @@ async def test_a_plain_child_that_ended_its_turn_takes_a_reply():
 def test_a_conducted_session_runs_as_a_user_started_one(parent_id, conducted_by, dispatched):
     session = build_session(parent_id=parent_id).model_copy(update={"conducted_by": conducted_by})
     assert session.is_dispatched() is dispatched
-    with patch("hypergolic.harness.app.state.get_app") as app:
-        app.return_value.get_role.return_value = SimpleNamespace(output_format=None)
-        assert (_output_format("generalist", is_child=session.is_dispatched()) is not None) is dispatched
     read = decide_read(["/elsewhere/file"], session).decision
     assert read == ("DENY" if dispatched else "REQUIRE_APPROVAL")

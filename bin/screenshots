@@ -1,125 +1,56 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.14"
-# dependencies = ["playwright", "pillow"]
+# dependencies = ["playwright==1.61.0", "pillow"]
 # ///
 import argparse
 import asyncio
-import io
 import json
-import mimetypes
 import subprocess
+import sys
 import time
-from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from PIL import Image
-from playwright.async_api import (
-    Browser,
-    BrowserContext,
-    Error,
-    Page,
-    Request,
-    Response,
-    Route,
-    WebSocketRoute,
-    async_playwright,
-)
+from playwright.async_api import Browser, BrowserContext, Error, Response, async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "hypergolic" / "sandbox"))
+
+import browser as br  # noqa: E402
+
 DIST = ROOT / "hypergolic" / "ui_dist"
 ASSETS = ROOT / "assets"
 FIXTURE = ASSETS / "screenshots.json"
+SCENES_FILE = ASSETS / "scenes.json"
 ORIGIN = "http://hypergolic.localhost"
-VIEWPORT = {"width": 1600, "height": 1000}
+VIEWPORT = (1600, 1000)
 
 
-async def open_session(page: Page, title: str) -> None:
-    await page.locator("[class*=_sessionCard_]", has_text=title).first.click()
-    await page.wait_for_timeout(1500)
-
-
-async def scroll_to(page: Page, text: str) -> None:
-    await page.get_by_text(text, exact=True).first.evaluate(
-        "e => e.scrollIntoView({block: 'start'})"
-    )
-
-
-async def session(page: Page) -> None:
-    await open_session(page, "Fix cart total")
-    await page.keyboard.press("ControlOrMeta+1")
-    await page.get_by_role("tab", name="Diff", exact=True).click()
-    await page.get_by_text("pricing.py", exact=True).last.click()
-    pycache = page.locator("[class*=_dirItem_]", has_text="__pycache__")
-    for i in reversed(range(await pycache.count())):
-        await pycache.nth(i).click()
-    await page.get_by_text("3 tool calls").first.click()
-
-
-async def dispatch(page: Page) -> None:
-    await open_session(page, "Add parallel features")
-    await page.keyboard.press("ControlOrMeta+1")
-    await page.get_by_role("tab", name="Diff", exact=True).click()
-    await page.get_by_text("Show 3 children").click()
-
-
-async def harness(page: Page) -> None:
-    await open_session(page, "Deploy v1.3.0")
-    await page.keyboard.press("ControlOrMeta+4")
-    await page.get_by_text("main.py", exact=True).first.click()
-    await page.wait_for_timeout(800)
-    await scroll_to(page, "deploy_approval")
-
-
-async def activity(page: Page) -> None:
-    await open_session(page, "Add parallel features")
-    await page.get_by_text("View details").click()
-
-
-async def finder(page: Page) -> None:
-    await open_session(page, "Add parallel features")
-    await page.keyboard.press("ControlOrMeta+p")
-    await page.get_by_placeholder("Search all").fill("exp")
-
-
-SCENES: dict[str, Callable[[Page], Awaitable[None]]] = {
-    "session": session,
-    "dispatch": dispatch,
-    "harness": harness,
-    "activity": activity,
-    "finder": finder,
-}
+def load_scenes() -> dict[str, list[dict[str, Any]]]:
+    raw = json.loads(SCENES_FILE.read_text(encoding="utf-8"))
+    return {name: br.validate_steps(cfg["steps"]) for name, cfg in raw.items()}
 
 
 def scrub(text: str) -> str:
     return text.replace(str(Path.home()), "~")
 
 
-def api_key(method: str, url: str) -> str:
-    parts = urlsplit(url)
-    return (
-        f"{method} {parts.path}?{parts.query}"
-        if parts.query
-        else f"{method} {parts.path}"
-    )
-
-
 async def new_context(browser: Browser) -> BrowserContext:
     return await browser.new_context(
-        viewport=VIEWPORT, device_scale_factor=2, color_scheme="dark"
+        viewport={"width": VIEWPORT[0], "height": VIEWPORT[1]},
+        device_scale_factor=2,
+        color_scheme="dark",
     )
-
-
-async def run_scene(page: Page, url: str, name: str) -> None:
-    await page.goto(url)
-    await page.wait_for_timeout(2000)
-    await SCENES[name](page)
-    await page.wait_for_timeout(1000)
 
 
 async def record(
-    browser: Browser, url: str, cookie: str | None, names: list[str]
+    browser: Browser,
+    url: str,
+    cookie: str | None,
+    names: list[str],
+    scenes: dict[str, list[dict[str, Any]]],
 ) -> None:
     parts = urlsplit(url)
     base = f"{parts.scheme}://{parts.netloc}/"
@@ -136,9 +67,9 @@ async def record(
         cookies = [c for c in await login.cookies() if c["name"] == "h_token"]
     if not cookies:
         raise SystemExit("login failed; pass a fresh ?token= URL or --cookie")
-    pending: set[asyncio.Task] = set()
+    pending: set[asyncio.Task[None]] = set()
 
-    async def capture(response: Response) -> None:
+    async def capture_response(response: Response) -> None:
         if not urlsplit(response.url).path.startswith("/api/"):
             return
         kind = response.headers.get("content-type", "")
@@ -146,7 +77,7 @@ async def record(
             body = "" if "event-stream" in kind else await response.text()
         except Error:
             return
-        fixture["api"][api_key(response.request.method, response.url)] = {
+        fixture["api"][br.api_key(response.request.method, response.url)] = {
             "status": response.status,
             "type": kind,
             "body": scrub(body),
@@ -164,67 +95,64 @@ async def record(
                 "framereceived", lambda f: frames.append(scrub(f))
             ),
         )
-        page.on("response", lambda r: pending.add(asyncio.ensure_future(capture(r))))
-        await run_scene(page, base, name)
+        page.on("response", lambda r: pending.add(asyncio.ensure_future(capture_response(r))))
+        await page.goto(base)
+        await page.wait_for_timeout(2000)
+        dummy_spec = br.CaptureSpec(url=base, viewport=VIEWPORT, out_dir=ASSETS)
+        await br.run_steps(
+            page,
+            scenes[name],
+            base_url=base,
+            spec=dummy_spec,
+            result=br.CaptureResult(),
+        )
+        await page.wait_for_timeout(1000)
         await asyncio.gather(*pending, return_exceptions=True)
         await context.close()
-        print("recorded", name)
+        sys.stdout.write(f"recorded {name}\n")
     FIXTURE.write_text(json.dumps(fixture, indent=0, sort_keys=True) + "\n")
 
 
-async def shoot(browser: Browser, names: list[str]) -> None:
+async def shoot(
+    browser: Browser,
+    names: list[str],
+    scenes: dict[str, list[dict[str, Any]]],
+) -> None:
     fixture = json.loads(FIXTURE.read_text())
     missing: set[str] = set()
 
-    async def serve(route: Route, request: Request) -> None:
-        path = urlsplit(request.url).path
-        if path.startswith("/api/"):
-            key = api_key(request.method, request.url)
-            hit = fixture["api"].get(key)
-            if hit:
-                await route.fulfill(
-                    status=hit["status"], content_type=hit["type"], body=hit["body"]
-                )
-                return
-            if request.method == "GET":
-                missing.add(key)
-            await route.fulfill(status=404 if request.method == "GET" else 204)
-            return
-        file = DIST / path.lstrip("/")
-        if not file.is_file():
-            file = DIST / "index.html"
-        await route.fulfill(
-            body=file.read_bytes(), content_type=mimetypes.guess_type(file.name)[0]
-        )
-
     for name in names:
-        context = await new_context(browser)
-        await context.route(f"{ORIGIN}/**", serve)
-        page = await context.new_page()
-        await page.clock.set_fixed_time(fixture["recorded_at"])
-
-        def replay(
-            ws: WebSocketRoute, frames: list[str] = fixture["ws"].get(name, [])
-        ) -> None:
-            for frame in frames:
-                ws.send(frame)
-
-        await page.route_web_socket(f"{ORIGIN.replace('http', 'ws')}/ws", replay)
-        await run_scene(page, ORIGIN, name)
-        png = await page.screenshot()
-        Image.open(io.BytesIO(png)).save(ASSETS / f"{name}.webp", quality=80, method=6)
-        await context.close()
-        print("shot", name)
+        steps = [*scenes[name], {"wait": 1000}, {"shot": name, "format": "webp"}]
+        spec = br.CaptureSpec(
+            static_dir=DIST,
+            origin=ORIGIN,
+            fixture=fixture,
+            ws_scene=name,
+            steps=tuple(steps),
+            out_dir=ASSETS,
+            viewport=VIEWPORT,
+            device_scale_factor=2.0,
+            color_scheme="dark",
+            hide_scrollbars=True,
+            image_format="webp",
+            initial_wait_ms=2000,
+        )
+        res = await br.capture_with_browser(browser, spec)
+        missing.update(res.unrecorded_api)
+        if res.error:
+            raise SystemExit(f"scene {name} failed: {res.error}")
+        sys.stdout.write(f"shot {name}\n")
     for key in sorted(missing):
-        print("unrecorded", key)
+        sys.stdout.write(f"unrecorded {key}\n")
 
 
 async def main() -> None:
+    scenes = load_scenes()
     parser = argparse.ArgumentParser(
         description="Docs screenshots: record API/WS traffic from a live server, then replay it offline"
     )
     parser.add_argument(
-        "scenes", nargs="*", help=f"default: all of {', '.join(SCENES)}"
+        "scenes", nargs="*", help=f"default: all of {', '.join(scenes)}"
     )
     parser.add_argument(
         "--record",
@@ -234,21 +162,27 @@ async def main() -> None:
     parser.add_argument(
         "--cookie", help="h_token cookie of a signed-in browser, instead of ?token="
     )
+    parser.add_argument(
+        "--channel", help="Playwright browser channel (e.g. chrome); default uses baked Chromium"
+    )
+    parser.add_argument(
+        "--no-build", action="store_true", help="skip building ui/ before capturing"
+    )
     args = parser.parse_args()
-    names = args.scenes or list(SCENES)
-    if unknown := set(names) - set(SCENES):
+    names = args.scenes or list(scenes)
+    if unknown := set(names) - set(scenes):
         parser.error(f"unknown scenes: {', '.join(sorted(unknown))}")
-    if not args.record:
+    if not args.record and not args.no_build:
         subprocess.run(
             ["pnpm", "--dir", str(ROOT / "ui"), "run", "build"],
             check=True,
             capture_output=True,
         )
     async with async_playwright() as p:
-        browser = await p.chromium.launch(channel="chrome", args=["--hide-scrollbars"])
+        browser = await br.launch_browser(p, channel=args.channel, hide_scrollbars=True)
         if args.record:
-            await record(browser, args.record, args.cookie, names)
-        await shoot(browser, names)
+            await record(browser, args.record, args.cookie, names, scenes)
+        await shoot(browser, names, scenes)
         await browser.close()
 
 

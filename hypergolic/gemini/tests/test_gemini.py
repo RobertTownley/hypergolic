@@ -42,7 +42,6 @@ def test_request_body_translates_a_tool_turn():
         system=[{"type": "text", "text": "a", "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": "b"}],
         tools=[{"name": "cmd", "description": "Run", "input_schema": {"type": "object"}}],
         thinking={"type": "adaptive", "display": "summarized"},
-        output_config={"format": {"type": "json_schema", "schema": {"type": "object"}}},
         messages=[
             {"role": "user", "content": [
                 {"type": "text", "text": "hi"},
@@ -59,7 +58,6 @@ def test_request_body_translates_a_tool_turn():
     assert body["system_instruction"] == "a\n\nb"
     assert body["tools"] == [{"type": "function", "name": "cmd", "description": "Run", "parameters": {"type": "object"}}]
     assert body["generation_config"]["thinking_level"] == "high"
-    assert body["response_format"]["schema"] == {"type": "object"}
     assert body["input"] == [
         {"type": "user_input", "content": [{"type": "text", "text": "hi"}, {"type": "image", "mime_type": "image/png", "data": "AA=="}]},
         {"type": "thought", "signature": "sig", "summary": [{"type": "text", "text": "plan"}]},
@@ -73,7 +71,7 @@ def test_request_body_translates_a_tool_turn():
     assert foreign == [UNSIGNED_THOUGHT, {"type": "function_call", "id": "c2", "name": "cmd", "arguments": {}}]
     plain = request_body(model="m", max_tokens=1, messages=[{"role": "user", "content": "hi"}])
     assert plain["generation_config"]["thinking_level"] == "low"
-    assert "response_format" not in plain and "tools" not in plain
+    assert "tools" not in plain
 
 
 def test_accumulator_streams_anthropic_events_and_round_trips_signatures():
@@ -145,3 +143,12 @@ async def test_http_failures_raise_anthropic_errors():
         await _client(refused).messages.create(model="m", max_tokens=1, messages=[])
     with pytest.raises(APIStatusError, match="stream ended"):
         await _client(lambda r: httpx2.Response(200, text="")).messages.create(model="m", max_tokens=1, messages=[])
+
+
+@pytest.mark.parametrize(("effort", "level"), [(None, "high"), ("low", "low"), ("medium", "medium"), ("high", "high")])
+def test_request_body_maps_effort_to_thinking_level(effort, level):
+    body = request_body(
+        model="gemini-4-neon", max_tokens=100, messages=[{"role": "user", "content": "hi"}],
+        thinking={"type": "adaptive"}, output_config={"effort": effort} if effort else None,
+    )
+    assert body["generation_config"]["thinking_level"] == level

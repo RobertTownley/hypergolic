@@ -1,97 +1,139 @@
-import { useState } from "react";
-import { CircleDollarSignIcon, FileTextIcon, FlaskConicalIcon, WrenchIcon } from "lucide-react";
+import { FileTextIcon, FlaskConicalIcon, LoaderCircleIcon, PlugIcon, WrenchIcon } from "lucide-react";
 import { SystemPromptModal } from "@/modals/SystemPromptModal";
-import { TokenCostModal } from "@/modals/TokenCostModal";
 import { SkillsModal } from "@/modals/SkillsModal";
 import { ToolsModal } from "@/tools/ToolsModal";
-import { useTokenTotals, useChildSessionCosts, useSkills, useTools, useSystemPrompt } from "./useSessionInfoBar";
+import { Tooltip } from "@/shared/components/Tooltip";
+import { Badge } from "@/shared/components/Badge";
+import { useMCPSection } from "@/config/MCPSection/useMCPSection";
+import type { MCPServerInfo } from "@/types/api";
+import { useSkills, useTools, useSystemPrompt } from "./useSessionInfoBar";
+import { cx } from "@/utils/cx";
 import styles from "@/layout/RightSidebar/RightSidebar.module.css";
 
-export function SkillsButton() {
-  const { modalOpen, skills, totalCount, activated, handleOpen, handleClose } = useSkills();
+function mcpTooltip(server: MCPServerInfo): string {
+  const parts = [`Source: ${server.source}`, `Transport: ${server.transport}`];
+  if (server.connected) parts.push(`${server.tool_count} tools`);
+  if (server.auth_type === "oauth") {
+    if (server.auth_status === "needs_oauth") parts.push("OAuth required \u2014 enable to authorize");
+    else if (server.auth_status === "ready") parts.push("OAuth: authorized");
+  } else if (server.auth_type === "token") {
+    if (server.auth_status === "missing_token") parts.push("API token env var not set");
+    else if (server.auth_status === "ready") parts.push("Token: configured");
+  }
+  return parts.join(" \u00b7 ");
+}
+
+export function SessionConfigDock() {
+  const mcp = useMCPSection();
+  const skills = useSkills();
+  const tools = useTools();
+  const prompt = useSystemPrompt();
+  const hasMcp = mcp.servers.length > 0;
 
   return (
-    <>
-      <button className={styles.bottomBtn} onClick={handleOpen}>
-        <FlaskConicalIcon className={styles.moduleIcon} />
-        {activated.length > 0 ? (
-          <span className={styles.skillsBtnContent}>
-            <span className={styles.skillsBadges}>
-              {activated.map((id) => (
-                <span key={id} className={styles.skillBadge}>{id}</span>
-              ))}
+    <div className={styles.configDock}>
+      {hasMcp && mcp.expanded && (
+        <div className={styles.mcpDrawer}>
+          {mcp.servers.map((server) => {
+            const isEnabled = mcp.enabled.includes(server.name);
+            const isConnecting = mcp.connecting[server.name] ?? false;
+            const isDisabled =
+              !mcp.activeSessionId || mcp.streaming || server.auth_status === "missing_token";
+            const dotClass = isEnabled
+              ? styles.mcpDotEnabled
+              : server.auth_status === "needs_oauth" || server.auth_status === "missing_token"
+                ? styles.mcpDotWarn
+                : "";
+            return (
+              <div key={server.name} className={styles.mcpRow}>
+                <label className={styles.mcpLabel}>
+                  {isConnecting ? (
+                    <LoaderCircleIcon className={cx("icon-spin", styles.mcpSpinner)} />
+                  ) : (
+                    <input
+                      type="checkbox"
+                      checked={isEnabled}
+                      onChange={() => mcp.handleToggle(server.name, isEnabled)}
+                      disabled={isDisabled}
+                      className={styles.mcpCheckbox}
+                    />
+                  )}
+                  <span className={styles.mcpName}>{server.name}</span>
+                  {server.auth_status === "needs_oauth" && !isEnabled && (
+                    <Badge variant="warning">OAuth</Badge>
+                  )}
+                  {server.auth_status === "missing_token" && (
+                    <Badge variant="warning">No token</Badge>
+                  )}
+                </label>
+                <Tooltip title={mcpTooltip(server)}>
+                  <span className={cx(styles.mcpDot, dotClass)} />
+                </Tooltip>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className={styles.configGrid}>
+        {hasMcp && (
+          <button
+            type="button"
+            className={cx(styles.configChip, mcp.expanded && styles.configChipActive)}
+            onClick={() => mcp.setExpanded(!mcp.expanded)}
+            aria-expanded={mcp.expanded}
+          >
+            <PlugIcon className={styles.moduleIcon} />
+            <span className={styles.chipTitle}>MCP</span>
+            <span className={styles.chipMeta}>
+              {mcp.enabled.length}/{mcp.servers.length}
             </span>
-            <span className={styles.skillsCount}>{activated.length}/{totalCount}</span>
-          </span>
-        ) : (
-          <span>Skills ({totalCount})</span>
+          </button>
         )}
-      </button>
-      {modalOpen && <SkillsModal skills={skills} activated={activated} onClose={handleClose} />}
-    </>
-  );
-}
 
-export function ToolsButton() {
-  const { modalOpen, tools, toolCount, tokenEstimate, formatCount, handleOpen, handleClose } = useTools();
+        <button
+          type="button"
+          className={styles.configChip}
+          onClick={skills.handleOpen}
+          title={skills.activated.length > 0 ? `Active: ${skills.activated.join(", ")}` : undefined}
+        >
+          <FlaskConicalIcon className={styles.moduleIcon} />
+          <span className={styles.chipTitle}>Skills</span>
+          <span className={styles.chipMeta}>
+            {skills.activated.length > 0
+              ? `${skills.activated.length}/${skills.totalCount}`
+              : skills.totalCount}
+          </span>
+        </button>
 
-  return (
-    <>
-      <button className={styles.bottomBtn} onClick={handleOpen}>
-        <WrenchIcon className={styles.moduleIcon} />
-        <span>Commands ({toolCount}, ~{formatCount(tokenEstimate)} tok)</span>
-      </button>
-      {modalOpen && (
-        <ToolsModal tools={tools} onClose={handleClose} />
-      )}
-    </>
-  );
-}
+        <button type="button" className={styles.configChip} onClick={tools.handleOpen}>
+          <WrenchIcon className={styles.moduleIcon} />
+          <span className={styles.chipTitle}>Commands</span>
+          <span className={styles.chipMeta}>{tools.toolCount}</span>
+        </button>
 
-export function TokenCostSummary() {
-  const [modalOpen, setModalOpen] = useState(false);
-  const totals = useTokenTotals();
-  const { childCosts, totalChildCost } = useChildSessionCosts();
+        <button type="button" className={styles.configChip} onClick={prompt.handleOpen}>
+          <FileTextIcon className={styles.moduleIcon} />
+          <span className={styles.chipTitle}>Prompt</span>
+          <span className={styles.chipMeta}>~{prompt.formatCount(prompt.totalTokens)}</span>
+        </button>
+      </div>
 
-  const formatDollars = (n: number) =>
-    n < 0.01 && n > 0 ? "<$0.01" : `$${n.toFixed(2)}`;
-
-  return (
-    <>
-      <button className={styles.bottomBtn} onClick={() => setModalOpen(true)}>
-        <CircleDollarSignIcon className={styles.moduleIcon} />
-        <span>
-          Session cost: {formatDollars(totals.totalCost)}
-          {totalChildCost > 0 && (
-            <span style={{ color: "var(--color-text-tertiary)" }}>
-              {" "}(+{formatDollars(totalChildCost)})
-            </span>
-          )}
-        </span>
-      </button>
-      {modalOpen && (
-        <TokenCostModal totals={totals} childCosts={childCosts} onClose={() => setModalOpen(false)} />
-      )}
-    </>
-  );
-}
-
-export function SystemPromptButton() {
-  const { modalOpen, parts, totalTokens, formatCount, handleOpen, handleClose } = useSystemPrompt();
-
-  return (
-    <>
-      <button className={styles.bottomBtn} onClick={handleOpen}>
-        <FileTextIcon className={styles.moduleIcon} />
-        <span>System prompt (~{formatCount(totalTokens)} tok)</span>
-      </button>
-      {modalOpen && (
-        <SystemPromptModal
-          parts={parts}
-          totalTokens={totalTokens}
-          onClose={handleClose}
+      {skills.modalOpen && (
+        <SkillsModal
+          skills={skills.skills}
+          activated={skills.activated}
+          onClose={skills.handleClose}
         />
       )}
-    </>
+      {tools.modalOpen && <ToolsModal tools={tools.tools} onClose={tools.handleClose} />}
+      {prompt.modalOpen && (
+        <SystemPromptModal
+          parts={prompt.parts}
+          totalTokens={prompt.totalTokens}
+          onClose={prompt.handleClose}
+        />
+      )}
+    </div>
   );
 }

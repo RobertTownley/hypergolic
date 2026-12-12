@@ -91,7 +91,7 @@ async def converge_workspace_repos(session_id: str, sid: str) -> None:
 
     try:
         session = await asyncio.to_thread(repo_provision._load_session, session_id)
-        if session.worktree_status != "ready":
+        if session.workspace_status != "ready":
             return
         project = get_app().find_project(session.project_id)
         if project is None or project.resolved_sandbox is None:

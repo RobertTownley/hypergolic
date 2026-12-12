@@ -6,10 +6,13 @@ import pytest
 
 from hypergolic.db.engine import get_db
 from hypergolic.db.models import DBSessionWorkflow, DBToolInvocation
+from hypergolic.harness.app.core import App
+from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.bundles import OutputSchema, Workflow, WorkflowState
 from hypergolic.prompts.builder import PromptBlock
 from hypergolic.sessions.description.store import save_description
 from hypergolic.sessions.schemas import SkillInfo, ToolInfo
+from hypergolic.sessions.usage import SessionUsage, set_session_usage
 from hypergolic.skills import activation_rows
 from tests._factories import build_session
 from tests.conftest import make_message, make_project, make_session
@@ -109,8 +112,11 @@ def test_create_session(api_client):
     seed_project = "proj-1"
 
     def create(**kw):
-        make_session(sid="s-new", project_id=kw["project_id"], base_branch=kw["base_branch"])
-        return build_session("s-new", project_id=kw["project_id"])
+        make_session(
+            sid="s-new", project_id=kw["project_id"], base_branch=kw["base_branch"],
+            effort=kw.get("effort"),
+        )
+        return build_session("s-new", project_id=kw["project_id"], effort=kw.get("effort"))
 
     with (
         patch("hypergolic.sessions.routes.lifecycle.create_session", side_effect=create) as created,
@@ -119,11 +125,12 @@ def test_create_session(api_client):
         resp = api_client.post("/api/sessions", json={
             "project_id": seed_project,
             "model": "sonnet",
+            "effort": "high",
             "role": "generalist",
             "base_branch": "main",
         })
     created.assert_called_once_with(
-        project_id="proj-1", base_branch="main", model="sonnet", role="generalist",
+        project_id="proj-1", base_branch="main", model="sonnet", role="generalist", effort="high",
     )
 
     assert resp.status_code == 200
@@ -132,23 +139,57 @@ def test_create_session(api_client):
     assert data["project_name"] == "TestProject"
     assert data["role"] == "generalist"
     assert data["model"] == "sonnet"
+    assert data["effort"] == "high"
     assert data["message_count"] == 0
     assert data["base_branch"] == "main"
 
 
+def test_patch_session_effort_updates_and_broadcasts(api_client, sid):
+    hub_send = AsyncMock(return_value=1)
+    with patch("hypergolic.sessions.routes.lifecycle.get_hub") as mock_hub:
+        mock_hub.return_value.send = hub_send
+        resp = api_client.patch(f"/api/sessions/{sid}", json={"effort": "low"})
+
+    assert resp.status_code == 200
+    assert resp.json()["effort"] == "low"
+    hub_send.assert_awaited_once_with({
+        "type": "session_effort_update",
+        "role": "system",
+        "session_id": sid,
+        "content": [{"effort": "low"}],
+    })
+
+    noop = api_client.patch(f"/api/sessions/{sid}", json={})
+    assert noop.status_code == 200
+    assert noop.json()["effort"] == "low"
+
+    reset = api_client.patch(f"/api/sessions/{sid}", json={"effort": None})
+    assert reset.status_code == 200
+    assert reset.json()["effort"] is None
+
+    assert api_client.patch("/api/sessions/missing", json={"effort": "low"}).status_code == 404
+
+    haiku_sid = make_session(sid="s-haiku", project_id="p1", model="haiku")
+    bad = api_client.patch(f"/api/sessions/{haiku_sid}", json={"effort": "low"})
+    assert bad.status_code == 400
+    assert "does not support effort" in bad.json()["detail"]
+
+
 def test_list_roles(api_client):
+    set_app(App(default_role="reviewer"))
+    set_session_usage(SessionUsage(roles={"worker": 5, "generalist": 2}))
     mock_roles = [
         {"id": "generalist", "name": "Generalist", "source": "harness"},
         {"id": "worker", "name": "Worker", "source": "harness"},
+        {"id": "researcher", "name": "Researcher", "source": "harness"},
+        {"id": "reviewer", "name": "Reviewer", "source": "harness"},
     ]
     with patch("hypergolic.sessions.routes.lifecycle.resolve_roles", return_value=mock_roles):
         resp = api_client.get("/api/sessions/roles")
 
     assert resp.status_code == 200
     data = resp.json()
-    assert len(data) == 2
-    assert data[0]["id"] == "generalist"
-    assert data[1]["name"] == "Worker"
+    assert [r["id"] for r in data] == ["reviewer", "worker", "generalist", "researcher"]
 
 
 def test_get_messages(api_client, sid):
@@ -216,7 +257,7 @@ def test_get_context(api_client, sid):
 
 
 async def test_get_context_reports_activated_skills(api_client, sid):
-    await activation_rows.record(sid, "git")
+    await activation_rows.record(sid, "git", None)
     with _context_patches([]):
         resp = api_client.get(f"/api/sessions/{sid}/context")
     assert resp.json()["skills_summary"]["activated"] == ["git"]

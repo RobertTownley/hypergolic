@@ -1,0 +1,9 @@
+.wordAdd {
+  background: rgb(var(--rgb-success) / 0.3);
+  border-radius: 2px;
+}
+
+.wordDel {
+  background: rgb(var(--rgb-error) / 0.3);
+  border-radius: 2px;
+}

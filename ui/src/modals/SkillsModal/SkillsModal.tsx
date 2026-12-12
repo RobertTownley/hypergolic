@@ -33,8 +33,8 @@ export function SkillsModal({ skills, activated = [], onClose }: SkillsModalProp
                     {skill.name} <span className={styles.skillId}>(id: {skill.id})</span>
                   </span>
                   <div className={styles.chips}>
-                    {active.has(skill.id) && <Badge variant="success" uppercase>activated</Badge>}
-                    <Badge variant="muted" uppercase>{sourceLabel(skill.source)}</Badge>
+                    {active.has(skill.id) && <Badge variant="success">activated</Badge>}
+                    <Badge variant="muted">{sourceLabel(skill.source)}</Badge>
                   </div>
                 </div>
                 <span className={styles.skillDescription}>{skill.description}</span>

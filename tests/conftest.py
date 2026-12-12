@@ -37,14 +37,14 @@ def make_project(pid: str = "proj-1", name: str = "Test", path: str = "/tmp/test
 
 def make_session(
     project_id: str = "proj-1", sid: str | None = None, *, base_branch: str = "main",
-    worktree_path: str | None = None, worktree_branch: str | None = None, **fields: Any,
+    workspace_path: str | None = None, workspace_branch: str | None = None, **fields: Any,
 ) -> str:
     session_id = sid or str(uuid.uuid4())
     session_rows.insert(DBSession(
-        **{"model": "sonnet", "worktree_status": "ready", **fields},
+        **{"model": "sonnet", "workspace_status": "ready", **fields},
         id=session_id, project_id=project_id, base_branch=base_branch,
-        worktree_path=worktree_path or f"/tmp/hg-test-wt/{session_id}",
-        worktree_branch=worktree_branch or f"{base_branch}-{session_id[:8]}",
+        workspace_path=workspace_path or f"/tmp/hg-test-wt/{session_id}",
+        workspace_branch=workspace_branch or f"{base_branch}-{session_id[:8]}",
     ))
     return session_id
 

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
 import messagesReducer from "@/store/messagesSlice";
@@ -29,11 +29,11 @@ function makeCall(overrides: Partial<LedgerCall> = {}): LedgerCall {
   };
 }
 
-function renderTrace(c: LedgerCall) {
+function renderTrace(c: LedgerCall, live = false) {
   const store = configureStore({ reducer: { messages: messagesReducer } });
   return render(
     <Provider store={store}>
-      <LedgerProvider viewportRef={{ current: null }}>
+      <LedgerProvider viewportRef={{ current: null }} live={live}>
         <TraceCard call={c} />
         <Inspector />
       </LedgerProvider>
@@ -92,5 +92,46 @@ describe("TraceCard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /inspector/ }));
     expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("shows an ellipsis and full token estimate when a streaming command is truncated", () => {
+    renderTrace(makeCall({
+      status: "pending",
+      writing: true,
+      input: "echo truncated",
+      inputTruncated: true,
+      inputTokens: 2800,
+      output: { text: "", lines: 0, chars: 0, images: [] },
+    }), true);
+
+    expect(screen.getByText("~2.8k tok")).toBeTruthy();
+    expect(screen.getByText(/…/)).toBeTruthy();
+    expect(screen.getByText("writing")).toBeTruthy();
+  });
+
+  describe("queued streaming call", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("freezes the elapsed timer and omits waiting-for-output and cursor", () => {
+      const startedAt = Date.now();
+      const stoppedAt = startedAt + 12_000;
+      vi.setSystemTime(startedAt + 40_000);
+      renderTrace(makeCall({
+        status: "pending",
+        writing: false,
+        queued: true,
+        startedAt,
+        stoppedAt,
+        output: { text: "", lines: 0, chars: 0, images: [] },
+      }), true);
+
+      expect(screen.getByText("queued")).toBeTruthy();
+      expect(screen.getByText("· 12s")).toBeTruthy();
+      expect(screen.queryByText("waiting for output")).toBeNull();
+
+      act(() => vi.advanceTimersByTime(15_000));
+      expect(screen.getByText("· 12s")).toBeTruthy();
+    });
   });
 });

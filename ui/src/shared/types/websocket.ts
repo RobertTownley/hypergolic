@@ -1,5 +1,5 @@
 import type { ContentBlock, ToolInvocation, UsageInfo } from "./message";
-import type { Session, SessionStatus } from "./session";
+import type { Effort, Session, SessionEventInfo, SessionStatus, SessionWatchInfo } from "./session";
 import type { GitStatusResponse } from "./git";
 
 // A resolved approval-view block. The backend resolves field references
@@ -209,6 +209,13 @@ interface WsSessionDescriptionUpdate {
   content: [{ description: string }];
 }
 
+export interface WsSessionEffortUpdate {
+  type: "session_effort_update";
+  session_id: string;
+  role: "system";
+  content: [{ effort: Effort | null }];
+}
+
 export interface WsSessionConcluded {
   type: "session_concluded";
   session_id: string;
@@ -230,8 +237,31 @@ interface WsConcludeError {
   detail: string;
 }
 
+export interface WsEventMessage {
+  type: "event_message";
+  role: "event";
+  content: ContentBlock[];
+  session_id: string;
+  message_id?: string;
+}
+
+export interface WsSessionWatchesUpdated {
+  type: "session_watches_updated";
+  session_id: string;
+  role: "system";
+  content: [{ watches: SessionWatchInfo[]; active_count: number }];
+}
+
+export interface WsSessionEventsUpdated {
+  type: "session_events_updated";
+  session_id: string;
+  role: "system";
+  content: [{ events: SessionEventInfo[]; staged_count: number; queued_count: number }];
+}
+
 export type WsEvent =
   | WsAssistantMessage
+  | WsEventMessage
   | WsToolResult
   | WsToolOutputChunk
   | WsToolInvocation
@@ -250,6 +280,9 @@ export type WsEvent =
   | WsDispatchStarted
   | WsDispatchConcluded
   | WsSessionDescriptionUpdate
+  | WsSessionEffortUpdate
   | WsSessionConcluded
   | WsSandboxStatusChange
+  | WsSessionWatchesUpdated
+  | WsSessionEventsUpdated
   | WsConcludeError;

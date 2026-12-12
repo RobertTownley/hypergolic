@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from hypergolic.commands.docs import approval_label, domain_label, readme
+from hypergolic.commands.docs import approval_label, readme
 from hypergolic.harness.catalog.content import generated_body
 from hypergolic.harness.catalog.graph import Graph
 from hypergolic.harness.catalog.paths import (
@@ -17,7 +17,7 @@ from hypergolic.harness.primitives.tool import Tool
 
 def _details(tool: Tool, source: str | None) -> dict[str, str]:
     if tool.invocable:
-        details = {"runs on": domain_label(tool), "approval": approval_label(tool)}
+        details = {"approval": approval_label(tool)}
     else:
         details = {"invocable": "no — documentation only"}
     if source:

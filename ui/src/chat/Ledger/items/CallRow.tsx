@@ -18,7 +18,7 @@ export const CallRow = memo(function CallRow({ call }: { call: LedgerCall }) {
   const row = (
     <button
       type="button"
-      className={cx(styles.row, styles[call.status], open && styles.inspected)}
+      className={cx(styles.row, !(call.status === "pending" && call.queued) && styles[call.status], open && styles.inspected)}
       aria-pressed={open}
       onClick={() => toggleInspect(call)}
     >

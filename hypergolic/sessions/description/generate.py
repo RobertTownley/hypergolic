@@ -4,7 +4,6 @@ import logging
 from hypergolic.config.models import utility_model
 from hypergolic.messages.types import BroadcastEvent, BroadcastFn
 from hypergolic.providers import generate_text
-from hypergolic.sessions import session_rows
 from hypergolic.sessions.description.store import (
     get_session_description,
     save_description,
@@ -40,23 +39,9 @@ _DESCRIPTION_PROMPT = (
 )
 
 
-def _get_dispatch_prompt(session_id: str) -> str | None:
-    row = session_rows.fetch_one(session_id)
-    if not row.parent_id or not row.dispatch_prompt:
-        return None
-    return row.dispatch_prompt.strip() or None
-
-
-def _build_description_input(session_id: str) -> str | None:
-    dispatch = _get_dispatch_prompt(session_id)
-    if dispatch:
-        return dispatch
-    return get_user_text_preview(session_id) or None
-
-
 async def _generate_description(session_id: str, broadcast: BroadcastFn) -> None:
     try:
-        preview = await asyncio.to_thread(_build_description_input, session_id)
+        preview = await asyncio.to_thread(get_user_text_preview, session_id)
         if not preview or not preview.strip():
             return
         description = await generate_text(
@@ -83,9 +68,7 @@ async def _generate_description(session_id: str, broadcast: BroadcastFn) -> None
 def _should_generate_description(session_id: str) -> bool:
     if get_session_description(session_id) is not None:
         return False
-    if not _get_dispatch_prompt(session_id) and count_user_text_chars(session_id) < DESCRIPTION_CHAR_THRESHOLD:
-        return False
-    return True
+    return count_user_text_chars(session_id) >= DESCRIPTION_CHAR_THRESHOLD
 
 
 _background_tasks: set[asyncio.Task[None]] = set()

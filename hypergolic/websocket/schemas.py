@@ -47,11 +47,11 @@ class ConcludeSessionMessage(BaseModel):
     session_id: str
     rating: int = Field(..., ge=1, le=5)
     feedback: str | None = None
-    delete_worktree: bool = Field(
+    delete_workspace: bool = Field(
         default=True,
         description=(
-            "Remove the worktree directory on conclude. When True, the "
-            "worktree must be clean or conclude will refuse and the UI "
+            "Remove the workspace directory on conclude. When True, the "
+            "workspace must be clean or conclude will refuse and the UI "
             "gets a `conclude_error` back."
         ),
     )

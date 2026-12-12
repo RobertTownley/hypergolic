@@ -10,6 +10,7 @@ import messagesReducer, {
   upsertInvocation,
   startContentBlock,
   appendContentDelta,
+  stopContentBlock,
   clearStreamingContent,
   setPendingApproval,
   clearPendingApproval,
@@ -203,6 +204,73 @@ describe("messagesSlice", () => {
     state = messagesReducer(state, appendContentDelta({ sessionId: "s1", index: 0, text: "Hello" }));
     state = messagesReducer(state, appendContentDelta({ sessionId: "s1", index: 0, text: " world" }));
     expect(state.streamingBlocksBySessionId["s1"][0].text).toBe("Hello world");
+  });
+
+  it("should record stoppedAt when a content block stops", () => {
+    let state = messagesReducer(
+      initialState,
+      startContentBlock({ sessionId: "s1", index: 0, blockType: "tool_call", id: "tu_1", name: "cmd", startedAt: 1000 }),
+    );
+    state = messagesReducer(state, stopContentBlock({ sessionId: "s1", index: 0, stoppedAt: 5000 }));
+    expect(state.streamingBlocksBySessionId["s1"][0].stoppedAt).toBe(5000);
+    state = messagesReducer(state, stopContentBlock({ sessionId: "s1", index: 9, stoppedAt: 6000 }));
+    expect(state.streamingBlocksBySessionId["s1"][9]).toBeUndefined();
+  });
+
+  it("should mark a tool call stopped once partialJson forms a complete JSON object and ignore a late stop", () => {
+    let state = messagesReducer(
+      initialState,
+      startContentBlock({ sessionId: "s1", index: 0, blockType: "tool_call", id: "tu_1", name: "cmd", startedAt: 1000 }),
+    );
+    state = messagesReducer(
+      state,
+      appendContentDelta({ sessionId: "s1", index: 0, partialJson: '{"command":"if (a) {}', receivedAt: 1200 }),
+    );
+    expect(state.streamingBlocksBySessionId["s1"][0].stoppedAt).toBeUndefined();
+
+    state = messagesReducer(
+      state,
+      appendContentDelta({ sessionId: "s1", index: 0, partialJson: '"}', receivedAt: 1500 }),
+    );
+    expect(state.streamingBlocksBySessionId["s1"][0].stoppedAt).toBe(1500);
+
+    state = messagesReducer(state, stopContentBlock({ sessionId: "s1", index: 0, stoppedAt: 22000 }));
+    expect(state.streamingBlocksBySessionId["s1"][0].stoppedAt).toBe(1500);
+  });
+
+  it("handles escaped quotes and backslashes split across partialJson deltas", () => {
+    let state = messagesReducer(
+      initialState,
+      startContentBlock({ sessionId: "s1", index: 0, blockType: "tool_call", id: "tu_1", name: "cmd", startedAt: 1000 }),
+    );
+    state = messagesReducer(
+      state,
+      appendContentDelta({ sessionId: "s1", index: 0, partialJson: '{"command":"foo\\', receivedAt: 1100 }),
+    );
+    state = messagesReducer(
+      state,
+      appendContentDelta({ sessionId: "s1", index: 0, partialJson: '"}', receivedAt: 1200 }),
+    );
+    expect(state.streamingBlocksBySessionId["s1"][0].stoppedAt).toBeUndefined();
+
+    state = messagesReducer(
+      state,
+      appendContentDelta({ sessionId: "s1", index: 0, partialJson: '\\\\"}', receivedAt: 1300 }),
+    );
+    expect(state.streamingBlocksBySessionId["s1"][0].stoppedAt).toBe(1300);
+  });
+
+  it("should close an earlier unstopped block when a later block starts", () => {
+    let state = messagesReducer(
+      initialState,
+      startContentBlock({ sessionId: "s1", index: 0, blockType: "thinking", startedAt: 1000 }),
+    );
+    state = messagesReducer(
+      state,
+      startContentBlock({ sessionId: "s1", index: 1, blockType: "tool_call", id: "tu_1", name: "cmd", startedAt: 3500 }),
+    );
+    expect(state.streamingBlocksBySessionId["s1"][0].stoppedAt).toBe(3500);
+    expect(state.streamingBlocksBySessionId["s1"][1].stoppedAt).toBeUndefined();
   });
 
   it("should clear streaming content for a specific session", () => {

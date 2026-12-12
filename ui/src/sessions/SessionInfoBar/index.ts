@@ -1,1 +1,1 @@
-export { SkillsButton, ToolsButton, SystemPromptButton, TokenCostSummary } from "./SessionInfoBar";
+export { SessionConfigDock } from "./SessionInfoBar";

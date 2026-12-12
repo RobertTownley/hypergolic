@@ -64,7 +64,7 @@ export function TokenCostModal({ totals, childCosts, onClose }: TokenCostModalPr
       icon={<CircleDollarSignIcon />}
       width={420}
       badge={
-        <Badge variant="primary" uppercase>
+        <Badge variant="primary">
           Model: {totals.modelLabel}
         </Badge>
       }

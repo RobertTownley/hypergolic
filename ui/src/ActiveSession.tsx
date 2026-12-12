@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { ZapIcon } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { setActiveSession } from "@/store/sessionsSlice";
 import { setLeftTab } from "@/store/uiSlice";
@@ -50,7 +49,6 @@ export function ActiveSession() {
   if (!activeSessionId) {
     return (
       <EmptyState
-        icon={<ZapIcon style={{ fontSize: 48, color: "var(--color-border)" }} />}
         text="No active session"
       />
     );

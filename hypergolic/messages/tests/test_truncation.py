@@ -4,8 +4,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from anthropic.types import MessageParam, TextBlock
 
+from hypergolic import App
 from hypergolic.config.settings import DEFAULT_TRUNCATE_TOKEN_THRESHOLD
 from hypergolic.db.models import DBMessage
+from hypergolic.harness.app.state import app_context
 from hypergolic.json_types import JsonObject
 from hypergolic.messages import message_rows
 from hypergolic.messages.truncation import (
@@ -18,6 +20,8 @@ from hypergolic.messages.truncation import (
     truncate_with_summary,
 )
 from hypergolic.messages.types import CONVERSATION_SUMMARY_PREFIX
+from hypergolic.skills import activation_rows
+from hypergolic.skills.deactivation import DEACTIVATION_HEADER
 from tests._factories import build_assistant_message, build_session
 from tests.conftest import make_message, make_project, make_session
 from tests.helpers.blocks import first_text
@@ -85,6 +89,7 @@ def test_get_threshold_prefers_app():
     (None, False),
     ({"input_tokens": 10}, False),
     ({"input_tokens": 5, "cache_read_input_tokens": 100_000}, True),
+    ({"input_tokens": 10, "cache_read_input_tokens": None, "cache_creation_input_tokens": None}, False),
 ])
 def test_should_truncate(usage, expected):
     sid = _seed_session(usage=usage)
@@ -151,3 +156,20 @@ async def test_truncate_with_summary_noop_without_messages(broadcast):
 
     assert summarize.await_count == 0
     assert message_rows.for_session(sid) == []
+
+
+async def test_truncate_with_summary_unloads_and_names_summarized_skills(broadcast):
+    sid = _seed_session()
+    await activation_rows.record(sid, "git", "t1")
+    await activation_rows.record(sid, "untracked", None)
+    make_message(sid, role="user", content=[{"type": "tool_result", "tool_use_id": "t1", "content": "git"}])
+    response = build_assistant_message(
+        mid="summary-msg", content=[TextBlock(type="text", text="the summary")]
+    )
+
+    with app_context(App()):
+        await _truncate(sid, broadcast, AsyncMock(return_value=response))
+
+    assert activation_rows.skill_ids(sid) == ["untracked"]
+    summary = _first_text(message_rows.for_session(sid)[-1])
+    assert summary.endswith(f"{DEACTIVATION_HEADER}\n- git")

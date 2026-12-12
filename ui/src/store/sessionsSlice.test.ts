@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import sessionsReducer, { setActiveSession, updateSessionStatus, updateSessionWorkflow, upsertSession, updateSessionDescription, concludeSession, setConcludeError, clearConcludeError, selectConcludeError, loadSessionContext, addSession } from "./sessionsSlice";
+import sessionsReducer, { setActiveSession, updateSessionStatus, updateSessionWorkflow, upsertSession, updateSessionDescription, updateSessionEffort, setSessionEffort, concludeSession, setConcludeError, clearConcludeError, selectConcludeError, loadSessionContext, addSession } from "./sessionsSlice";
 import { makeSession } from "@/test/fixtures";
 import type { Session, SessionContext } from "@/types/api";
 
@@ -89,7 +89,7 @@ describe("sessionsSlice", () => {
     const prior = stateWith([makeSession({ id: "s1" })], {
       activeSessionId: "s1",
       contextBySessionId: { s1: sampleContext },
-      concludeErrorBySessionId: { s1: "worktree dirty" },
+      concludeErrorBySessionId: { s1: "workspace dirty" },
     });
     const state = sessionsReducer(prior, removeFulfilled("s1"));
     expect(state.contextBySessionId["s1"]).toBeUndefined();
@@ -202,22 +202,22 @@ describe("sessionsSlice", () => {
 
   describe("conclude errors", () => {
     it("clearConcludeError removes only that session's error", () => {
-      let state = sessionsReducer(initialState, setConcludeError({ sessionId: "s1", detail: "worktree dirty" }));
+      let state = sessionsReducer(initialState, setConcludeError({ sessionId: "s1", detail: "workspace dirty" }));
       state = sessionsReducer(state, setConcludeError({ sessionId: "s2", detail: "other" }));
       state = sessionsReducer(state, clearConcludeError("s1"));
       expect(state.concludeErrorBySessionId).toEqual({ s2: "other" });
     });
 
     it("concludeSession clears any pending error for that session", () => {
-      let state = sessionsReducer(stateWith([makeSession({ id: "s1" })]), setConcludeError({ sessionId: "s1", detail: "worktree dirty" }));
+      let state = sessionsReducer(stateWith([makeSession({ id: "s1" })]), setConcludeError({ sessionId: "s1", detail: "workspace dirty" }));
       state = sessionsReducer(state, concludeSession({ sessionId: "s1", rating: 4, feedback: null, concludedAt: "2024-01-01T00:00:00Z" }));
       expect(state.concludeErrorBySessionId["s1"]).toBeUndefined();
       expect(state.entities["s1"].conclusion_rating).toBe(4);
     });
 
     it("selectConcludeError returns the detail, or null for unknown or null session", () => {
-      const state = sessionsReducer(initialState, setConcludeError({ sessionId: "s1", detail: "worktree dirty" }));
-      expect(selectConcludeError({ sessions: state }, "s1")).toBe("worktree dirty");
+      const state = sessionsReducer(initialState, setConcludeError({ sessionId: "s1", detail: "workspace dirty" }));
+      expect(selectConcludeError({ sessions: state }, "s1")).toBe("workspace dirty");
       expect(selectConcludeError({ sessions: state }, "unknown")).toBeNull();
       expect(selectConcludeError({ sessions: state }, null)).toBeNull();
     });
@@ -235,5 +235,34 @@ describe("sessionsSlice", () => {
       payload: { sessionId: "s1", context },
     });
     expect(state.contextBySessionId["s1"]).toEqual(context);
+  });
+
+  it("updates effort optimistically, on fulfilled, and via updateSessionEffort", () => {
+    let state = stateWith([makeSession({ id: "s1", effort: null })]);
+    state = sessionsReducer(state, {
+      type: setSessionEffort.pending.type,
+      meta: { arg: { sessionId: "s1", effort: "high" } },
+    });
+    expect(state.entities["s1"].effort).toBe("high");
+
+    state = sessionsReducer(state, {
+      type: setSessionEffort.fulfilled.type,
+      payload: makeSession({ id: "s1", effort: "max" }),
+    });
+    expect(state.entities["s1"].effort).toBe("max");
+
+    state = sessionsReducer(state, updateSessionEffort({ sessionId: "s1", effort: null }));
+    expect(state.entities["s1"].effort).toBeNull();
+
+    state = sessionsReducer(state, {
+      type: setSessionEffort.pending.type,
+      meta: { arg: { sessionId: "s1", effort: "low" } },
+    });
+    expect(state.entities["s1"].effort).toBe("low");
+    state = sessionsReducer(state, {
+      type: setSessionEffort.rejected.type,
+      meta: { arg: { sessionId: "s1", effort: "low" } },
+    });
+    expect(state.entities["s1"].effort).toBeNull();
   });
 });

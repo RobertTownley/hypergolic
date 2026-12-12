@@ -53,7 +53,7 @@ async def land(inp: LandInput, ctx: ToolContext, slot, parent=None) -> GateVerdi
     else:
         root_branch = (await asyncio.to_thread(slot_for, session, project, repo.value)).base_branch
         target = await resolve_target(host, slot.base_branch, root_branch, inp.sha)
-        dest = host_dest(ctx, project, slot, target)
+        dest = host_dest(ctx, project, slot, target, inp.branch)
     base_sha = target.sha
     if inp.sha == base_sha:
         raise LandRejected(f"nothing to land: the push matches `{inp.branch}`'s tip")
@@ -136,7 +136,8 @@ async def _gate_and_advance(
     session, project = ctx.session, get_app().find_project(ctx.session.project_id)
     assert project is not None
     host = slot.host_repo
-    gates = gates_for(get_app(), project, repo)
+    touched = await _touched_paths(host, project, repo, base_sha, candidate)
+    gates = gates_for(get_app(), project, repo, touched)
     lines: list[str] = list(initial_lines or ())
     if dest.blocker and (blocked := await dest.blocker(base_sha, candidate)):
         raise LandRejected(blocked)
@@ -178,6 +179,17 @@ async def _gate_and_advance(
     raise LandRejected(
         f"`{shown}` keeps moving; push again when it settles"
     )
+
+
+async def _touched_paths(host, project, repo: SandboxRepo, base_sha: str, candidate: str) -> list[str]:
+    if repo is not SandboxRepo.APP or project.extension_dir is None:
+        return []
+    result = await async_run_git_command(
+        "diff", "--name-only", "--no-renames", base_sha, candidate, cwd=host,
+    )
+    if result.returncode != 0:
+        raise LandRejected(f"could not list changed files: {result.stderr.strip()}")
+    return result.stdout.splitlines()
 
 
 async def _restack(

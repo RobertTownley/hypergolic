@@ -32,6 +32,7 @@ from time import time
 from opentelemetry import context as otel_context
 
 from hypergolic.config.settings import settings
+from hypergolic.json_types import JsonObject
 
 #: Where the shims live inside the container. Must precede the image's own
 #: directories: the startup collision check assumes ``/tools/bin`` wins.
@@ -109,6 +110,10 @@ _TOKEN_SESSIONS: dict[str, str] = {}
 #: the common one, so pausing only for pending approvals would leave it unhandled.
 _IN_FLIGHT: Counter[str] = Counter()
 
+MAX_EXEC_IMAGES = 4
+_EXEC_IMAGES: dict[str, list[JsonObject]] = {}
+_EXEC_IMAGES_DROPPED: Counter[str] = Counter()
+
 
 def server_port() -> int:
     return settings.HYPERGOLIC_PORT
@@ -180,6 +185,33 @@ def release_exec(exec_id: str) -> None:
     with _lock:
         EXEC_REGISTRY.pop(exec_id, None)
         _IN_FLIGHT.pop(exec_id, None)
+        _EXEC_IMAGES.pop(exec_id, None)
+        _EXEC_IMAGES_DROPPED.pop(exec_id, None)
+
+
+def attach_exec_images(exec_id: str | None, images: list[JsonObject]) -> None:
+    if not exec_id or not images:
+        return
+    with _lock:
+        if exec_id not in EXEC_REGISTRY:
+            return
+        bucket = _EXEC_IMAGES.setdefault(exec_id, [])
+        room = max(0, MAX_EXEC_IMAGES - len(bucket))
+        if room:
+            bucket.extend(images[:room])
+        overflow = len(images) - room
+        if overflow > 0:
+            _EXEC_IMAGES_DROPPED[exec_id] += overflow
+
+
+def pop_exec_images(exec_id: str) -> list[JsonObject]:
+    with _lock:
+        return _EXEC_IMAGES.pop(exec_id, [])
+
+
+def pop_exec_images_dropped(exec_id: str) -> int:
+    with _lock:
+        return _EXEC_IMAGES_DROPPED.pop(exec_id, 0)
 
 
 def lookup_exec(exec_id: str | None) -> ExecRecord | None:

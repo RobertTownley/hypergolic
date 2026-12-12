@@ -1,16 +1,24 @@
-import inspect
-from collections.abc import Callable, Coroutine
-from typing import Any
+from __future__ import annotations
 
-from pydantic import BaseModel, Field, PrivateAttr, model_validator
+import copy
+import inspect
+import logging
+from collections.abc import Callable, Coroutine, Mapping
+from typing import Any, Self
+
+from pydantic import Field, PrivateAttr, model_validator
 
 from hypergolic.gates.model import Gate, LandMode, OnStaleBase
-from hypergolic.harness.primitives.bundles import (
-    Skill,
-    Workflow,
-    validate_prompt_exclusivity,
-)
+from hypergolic.harness.primitives.approval import MCPApprovalPolicy
+from hypergolic.harness.primitives.bundles import Skill, Workflow
+from hypergolic.harness.primitives.overrides import ScopedOverridesMixin
+from hypergolic.harness.primitives.prompts import PromptMixin
 from hypergolic.harness.primitives.tool import Tool, ToolRegistryMixin
+from hypergolic.harness.primitives.watcher import (
+    AfterToolHook,
+    Watcher,
+    WatcherRegistryMixin,
+)
 from hypergolic.sandbox.model.sandbox import (
     DEFAULT_SANDBOX_ID,
     ProjectSandbox,
@@ -18,46 +26,37 @@ from hypergolic.sandbox.model.sandbox import (
 )
 from hypergolic.schemas import Session
 
+logger = logging.getLogger(__name__)
+
 SeedWorkspaceFn = Callable[[Session], Coroutine[Any, Any, None]]
 
 
-class Project(ToolRegistryMixin, BaseModel):
+class Project(ToolRegistryMixin, WatcherRegistryMixin, ScopedOverridesMixin, PromptMixin):
     id: str
     name: str
     description: str
     git_root: str
-    prompt_path: str | None = None
-    prompt: str | None = None
-    prompt_fn: Callable[..., str] | None = None
     tools: list[Tool] = Field(default_factory=list)
     skills: list[Skill] = Field(default_factory=list)
     workflows: list[Workflow] = Field(default_factory=list)
+    watchers: list[Watcher] = Field(default_factory=list)
     seed_workspace: SeedWorkspaceFn | None = None
     sandbox: ProjectSandbox | None = None
-    # Shell command run inside the project sandbox (first declared container, at the
-    # workspace mount) before every `git commit`; a nonzero exit blocks the
-    # commit. Fail-closed: if set but the sandbox is unavailable, commits are
-    # refused rather than allowed through unchecked.
     pre_commit: str | None = None
-    # Landing-gate pipeline for `git push origin HEAD:<branch>` (see
-    # hypergolic.gates). None means the default: [UserApproval()] — every
-    # /app land needs the human. The harness pipeline is configured at the
-    # App level only, never per project.
     merge_gates: list[Gate] | None = None
+    mcp_approval_policy: MCPApprovalPolicy | None = None
     on_stale_base: OnStaleBase = "land"
     land_mode: LandMode = "squash"
-    # Sandbox resolution state. These are PrivateAttrs, so they are NOT carried
-    # across ``model_copy``/re-validation — they reset to their defaults on a
-    # fresh instance. That is fine here: Projects are constructed once in
-    # ``main.py`` and registered on the App; we never copy a live one. The
-    # ``_default_*`` caches simply re-populate lazily on first access.
     _sandbox_configured: bool = PrivateAttr(default=False)
     _default_sandbox: ProjectSandbox | None = PrivateAttr(default=None)
     _default_cmd_tool: Tool | None = PrivateAttr(default=None)
+    _extension_dir: str | None = PrivateAttr(default=None)
+    _extension_sha: str | None = PrivateAttr(default=None)
+    _load_error: str | None = PrivateAttr(default=None)
+    _mcp_servers: dict[str, dict[str, object]] = PrivateAttr(default_factory=dict)
+    _after_tool_hooks: dict[str, list[AfterToolHook]] = PrivateAttr(default_factory=dict)
 
     model_config = {"arbitrary_types_allowed": True}
-
-    _validate_prompt = model_validator(mode="after")(validate_prompt_exclusivity)
 
     @model_validator(mode="after")
     def _validate_seed_workspace_is_async(self) -> Project:
@@ -68,6 +67,35 @@ class Project(ToolRegistryMixin, BaseModel):
                 f"Change 'def {fn_name}(...)' to 'async def {fn_name}(...)'."
             )
         return self
+
+    def model_copy(
+        self,
+        *,
+        update: Mapping[str, Any] | None = None,
+        deep: bool = False,
+    ) -> Self:
+        copied = super().model_copy(update=update, deep=deep)
+        copied._mcp_servers = dict(self._mcp_servers)
+        copied._after_tool_hooks = {k: list(v) for k, v in self._after_tool_hooks.items()}
+        copied._extension_dir = self._extension_dir
+        copied._extension_sha = self._extension_sha
+        copied._load_error = self._load_error
+        return copied
+
+    def _is_degraded(self) -> bool:
+        return self._load_error is not None
+
+    @property
+    def extension_dir(self) -> str | None:
+        return self._extension_dir
+
+    @property
+    def extension_sha(self) -> str | None:
+        return self._extension_sha
+
+    @property
+    def load_error(self) -> str | None:
+        return self._load_error
 
     @property
     def path(self) -> str:
@@ -86,71 +114,82 @@ class Project(ToolRegistryMixin, BaseModel):
     def register_workflows(self, workflows: list[Workflow]) -> None:
         self.workflows.extend(workflows)
 
-    def configure_sandbox(self, sandbox: ProjectSandbox | None) -> None:
-        """Attach a sandbox to this project (or opt out with ``None``).
+    def register_mcp_server(self, id: str, **kwargs: object) -> None:
+        self._mcp_servers[id] = kwargs
 
-        Three outcomes drive whether the agent gets a ``cmd`` tool:
+    def remove_mcp_server(self, id: str) -> None:
+        if self._is_degraded():
+            logger.warning("Skipping remove_mcp_server(%r) on degraded project %r", id, self.id)
+            return
+        if id not in self._mcp_servers:
+            raise KeyError(f"MCP server '{id}' is not registered on project '{self.id}'")
+        del self._mcp_servers[id]
 
-        - A :class:`ProjectSandbox` — the agent runs shell commands inside it,
-          honoring its egress configuration. The per-project ``cmd`` tool
-          exposes a typed ``container`` selector when the sandbox has more than
-          one container.
-        - ``None`` — the project explicitly opts out; no ``cmd`` tool appears
-          (e.g. a non-coding project that must not run shell commands).
-        - Never calling this leaves the project on the default sandbox
-          (:func:`hypergolic.sandbox.model.default_sandbox`, egress denied).
-        """
-        if self._sandbox_configured:
-            raise ValueError(f"Project '{self.id}' already has a sandbox configured")
-
+    def _apply_sandbox(self, sandbox: ProjectSandbox | None) -> None:
         if sandbox is not None and sandbox.id == DEFAULT_SANDBOX_ID:
             raise ValueError(
                 f"Sandbox id {DEFAULT_SANDBOX_ID!r} is reserved for the built-in "
                 "default sandbox; give your project's sandbox a unique id"
             )
-
+        self.tools = [t for t in self.tools if t.id != "cmd"]
         self.sandbox = sandbox
         self._sandbox_configured = True
-
+        self._default_sandbox = None
+        self._default_cmd_tool = None
         if sandbox is None:
             return
-
         from hypergolic.sandbox.tool import make_project_sandbox_tool
 
         self.register_tool(make_project_sandbox_tool(sandbox))
 
+    def configure_sandbox(self, sandbox: ProjectSandbox | None) -> None:
+        """Attach a sandbox to this project (or opt out with ``None``)."""
+        if self._sandbox_configured:
+            raise ValueError(f"Project '{self.id}' already has a sandbox configured")
+        self._apply_sandbox(sandbox)
+
+    def replace_sandbox(self, sandbox: ProjectSandbox | None) -> None:
+        """Replace this project's sandbox (or opt out with ``None``) and update ``cmd``."""
+        if self._is_degraded():
+            logger.warning("Skipping replace_sandbox on degraded project %r", self.id)
+            return
+        self._apply_sandbox(sandbox)
+
+    def modify_sandbox(
+        self,
+        mutator: Callable[[ProjectSandbox], ProjectSandbox | None],
+    ) -> ProjectSandbox | None:
+        """Mutate a copy of this project's resolved sandbox and replace it."""
+        if self._is_degraded():
+            logger.warning("Skipping modify_sandbox on degraded project %r", self.id)
+            return None
+        current = self.resolved_sandbox
+        if current is None:
+            raise ValueError(f"Project '{self.id}' opted out of a sandbox; call replace_sandbox first")
+        working = copy.deepcopy(current)
+        if working.id == DEFAULT_SANDBOX_ID:
+            working.id = f"{self.id}-sandbox"
+        updated = mutator(working)
+        final = updated if updated is not None else working
+        self._apply_sandbox(final)
+        return final
+
     @property
     def resolved_sandbox(self) -> ProjectSandbox | None:
-        """The sandbox the agent actually runs in for this project.
-
-        Returns ``None`` only when the project explicitly opted out. An
-        unconfigured project resolves to a per-project default sandbox,
-        allocated once and reused thereafter so callers on the hot path
-        (``build_tools`` every turn) don't re-allocate it. The compose file is
-        materialized lazily by the ``cmd`` tool's run path, not here.
-        """
+        """The sandbox the agent actually runs in for this project."""
         if self._sandbox_configured:
             return self.sandbox
-
         if self._default_sandbox is None:
             self._default_sandbox = default_sandbox()
         return self._default_sandbox
 
     def default_cmd_tool(self) -> Tool | None:
-        """The ``cmd`` tool for an unconfigured project's default sandbox.
-
-        Built once and memoized so the per-turn ``build_tools`` path does no
-        work after the first call. Returns ``None`` for a configured project
-        (which already owns a ``cmd`` from :meth:`configure_sandbox`) or one
-        that opted out via ``configure_sandbox(None)``.
-        """
+        """The ``cmd`` tool for an unconfigured project's default sandbox."""
         if self._sandbox_configured:
             return None
-
         if self._default_cmd_tool is None:
-
             sandbox = self.resolved_sandbox
-            assert sandbox is not None  # unconfigured ⇒ always the default
+            assert sandbox is not None
             from hypergolic.sandbox.tool import make_project_sandbox_tool
 
             self._default_cmd_tool = make_project_sandbox_tool(sandbox)

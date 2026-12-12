@@ -9,7 +9,9 @@ from pydantic import ValidationError
 from hypergolic.contrib.tools.command import (
     CommandInput,
     command_tool,
+    dangerous_command_tool,
     run_command,
+    run_host_command,
 )
 from hypergolic.harness.primitives.tool import ToolContext
 from tests._factories import approval_of, build_session
@@ -44,7 +46,7 @@ def test_command_tool_metadata():
 async def test_run_command_success_with_stdout_and_stderr(ctx):
     """stderr on a zero exit follows stdout unlabeled."""
     with _patch_subprocess(return_value=_completed(returncode=0, stdout="hello", stderr="warn")):
-        result = await run_command(CommandInput(commands=["echo hello"]), ctx)
+        result = await run_command(CommandInput(command="echo hello"), ctx)
     text = result.first_text()
     assert not result.is_error
     assert text == "hello\nwarn"
@@ -52,7 +54,7 @@ async def test_run_command_success_with_stdout_and_stderr(ctx):
 
 async def test_run_command_clean_success_is_raw_stdout(ctx):
     with _patch_subprocess(return_value=_completed(returncode=0, stdout="hello")):
-        result = await run_command(CommandInput(commands=["echo hello"]), ctx)
+        result = await run_command(CommandInput(command="echo hello"), ctx)
     assert not result.is_error
     assert result.first_text() == "hello"
 
@@ -60,29 +62,38 @@ async def test_run_command_clean_success_is_raw_stdout(ctx):
 async def test_run_command_no_output(ctx):
     """When stdout and stderr are both empty on success, result is just OK."""
     with _patch_subprocess(return_value=_completed(returncode=0)):
-        result = await run_command(CommandInput(commands=["true"]), ctx)
+        result = await run_command(CommandInput(command="true"), ctx)
     assert not result.is_error
     assert result.first_text() == "(no output)"
 
 
-async def test_run_command_multiple_labels_and_joins_output(ctx):
-    """Multiple commands run and their outputs are labeled per-command."""
-    with _patch_subprocess(return_value=_completed(returncode=0, stdout="hi")):
-        result = await run_command(CommandInput(commands=["echo a", "echo b"]), ctx)
-    text = result.first_text()
-    assert not result.is_error
-    assert "$ echo a" in text and "$ echo b" in text
+async def test_host_command_passes_streams_and_exit_code_through(ctx):
+    with _patch_subprocess(return_value=_completed(returncode=3, stdout="a\n", stderr="b\n")):
+        result = await run_host_command(CommandInput(command="x"), ctx)
+    assert (result.stdout, result.stderr, result.exit_code) == ("a\n", "b\n", 3)
 
 
-async def test_run_command_multiple_fails_if_any_fails(ctx):
-    with _patch_subprocess(return_value=_completed(returncode=1, stderr="boom")):
-        result = await run_command(CommandInput(commands=["a", "b"]), ctx)
-    assert result.is_error
+async def test_host_command_empty_output_stays_empty(ctx):
+    with _patch_subprocess(return_value=_completed(returncode=0)):
+        result = await run_host_command(CommandInput(command="true"), ctx)
+    assert (result.stdout, result.stderr, result.exit_code) == ("", "", 0)
 
 
-async def test_run_command_rejects_empty_commands():
+async def test_host_command_timeout_exits_124(ctx):
+    with _patch_subprocess(side_effect=subprocess.TimeoutExpired("sleep", 1)):
+        result = await run_host_command(CommandInput(command="sleep 100"), ctx)
+    assert result.exit_code == 124
+    assert "timed out" in result.stderr
+
+
+def test_host_cmd_is_raw_and_dangerous_cmd_is_model_facing():
+    assert command_tool.run is run_host_command
+    assert dangerous_command_tool.run is run_command
+
+
+async def test_run_command_rejects_empty_command():
     with pytest.raises(ValidationError):
-        CommandInput(commands=[])
+        CommandInput(command="")
 
 
 # ── Failure cases ─────────────────────────────────────────────────────────────
@@ -90,14 +101,14 @@ async def test_run_command_rejects_empty_commands():
 
 async def test_run_command_nonzero_exit_code(ctx):
     with _patch_subprocess(return_value=_completed(returncode=1, stderr="error message")):
-        result = await run_command(CommandInput(commands=["false"]), ctx)
+        result = await run_command(CommandInput(command="false"), ctx)
     assert result.is_error
     assert "[exit 1]" in result.first_text()
 
 
 async def test_run_command_timeout(ctx):
     with _patch_subprocess(side_effect=subprocess.TimeoutExpired("sleep", 1)):
-        result = await run_command(CommandInput(commands=["sleep 100"]), ctx)
+        result = await run_command(CommandInput(command="sleep 100"), ctx)
     assert result.is_error
     text = result.first_text()
     assert "timed out" in text and "60 seconds" in text
@@ -105,14 +116,14 @@ async def test_run_command_timeout(ctx):
 
 async def test_run_command_file_not_found(ctx):
     with _patch_subprocess(side_effect=FileNotFoundError()):
-        result = await run_command(CommandInput(commands=["ls"], working_directory="/nonexistent/path"), ctx)
+        result = await run_command(CommandInput(command="ls", working_directory="/nonexistent/path"), ctx)
     assert result.is_error
     assert "/nonexistent/path" in result.first_text()
 
 
 async def test_run_command_generic_exception(ctx):
     with _patch_subprocess(side_effect=RuntimeError("unexpected failure")):
-        result = await run_command(CommandInput(commands=["something"]), ctx)
+        result = await run_command(CommandInput(command="something"), ctx)
     assert result.is_error
     assert "unexpected failure" in result.first_text()
 
@@ -131,7 +142,7 @@ async def test_run_command_working_directory(ctx, working_directory, expected_cw
         captured.update(kwargs)
         return _completed(returncode=0)
 
-    inp = CommandInput(commands=["pwd"], working_directory=working_directory)
+    inp = CommandInput(command="pwd", working_directory=working_directory)
     with patch("hypergolic.contrib.tools.command.run_subprocess", new=mock_run_subprocess):
         await run_command(inp, ctx)
     assert captured["cwd"] == expected_cwd
@@ -148,7 +159,7 @@ async def test_run_command_honors_timeout(ctx):
         return _completed(returncode=0)
 
     with patch("hypergolic.contrib.tools.command.run_subprocess", new=mock_run_subprocess):
-        await run_command(CommandInput(commands=["sleep 1"], timeout=300), ctx)
+        await run_command(CommandInput(command="sleep 1", timeout=300), ctx)
 
     assert captured["timeout"] == 300
 
@@ -161,7 +172,7 @@ async def test_run_command_uses_default_timeout_and_inherits_env(ctx):
         return _completed(returncode=0)
 
     with patch("hypergolic.contrib.tools.command.run_subprocess", new=mock_run_subprocess):
-        await run_command(CommandInput(commands=["env"]), ctx)
+        await run_command(CommandInput(command="env"), ctx)
 
     assert captured["timeout"] == 60
     assert "env" not in captured  # subprocess inherits the parent environment

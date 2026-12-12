@@ -6,9 +6,6 @@ import { setLeftTab, type LeftTab } from "@/store/uiSlice";
 import { setActiveSession, upsertSession } from "@/store/sessionsSlice";
 import { createTestStore, makeSession } from "@/test/fixtures";
 
-vi.mock("@/git/VersionControl", () => ({
-  VersionControl: () => <div data-testid="version-control" />,
-}));
 vi.mock("@/files/FileExplorer", () => ({
   FileExplorer: () => <div data-testid="file-explorer" />,
 }));
@@ -36,7 +33,6 @@ function renderSidebar(tab: LeftTab, opts?: { withActiveSession?: boolean }) {
 
 describe("LeftSidebar", () => {
   it.each<[LeftTab, string]>([
-    ["git", "version-control"],
     ["files", "file-explorer"],
     ["help", "docs-panel"],
   ])("renders the %s panel with an active session", (tab, testId) => {
@@ -45,7 +41,6 @@ describe("LeftSidebar", () => {
   });
 
   it.each<[LeftTab, string]>([
-    ["git", "version-control"],
     ["files", "file-explorer"],
     ["help", "docs-panel"],
   ])("renders nothing for %s tab without an active session", (tab, testId) => {
@@ -53,11 +48,13 @@ describe("LeftSidebar", () => {
     expect(queryByTestId(testId)).toBeNull();
   });
 
-  it.each([
-    ["without a session", undefined],
-    ["with an active session", { withActiveSession: true }],
-  ])("renders nothing for harness tab %s (LeftWorkspace owns harness rendering)", (_name, opts) => {
-    const { queryByTestId } = renderSidebar("harness", opts);
-    expect(queryByTestId("harness-explorer")).toBeNull();
+  it.each<[LeftTab, { withActiveSession?: boolean } | undefined]>([
+    ["harness", undefined],
+    ["harness", { withActiveSession: true }],
+    ["git", undefined],
+    ["git", { withActiveSession: true }],
+  ])("renders nothing for %s tab (LeftWorkspace owns rendering)", (tab, opts) => {
+    const { container } = renderSidebar(tab, opts);
+    expect(container.firstChild).toBeNull();
   });
 });

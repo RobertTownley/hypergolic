@@ -63,7 +63,7 @@ async def _checkpoint_parent_branch_locked(
     parent_id: str, branch: str, host_repo: Path, project: Project,
 ) -> str | None:
     parent = _load_session(parent_id)
-    src = "HEAD" if branch == parent.worktree_branch else f"refs/heads/{branch}"
+    src = "HEAD" if branch == parent.workspace_branch else f"refs/heads/{branch}"
     parent_project = _find_project(parent.project_id)
     if parent_project is None:
         return None
@@ -77,7 +77,7 @@ async def _checkpoint_parent_branch_locked(
             f"+{src}:{checkpoint_ref(branch)}"
         ),
         timeout=CLONE_TIMEOUT_SECONDS,
-        project_root=parent.worktree_path,
+        project_root=parent.workspace_path,
         container=workspace_service(parent_project),
     )
     if push.returncode != 0:
@@ -99,12 +99,12 @@ async def ensure_session_sandbox(session: Session, project: Project) -> None:
     existing = await sandbox_rows.get(session.id, SANDBOX_TOOL_ID)
     if not needs_start(existing, config_path):
         return
-    assert session.worktree_path
+    assert session.workspace_path
     await start_sandbox(
         session_id=session.id,
         tool_id=SANDBOX_TOOL_ID,
         config_path=config_path,
-        project_root=session.worktree_path,
+        project_root=session.workspace_path,
     )
 
 
@@ -115,7 +115,7 @@ async def repair_session_repo_if_broken(session: Session, project: Project) -> N
             tool_id=SANDBOX_TOOL_ID,
             command=APP_OPENS_PROBE,
             timeout=60,
-            project_root=session.worktree_path,
+            project_root=session.workspace_path,
             container=workspace_service(project),
         )
     except (SandboxError, SandboxUnavailableError):
@@ -126,10 +126,10 @@ async def repair_session_repo_if_broken(session: Session, project: Project) -> N
 
 
 async def provision_session_repos(session: Session, project: Project) -> None:
-    from hypergolic.git.worktree_lifecycle import set_worktree_status
+    from hypergolic.git.workspace_lifecycle import set_workspace_status
 
     await ensure_session_sandbox(session, project)
-    await asyncio.to_thread(set_worktree_status, session.id, "cloning")
+    await asyncio.to_thread(set_workspace_status, session.id, "cloning")
     steps = await provision_sandbox(session, project)
     app = next((s for s in steps if s.repo == REPO_APP), None)
     if app is None or app.ok is not True:

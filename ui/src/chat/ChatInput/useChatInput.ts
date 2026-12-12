@@ -6,6 +6,7 @@ import { setSessionError } from "@/store/messagesSlice";
 import { parseSlashCommand } from "./slashCommands";
 import { useSlashCommands } from "./useSlashCommands";
 import { useSlashMenu } from "./useSlashMenu";
+import { useSessionEffort } from "./useSessionEffort";
 import { useAttachments } from "./useAttachments";
 import { useWorkflows } from "./useWorkflows";
 import {
@@ -50,8 +51,17 @@ export function useChatInput({ sessionId, onSend }: UseChatInputArgs) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const focusTextarea = useCallback(() => textareaRef.current?.focus(), []);
 
+  const { supportedEfforts, defaultEffort, handleEffortChange, runEffortCommand } =
+    useSessionEffort(sessionId);
   const workflows = useWorkflows(sessionId);
-  const menu = useSlashMenu(sessionId, text, workflows);
+  const menu = useSlashMenu(
+    sessionId,
+    text,
+    workflows,
+    supportedEfforts,
+    defaultEffort,
+    handleEffortChange,
+  );
   const attachments = useAttachments(sessionId, focusTextarea);
 
   useEffect(() => {
@@ -94,9 +104,11 @@ export function useChatInput({ sessionId, onSend }: UseChatInputArgs) {
       selectWorkflow(slash.args);
       return;
     }
+    if (slash?.command.name === "effort") {
+      runEffortCommand(slash.args);
+      return;
+    }
     if (slash) {
-      // Clear the draft only once the command lands; a failed fork keeps the
-      // typed message and surfaces the error on this session.
       runSlashCommand(slash.command, slash.args, blocks)
         .then(() => dispatch(clearDraft(sessionId)))
         .catch((err: unknown) => {
@@ -110,7 +122,7 @@ export function useChatInput({ sessionId, onSend }: UseChatInputArgs) {
 
     onSend(trimmed || " ", blocks, workflowId ?? undefined);
     dispatch(clearDraft(sessionId));
-  }, [text, onSend, attachments.allAttachments, workflowId, sessionId, dispatch, runSlashCommand, selectWorkflow]);
+  }, [text, onSend, attachments.allAttachments, workflowId, sessionId, dispatch, runSlashCommand, selectWorkflow, runEffortCommand]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (menu.handleMenuKey(e)) return;
@@ -125,7 +137,6 @@ export function useChatInput({ sessionId, onSend }: UseChatInputArgs) {
   };
 
   const clearWorkflow = () => dispatch(setDraftWorkflow({ sessionId, workflowId: null }));
-
   const openFilePicker = () => fileInputRef.current?.click();
 
   return {
@@ -140,5 +151,8 @@ export function useChatInput({ sessionId, onSend }: UseChatInputArgs) {
     handleTextChange,
     clearWorkflow,
     openFilePicker,
+    supportedEfforts,
+    defaultEffort,
+    handleEffortChange,
   };
 }

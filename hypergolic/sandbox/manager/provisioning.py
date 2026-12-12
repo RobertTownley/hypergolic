@@ -5,6 +5,7 @@ and writing the per-session "resolved" compose (with dynamic port publishing)
 that `up` runs against.
 """
 
+import copy
 import hashlib
 import logging
 import re
@@ -40,23 +41,36 @@ def _config_hash(config_path: str) -> str:
 def config_declares_build(config_path: str) -> bool:
     """Does any service in this compose config build from a Dockerfile?"""
     try:
-        config = _parse_config(config_path)
+        config = _read_cached_config(config_path)
     except SandboxError:
         return False
     services = config.get("services") or {}
     return any("build" in (svc or {}) for svc in services.values())
 
 
-def _parse_config(config_path: str) -> ComposeConfig:
-    """Parse a sandbox compose YAML file."""
+_CONFIG_CACHE: dict[Path, tuple[int, int, ComposeConfig]] = {}
+
+
+def _read_cached_config(config_path: str) -> ComposeConfig:
     path = Path(config_path).expanduser()
-    if not path.exists():
-        raise SandboxError(f"Sandbox config not found: {path}")
+    try:
+        st = path.stat()
+    except OSError as err:
+        _CONFIG_CACHE.pop(path, None)
+        raise SandboxError(f"Sandbox config not found: {path}") from err
+    cached = _CONFIG_CACHE.get(path)
+    if cached is not None and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+        return cached[2]
     with open(path) as f:
         config = yaml.safe_load(f)
     if not config or "services" not in config:
         raise SandboxError(f"Invalid sandbox config (no services): {path}")
+    _CONFIG_CACHE[path] = (st.st_mtime_ns, st.st_size, config)
     return config
+
+
+def _parse_config(config_path: str) -> ComposeConfig:
+    return copy.deepcopy(_read_cached_config(config_path))
 
 
 def _find_default_service(config: ComposeConfig) -> str:
@@ -153,6 +167,7 @@ def _cleanup_resolved_config(config_path: str | None) -> None:
     if not config_path:
         return
     if Path(config_path).name.startswith(_RESOLVED_PREFIX):
+        _CONFIG_CACHE.pop(Path(config_path).expanduser(), None)
         try:
             Path(config_path).unlink(missing_ok=True)
         except OSError:

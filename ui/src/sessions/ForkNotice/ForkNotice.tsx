@@ -38,7 +38,6 @@ function ForkNoticeToast({ notice }: { notice: Notice }) {
     >
       <span className={styles.title}>Session {shortId(notice.sourceId)} Forked</span>
       <span className={styles.detail}>New Session ID: {shortId(notice.forkedId)}</span>
-      <span className={styles.hint}>Click to open</span>
     </button>
   );
 }

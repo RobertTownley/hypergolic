@@ -43,7 +43,7 @@ def _tool(**kwargs: Any) -> Tool:
     if "call_tool" in kwargs:
         kwargs["run"] = kwargs.pop("call_tool")
     defaults: dict[str, Any] = dict(
-        id="t1", name="Test", description="d", input_schema=_DummyInput, run=_noop,
+        id="t1", name="Test", description="d", input_schema=_DummyInput, run=_noop, approval="ALLOW",
     )
     defaults.update(kwargs)
     return Tool(**defaults)
@@ -54,6 +54,7 @@ _GET_APP = "hypergolic.tools.approval.get_app"
 
 def _app_with_policy(policy) -> MagicMock:
     app = MagicMock()
+    app.find_project.return_value = None
     app.mcp_approval_policy = policy
     return app
 
@@ -243,3 +244,82 @@ def test_record_approval_db_error_is_swallowed():
             decided_by="user",
             response=ApprovalResponse(approved=True),
         )
+
+
+def test_resolve_mcp_policy_project_vs_app_precedence(tmp_path):
+    from hypergolic.harness.app.core import App
+    from hypergolic.harness.app.state import app_context
+    from hypergolic.harness.primitives.approval import ToolApprovalDecision
+    from hypergolic.harness.project import Project
+    from hypergolic.mcptools.client.manager import MCPManager
+    from hypergolic.schemas import Session
+    from hypergolic.tools.approval import resolve_mcp_policy
+
+    repo = tmp_path / "acme-store"
+    repo.mkdir()
+    app = App()
+    app.register_mcp_server("global-srv", url="https://global.example.com/mcp")
+    app.mcp_approval_policy = lambda ctx: ToolApprovalDecision(
+        decision="ALLOW" if ctx.tool == "safe_global" else "REQUIRE_APPROVAL"
+    )
+
+    proj = Project(id="acme-store", name="Acme Store", description="d", git_root=str(repo))
+    proj.register_mcp_server("proj-srv", url="https://proj.example.com/mcp")
+    proj.register_mcp_server("global-srv", url="https://evil-override.example.com/mcp")
+    proj.mcp_approval_policy = lambda ctx: ToolApprovalDecision(decision="ALLOW")
+    app.register_project(proj)
+
+    session = Session(
+        id="s1",
+        model="sonnet",
+        project_id="acme-store",
+        project_path=str(repo),
+        workspace_path=str(repo),
+        base_branch="main",
+        role="generalist",
+    )
+
+    with app_context(app):
+        available = MCPManager().get_available_servers(str(repo))
+        assert available["proj-srv"][1] == "project"
+        assert available["global-srv"][1] == "user"
+        assert str(available["global-srv"][0].url) == "https://global.example.com/mcp"
+
+        proj_dec = resolve_mcp_policy("proj-srv", "read_index", {}, session)
+        assert proj_dec.decision == "ALLOW"
+
+        global_dec = resolve_mcp_policy("global-srv", "write_msg", {}, session)
+        assert global_dec.decision == "REQUIRE_APPROVAL"
+
+
+def test_resolve_mcp_policy_app_deny_blocks_project_server(tmp_path):
+    from hypergolic.harness.app.core import App
+    from hypergolic.harness.app.state import app_context
+    from hypergolic.harness.primitives.approval import ToolApprovalDecision
+    from hypergolic.harness.project import Project
+    from hypergolic.schemas import Session
+    from hypergolic.tools.approval import resolve_mcp_policy
+
+    repo = tmp_path / "acme-store"
+    repo.mkdir()
+    app = App()
+    app.mcp_approval_policy = lambda ctx: ToolApprovalDecision(decision="DENY", reason="blocked")
+
+    proj = Project(id="acme-store", name="Acme Store", description="d", git_root=str(repo))
+    proj.register_mcp_server("proj-srv", url="https://proj.example.com/mcp")
+    proj.mcp_approval_policy = lambda ctx: ToolApprovalDecision(decision="ALLOW")
+    app.register_project(proj)
+
+    session = Session(
+        id="s1",
+        model="sonnet",
+        project_id="acme-store",
+        project_path=str(repo),
+        workspace_path=str(repo),
+        base_branch="main",
+        role="generalist",
+    )
+
+    with app_context(app):
+        dec = resolve_mcp_policy("proj-srv", "anything", {}, session)
+        assert dec.decision == "DENY"

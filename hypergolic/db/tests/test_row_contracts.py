@@ -19,7 +19,7 @@ from hypergolic.messages import message_rows
 from hypergolic.sessions import session_rows
 from hypergolic.skills import activation_rows
 from hypergolic.workflows import workflow_rows
-from tests.conftest import make_session
+from tests.conftest import make_message, make_session
 
 
 @pytest.fixture(params=[pytest.param("db", marks=pytest.mark.db), "memory"])
@@ -37,6 +37,7 @@ async def test_session_rows(backend):
         session_rows.fetch_one("nope")
     assert session_rows.fetch_one("p").project_id == "proj"
     assert {r.id for r in session_rows.find(parent_id="p")} == {"c1", "c2"}
+    assert {r.id for r in await session_rows.afind(parent_id="p")} == {"c1", "c2"}
 
     session_rows.update("c1", status="concluded", description="d")
     await session_rows.aupdate("c2", conclusion_rating=5)
@@ -48,6 +49,13 @@ async def test_session_rows(backend):
     assert (c1.status, c1.description) == ("concluded", "d")
     assert c2 is not None and c2.conclusion_rating == 5
 
+    assert session_rows.fetch_prompt_blocks("c1") is None
+    blocks = [{"source": "base", "text": "hello"}]
+    await session_rows.aupdate("c1", prompt_blocks=blocks)
+    assert session_rows.fetch_prompt_blocks("c1") == blocks
+    assert await session_rows.afetch_prompt_blocks("c1") == blocks
+    assert session_rows.fetch_prompt_blocks("nope") is None
+
     session_rows.update("c1", resume_pending=True)
     assert [r.id for r in session_rows.claim_resume_flags()] == ["c1"]
     assert session_rows.claim_resume_flags() == []
@@ -58,7 +66,7 @@ async def test_session_rows(backend):
     assert [session_rows.fetch(s) for s in ("p", "c1", "c2", "g")] == [None] * 4
 
 
-def test_message_rows_sequence_and_truncation(backend):
+async def test_message_rows_sequence_and_truncation(backend):
     make_session(sid="s", project_id="proj")
     make_session(sid="other", project_id="proj")
     message_rows.insert(
@@ -66,8 +74,8 @@ def test_message_rows_sequence_and_truncation(backend):
         DBMessage(session_id="s", role="assistant", content=[{"type": "text", "text": "b"}]),
         DBMessage(session_id="other", role="user", content=[]),
     )
-    message_rows.insert(DBMessage(session_id="s", role="user", content=[], sequence=7))
-    message_rows.insert(DBMessage(session_id="s", role="user", content=[]))
+    await message_rows.ainsert(DBMessage(session_id="s", role="user", content=[], sequence=7))
+    await message_rows.ainsert(DBMessage(session_id="s", role="user", content=[]))
 
     rows = message_rows.for_session("s")
     assert [r.sequence for r in rows] == [1, 2, 7, 8]
@@ -98,6 +106,7 @@ async def test_workflow_rows(backend):
     assert workflow_rows.active("s") is None
     await workflow_rows.start("s", "wf2", "x")
     assert workflow_rows.active("s") == ("wf2", "x")
+    assert await workflow_rows.aactive("s") == ("wf2", "x")
 
 
 async def test_artifact_rows(backend):
@@ -121,9 +130,33 @@ async def test_artifact_rows(backend):
 async def test_activation_rows(backend):
     make_session(sid="s", project_id="proj")
     for skill in ["git", "css", "git"]:
-        await activation_rows.record("s", skill)
+        await activation_rows.record("s", skill, f"t-{skill}")
     assert activation_rows.skill_ids("s") == ["git", "css"]
     assert activation_rows.skill_ids("other") == []
+    assert activation_rows.loaded_by("s", {"t-css"}) == ["css"]
+
+
+async def test_a_truncated_activation_result_unloads_its_skill(backend):
+    make_session(sid="s", project_id="proj")
+    await activation_rows.record("s", "git", "t1")
+    await activation_rows.record("s", "css", None)
+    make_message("s", role="user", content=[{"type": "tool_result", "tool_use_id": "t1", "content": "git"}])
+    message_rows.truncate("s")
+    assert activation_rows.skill_ids("s") == ["css"]
+    assert await activation_rows.askill_ids("s") == ["css"]
+
+    await activation_rows.record("s", "git", "t2")
+    assert activation_rows.skill_ids("s") == ["git", "css"]
+
+    await activation_rows.record("s", "sql", "t3")
+    make_message("s", role="user", content=[{"type": "text", "text": "has\x00nul"}, {"type": "tool_result", "tool_use_id": "t2", "content": "git\x00ok"}])
+    m3 = make_message("s", role="user", content=[{"type": "tool_result", "tool_use_id": "t3", "content": "sql\x00nul"}])
+    message_rows.splice("s", [m3], DBMessage(session_id="s", role="user", content=[], sequence=99))
+    assert activation_rows.skill_ids("s") == ["git", "css"]
+    assert activation_rows.loaded_by("s", {"t2", "t3"}) == ["git"]
+
+    message_rows.truncate("s")
+    assert activation_rows.skill_ids("s") == ["css"]
 
 
 @pytest.mark.db
@@ -136,7 +169,7 @@ async def test_workflow_end_keeps_the_row_soft_deleted():
         assert row.deleted_at is not None
 
 
-def test_invocation_rows_nest_under_their_cmd(backend):
+async def test_invocation_rows_nest_under_their_cmd(backend):
     make_session(sid="s", project_id="proj")
     make_session(sid="other", project_id="proj")
     at = datetime(2025, 1, 1, tzinfo=UTC)
@@ -144,7 +177,7 @@ def test_invocation_rows_nest_under_their_cmd(backend):
         id="cmd-1", session_id="s", tool_use_id="toolu_1", tool_name="cmd",
         params={"command": "gh pr list"}, status="running", started_at=at,
     )
-    invocation_rows.insert(cmd)
+    await invocation_rows.ainsert(cmd)
     for i, name in enumerate(["gh", "mcp"]):
         invocation_rows.insert(DBToolInvocation(
             id=f"n{i}", session_id="s", parent_id="cmd-1", tool_name=name,
@@ -153,7 +186,7 @@ def test_invocation_rows_nest_under_their_cmd(backend):
     invocation_rows.insert(DBToolInvocation(
         id="orphan", session_id="s", tool_name="gh", params={}, status="ok", started_at=at,
     ))
-    invocation_rows.update_row("n0", status="ok", exit_code=0, stdout="hi\n", stdout_size=3)
+    await invocation_rows.aupdate_row("n0", status="ok", exit_code=0, stdout="hi\n", stdout_size=3)
     audit_rows.insert(DBToolApproval(
         id="a1", session_id="s", invocation_id="n1", request_id="r1",
         decided_by="policy", approved=False, denial_reason="no writes",

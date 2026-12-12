@@ -3,6 +3,7 @@ import { EmptyState } from "@/shared/components/EmptyState";
 import { Spinner } from "@/shared/components/Spinner";
 import { useCommitDetail } from "./useCommitDetail";
 import type { DiffRow } from "@/shared/diff";
+import { DiffCode, useDiffMarks, type DiffMarks } from "@/shared/components/DiffCode";
 import styles from "./CommitDetailModal.module.css";
 
 function formatDate(isoDate: string): string {
@@ -28,7 +29,7 @@ function CommitTitle({ detail }: { detail: { short_hash: string; message: string
   );
 }
 
-function DiffLineRow({ line }: { line: DiffRow }) {
+function DiffLineRow({ line, marks }: { line: DiffRow; marks: DiffMarks }) {
   if (line.type === "file-header") {
     return <div className={styles.fileHeader}>{line.content}</div>;
   }
@@ -36,13 +37,16 @@ function DiffLineRow({ line }: { line: DiffRow }) {
     <div className={`${styles.diffLine} ${styles[line.type]}`}>
       <span className={styles.lineNumber}>{line.oldNum ?? ""}</span>
       <span className={styles.lineNumber}>{line.newNum ?? ""}</span>
-      <span className={styles.lineContent}>{line.content}</span>
+      <span className={styles.lineContent}>
+        <DiffCode row={line} marks={marks} />
+      </span>
     </div>
   );
 }
 
 export function CommitDetailModal() {
   const { commitDetail, commitDetailLoading, isOpen, diffLines, onClose } = useCommitDetail();
+  const marks = useDiffMarks(diffLines);
 
   if (!isOpen) return null;
 
@@ -61,7 +65,7 @@ export function CommitDetailModal() {
       ) : (
         <div className={styles.diffContent}>
           {diffLines.map((line, i) => (
-            <DiffLineRow key={i} line={line} />
+            <DiffLineRow key={i} line={line} marks={marks} />
           ))}
         </div>
       )}

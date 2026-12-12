@@ -31,7 +31,7 @@ export const loadGitStatus = createAsyncThunk(
       sessions: { entities: Record<string, { base_branch?: string | null }> };
     };
     // "All changes" only makes sense against a base branch: the app repo
-    // has one for worktree sessions, and the harness worktree always has one.
+    // has one for workspace sessions, and the harness workspace always has one.
     const repoScope = repoScopeOf(getState);
     const hasBase =
       repoScope === "harness" ? true :

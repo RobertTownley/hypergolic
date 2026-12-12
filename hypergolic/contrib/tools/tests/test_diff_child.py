@@ -37,7 +37,7 @@ async def _scripted(monkeypatch, *, stat: str, diff: str = "") -> str:
     monkeypatch.setattr(f"{_MOD}.fetch_child_ref", AsyncMock(return_value="FETCH_HEAD"))
     git = FakeGit({("diff", "--stat"): stat, ("diff",): diff})
     monkeypatch.setattr(f"{_MOD}.async_run_git_command", git.run)
-    parent = build_session("parent-x", project_id="proj-d", worktree_branch="main-parent-x")
+    parent = build_session("parent-x", project_id="proj-d", workspace_branch="main-parent-x")
     result = await _run_diff_child(parent, "child-x")
     assert not result.is_error
     return result.content[0]["text"]
@@ -54,12 +54,11 @@ async def test_diff_child_empty_when_branch_has_no_commits(monkeypatch):
     assert "no diff" in text.lower()
 
 
-async def test_diff_child_omits_oversized_diff(monkeypatch):
-    monkeypatch.setattr(f"{_MOD}.MAX_INLINE_DIFF_CHARS", 100)
-    text = await _scripted(monkeypatch, stat=" big.py | 100 +", diff="+x = 1\n" * 100)
+async def test_diff_child_inlines_large_diff(monkeypatch):
+    large_diff = "+x = 1\n" * 10_000
+    text = await _scripted(monkeypatch, stat=" big.py | 10000 +", diff=large_diff)
     assert "big.py" in text
-    assert "x = 1" not in text
-    assert "Too large to inline" in text
+    assert large_diff in text
 
 
 async def test_diff_child_lockfile_only_change(monkeypatch):

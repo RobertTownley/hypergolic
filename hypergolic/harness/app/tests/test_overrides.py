@@ -50,7 +50,7 @@ def test_use_defaults_is_isolated_per_app():
 
 def test_modify_role_add_and_remove_tools():
     app = _app()
-    extra = Tool(id="extra", name="Extra", description="", run=_noop)
+    extra = Tool(approval="ALLOW", id="extra", name="Extra", description="", run=_noop)
     app.modify_role("generalist", add_tools=[extra], remove_tools=["host_cmd"])
     ids = {t.id for t in _role(app, "generalist").tools}
     assert "extra" in ids and "host_cmd" not in ids
@@ -65,7 +65,7 @@ def test_modify_role_skills():
 
 def test_modify_role_add_is_idempotent_by_id():
     app = _app()
-    extra = Tool(id="extra", name="Extra", description="", run=_noop)
+    extra = Tool(approval="ALLOW", id="extra", name="Extra", description="", run=_noop)
     app.modify_role("generalist", add_tools=[extra])
     app.modify_role("generalist", add_tools=[extra])
     ids = [t.id for t in _role(app, "generalist").tools]
@@ -224,3 +224,51 @@ def test_override_tool_string_approval_reads_back_as_a_policy():
     assert isinstance(tool.approval_policy, TotalPolicy)
     decision = tool.approval_policy(ApprovalContext(input=None, session=None))
     assert decision.decision == "DENY"
+
+
+def test_app_overrides_reach_projects_and_skills():
+    from hypergolic.harness.project import Project
+
+    app = _app()
+    proj_tool = Tool(approval="ALLOW", id="proj_tool", name="PT", description="d", run=_noop)
+    proj_skill = Skill(id="proj_skill", name="PS", description="d", prompt="Base skill.")
+    project = Project(
+        id="acme-store",
+        name="Acme Store",
+        description="d",
+        git_root="/tmp/acme-store",
+        tools=[proj_tool],
+        skills=[proj_skill],
+    )
+    app.register_project(project)
+
+    app.override_tool("proj_tool", timeout=42)
+    assert project.tools[0].timeout == 42
+
+    app.append_skill_prompt("proj_skill", prompt="Appended.")
+    resolved = project.get_skill("proj_skill")
+    assert resolved is not None
+    assert resolve_prompt(resolved, app) == "Base skill.\n\nAppended."
+
+    extra = Tool(approval="ALLOW", id="extra_tool", name="ET", description="d", run=_noop)
+    app.modify_skill("proj_skill", add_tools=[extra])
+    updated = project.get_skill("proj_skill")
+    assert updated is not None
+    assert [t.id for t in updated.tools] == ["extra_tool"]
+
+
+def test_set_and_register_models_after_init():
+    from hypergolic.config.models import DEFAULT_MODELS, Model, Pricing
+
+    app = App()
+    custom = Model(
+        key="org-fast",
+        label="Org Fast",
+        id="org-fast-1",
+        pricing=Pricing(input=1.0, output=2.0, cache_write=1.25, cache_read=0.1),
+    )
+    app.register_models([custom])
+    assert app.find_model("org-fast") is custom
+
+    app.set_models([*DEFAULT_MODELS, custom], default_model="org-fast")
+    assert app.default_model == "org-fast"

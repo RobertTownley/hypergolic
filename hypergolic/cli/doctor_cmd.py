@@ -5,7 +5,7 @@ from rich.console import Console
 
 from hypergolic.config.settings import HARNESS_DIR, settings
 from hypergolic.db import container as db_container
-from hypergolic.git.worktree_doctor import reconcile_worktrees
+from hypergolic.git.workspace_doctor import reconcile_workspaces
 from hypergolic.system.docker import ContainerError
 
 console = Console()
@@ -51,17 +51,17 @@ def doctor() -> None:
                 issues.append(str(exc))
 
     try:
-        report = reconcile_worktrees()
+        report = reconcile_workspaces()
         if report.is_clean():
             checks_passed += 1
         else:
             if report.orphan_dirs_removed:
                 warnings.append(
-                    f"Removed {len(report.orphan_dirs_removed)} orphan worktree director(y/ies)"
+                    f"Removed {len(report.orphan_dirs_removed)} orphan workspace director(y/ies)"
                 )
             if report.stale_rows_cleared:
                 warnings.append(
-                    f"Cleared worktree_path on {len(report.stale_rows_cleared)} session row(s)"
+                    f"Cleared workspace_path on {len(report.stale_rows_cleared)} session row(s)"
                 )
             if report.orphan_volumes_removed:
                 warnings.append(
@@ -72,7 +72,7 @@ def doctor() -> None:
                     f"Removed {len(report.orphan_internals_removed)} orphan session internals dir(s)"
                 )
     except Exception as e:  # pragma: no cover - defensive
-        warnings.append(f"Worktree reconciliation failed: {e}")
+        warnings.append(f"Workspace reconciliation failed: {e}")
 
     console.print()
     if issues:

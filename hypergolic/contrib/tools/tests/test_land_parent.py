@@ -33,12 +33,14 @@ def _ok(stdout: str = "") -> GitResult:
 
 @pytest.fixture
 def env(monkeypatch):
-    project = SimpleNamespace(id="proj", land_mode="squash", on_stale_base="regate")
+    project = SimpleNamespace(id="proj", land_mode="squash", on_stale_base="regate", extension_dir=None)
     child: Any = SimpleNamespace(
         id="child-1", project_id="proj", parent_id="parent-1", base_branch="main-PARENT",
         conducted_by=None,
     )
-    parent = SimpleNamespace(id="parent-1", worktree_branch="main-PARENT", base_branch="main")
+    parent = SimpleNamespace(
+        id="parent-1", workspace_branch="main-PARENT", base_branch="main", branch="main-PARENT", workdir="/app",
+    )
     slot = RepoSlot(
         repo="app", workdir="/app", host_repo=Path("/host/repo"), base_branch="main-PARENT",
         session_branch="main-CHILD", ref_scope="proj",

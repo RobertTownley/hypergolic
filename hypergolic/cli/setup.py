@@ -1,10 +1,14 @@
 import subprocess
 from pathlib import Path
 
+import psycopg
 import typer
 from alembic import command as alembic_command
 from alembic.config import Config as AlembicConfig
 from rich.console import Console
+
+from hypergolic.config.settings import settings
+from hypergolic.db.reader import ensure_reader_role
 
 console = Console()
 
@@ -53,3 +57,15 @@ def run_migrations() -> None:
     alembic_cfg.set_main_option("script_location", str(root / "alembic"))
     alembic_cfg.attributes["configure_logger"] = False
     alembic_command.upgrade(alembic_cfg, "head")
+    if settings.HYPERGOLIC_HISTORY_DATABASE_URL:
+        return
+    try:
+        provisioned = ensure_reader_role(settings.HYPERGOLIC_DATABASE_URL)
+    except psycopg.Error:
+        provisioned = False
+    if not provisioned:
+        console.print(
+            "[yellow]Warning:[/] could not create the `history` reader login (needs "
+            "Postgres 15+ and a login that can create roles). Set "
+            "HYPERGOLIC_HISTORY_DATABASE_URL to a SELECT-only role."
+        )

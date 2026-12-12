@@ -7,7 +7,6 @@ interface BadgeProps {
   variant?: BadgeVariant;
   children: ReactNode;
   mono?: boolean;
-  uppercase?: boolean;
   outline?: boolean;
   className?: string;
   style?: React.CSSProperties;
@@ -19,7 +18,6 @@ export function Badge({
   variant = "muted",
   children,
   mono,
-  uppercase,
   outline,
   className,
   style,
@@ -30,7 +28,6 @@ export function Badge({
     styles.badge,
     styles[variant],
     mono && styles.mono,
-    uppercase && styles.uppercase,
     outline && styles.outline,
     onClick && styles.clickable,
     className,

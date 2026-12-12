@@ -3,21 +3,43 @@ import logging
 from pathlib import Path
 
 from hypergolic.config.settings import settings
-from hypergolic.harness.app.state import get_app
+from hypergolic.git.harness_repo import harness_base_branch
+from hypergolic.git.parent_land import visible_base
+from hypergolic.harness.app.state import get_app, role_conclusion_schema
 from hypergolic.harness.primitives.bundles import resolve_prompt
+from hypergolic.harness.primitives.conclusion import describe_conclusion
 from hypergolic.prompts.blocks import PromptBlock
-from hypergolic.prompts.store import load_prompt_blocks, save_prompt_blocks
+from hypergolic.prompts.store import aload_prompt_blocks, asave_prompt_blocks
 from hypergolic.sandbox.model.egress import EgressMode
 from hypergolic.schemas import Session
-from hypergolic.skills import activation_rows
 from hypergolic.workflows.resolver import get_session_workflow, get_workflow
 
 logger = logging.getLogger(__name__)
 
-_GENERALIST_MD = Path(__file__).resolve().parent.parent / "contrib" / "prompts" / "roles" / "generalist.md"
-DEFAULT_SYSTEM_PROMPT = _GENERALIST_MD.read_text()
+_BASE_MD = Path(__file__).resolve().parent.parent / "contrib" / "prompts" / "base.md"
+DEFAULT_SYSTEM_PROMPT = _BASE_MD.read_text()
+
+_CONCLUDE_INSTRUCTION = (
+    "End every turn by running `conclude @- <<'EOF'` (YAML or JSON); "
+    "your parent receives only what you pass"
+)
 
 
+def _conclude_instruction(role_id: str) -> str:
+    return _CONCLUDE_INSTRUCTION + "\n" + describe_conclusion(role_conclusion_schema(role_id))
+
+
+def _landing_rule(session: Session) -> str:
+    base = visible_base(session) or "<your base branch>"
+    target = f"`git push origin HEAD:{base}`"
+    harness = harness_base_branch()
+    if harness:
+        target += f" in /app, `HEAD:{harness}` in /harness"
+    return (
+        f"- Commit your work, then land it with {target}\n"
+        "- Add one `-o description=<markdown line>` per line of what changed and why\n"
+        "- Never delete your branch"
+    )
 
 
 def _egress_summary(egress) -> str:
@@ -43,6 +65,7 @@ def _sandbox_context_lines(session: Session) -> list[str]:
         return []
 
     multi = len(sandbox.containers) > 1
+    mounted = [c.id for c in sandbox.containers if not c.skip_workspace_mount]
     noun = "containers" if multi else "container"
     lines = [
         f"Sandbox {sandbox.id}: {noun} {', '.join(sandbox.container_ids)}; "
@@ -51,13 +74,16 @@ def _sandbox_context_lines(session: Session) -> list[str]:
     mounts = []
     for c in sandbox.containers:
         for m in c.host_mounts:
+            if not m.is_available():
+                continue
             scope = f" ({c.id})" if multi else ""
             mode = "ro" if m.read_only else "rw"
             mounts.append(f"host {m.source} {mode} {m.target}{scope}")
     if mounts:
         lines.append("Extra mounts: " + "; ".join(mounts))
-    if multi:
-        lines.append("Worktree at /app is one shared tree across containers")
+    if len(mounted) > 1:
+        scope = "" if len(mounted) == len(sandbox.containers) else f" ({', '.join(mounted)})"
+        lines.append(f"Workspace at /app is one shared tree across containers{scope}")
     return lines
 
 
@@ -111,9 +137,7 @@ def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
     blocks: list[PromptBlock] = []
     app = get_app()
 
-    base_role = app.get_role("generalist")
-    base_content = resolve_prompt(base_role, app) if base_role else None
-    base_prompt = app.resolve_system_prompt(base_content or DEFAULT_SYSTEM_PROMPT)
+    base_prompt = app.resolve_system_prompt(DEFAULT_SYSTEM_PROMPT)
     if base_prompt is not None:
         blocks.append(PromptBlock(source="Base prompt", text=base_prompt))
 
@@ -121,15 +145,13 @@ def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
         if text.strip():
             blocks.append(PromptBlock(source="User guidance", text=text))
 
-    if session.role != "generalist":
-        role = app.get_role(session.role)
-        if role:
-            role_content = resolve_prompt(role, app)
-            if role_content:
-                blocks.append(PromptBlock(
-                    source=f"Role prompt ({session.role})",
-                    text=role_content,
-                ))
+    role = app.get_role(session.role)
+    role_content = resolve_prompt(role, app) if role else None
+    if role_content:
+        blocks.append(PromptBlock(
+            source=f"Role prompt ({session.role})",
+            text=role_content,
+        ))
 
     model = app.find_model(session.model)
     model_prompt = resolve_prompt(model, app) if model else None
@@ -150,46 +172,31 @@ def _build_frozen_blocks(session: Session) -> list[PromptBlock]:
         blocks.append(context)
 
     if session.dispatch_prompt:
-        blocks.append(PromptBlock(source="Dispatch context", text=session.dispatch_prompt))
+        text = session.dispatch_prompt
+        from hypergolic.commands.registry import session_commands
+
+        if "land" in session_commands(session):
+            text = text.rstrip() + "\n" + _landing_rule(session)
+        blocks.append(PromptBlock(source="Dispatch context", text=text))
+
+    if session.is_dispatched():
+        blocks.append(PromptBlock(source="Conclude instruction", text=_conclude_instruction(session.role)))
 
     return blocks
 
 
 async def frozen_prompt_blocks(session: Session, *, persist: bool) -> list[PromptBlock]:
-    stored = await asyncio.to_thread(load_prompt_blocks, session.id)
+    stored = await aload_prompt_blocks(session.id)
     if stored is not None:
         return stored
     blocks = await asyncio.to_thread(_build_frozen_blocks, session)
     if persist:
-        await asyncio.to_thread(save_prompt_blocks, session.id, blocks)
-    return blocks
-
-
-def _build_activated_skills_block(session: Session) -> PromptBlock | None:
-    skills = activation_rows.skill_ids(session.id)
-    if not skills:
-        return None
-    return PromptBlock(
-        source="Activated skills",
-        text=(
-            "# Activated Skills\n"
-            f"Activated earlier this session: {', '.join(skills)}. Their guidance "
-            "is not in your context if the turn that loaded it has been compacted; "
-            "`activate_skill <id>` reloads it when the work calls for it.\n"
-        ),
-    )
-
-
-def _build_live_blocks(session: Session) -> list[PromptBlock]:
-    blocks = _build_workflow_prompt_blocks(session)
-    skills = _build_activated_skills_block(session)
-    if skills:
-        blocks.append(skills)
+        await asave_prompt_blocks(session.id, blocks)
     return blocks
 
 
 async def live_prompt_blocks(session: Session) -> list[PromptBlock]:
-    return await asyncio.to_thread(_build_live_blocks, session)
+    return await asyncio.to_thread(_build_workflow_prompt_blocks, session)
 
 
 async def build_prompt_blocks(session: Session) -> list[PromptBlock]:

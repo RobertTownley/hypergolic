@@ -3,7 +3,7 @@ import { ChevronRightIcon, LightbulbIcon } from "lucide-react";
 import { Chip, MessageMeta } from "@/shared/components";
 import { useAppSelector } from "@/store";
 import { selectLedgerMode } from "@/store/uiSlice";
-import { RoleOutput } from "@/chat/RoleOutput";
+import { MarkdownContent } from "@/chat/MarkdownContent";
 import { useOptionalLedgerContext } from "../LedgerContext";
 import { estimateTokens, formatTokenCount } from "../callPreview";
 import { formatTimestamp } from "@/utils/formatTimestamp";
@@ -113,12 +113,7 @@ export const Turn = memo(function Turn({
       {text.length > 0 && (
         <div data-agent-prose className={cx(styles.prose, isError && styles.errorProse)}>
           {text.map((t, i) => (
-            <RoleOutput
-              key={`text-${i}`}
-              text={t}
-              spec={ledger?.roleOutput}
-              onQuickReply={ledger?.onQuickReply}
-            />
+            <MarkdownContent key={`text-${i}`} text={t} />
           ))}
         </div>
       )}

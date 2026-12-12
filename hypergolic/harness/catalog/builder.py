@@ -17,6 +17,7 @@ from hypergolic.harness.catalog.collect.prompts import add_prompts
 from hypergolic.harness.catalog.collect.roles import add_role
 from hypergolic.harness.catalog.collect.skills import add_skills
 from hypergolic.harness.catalog.collect.tools import add_tools
+from hypergolic.harness.catalog.collect.watchers import add_watchers
 from hypergolic.harness.catalog.collect.workflows import add_workflows
 from hypergolic.harness.catalog.graph import Graph
 from hypergolic.harness.catalog.schemas import BuildingBlock
@@ -37,6 +38,7 @@ def build_catalog(app: App) -> list[BuildingBlock]:
         ("app skills", lambda: add_skills(graph, app.skills, "app")),
         ("app workflows", lambda: add_workflows(graph, unique_workflows(all_workflows(app)), "app")),
         ("app tools", lambda: add_tools(graph, app.tools, "app")),
+        ("app watchers", lambda: add_watchers(graph, app.watchers, "app")),
     ]
     for label, step in steps:
         try:

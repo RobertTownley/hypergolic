@@ -8,7 +8,7 @@ from typing import Any, cast
 from anthropic.types import MessageParam, ToolResultBlockParam, ToolUseBlock
 from anthropic.types.message import Message
 
-from hypergolic.git.worktree_lifecycle import WorktreeUnavailableError, wait_for_ready
+from hypergolic.git.workspace_lifecycle import WorkspaceUnavailableError, wait_for_ready
 from hypergolic.harness.bridge import invoke_tool, run_tool_call_validation
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
@@ -38,6 +38,7 @@ from hypergolic.tools.guaranteed_output import append_pending
 from hypergolic.tools.output_shaping import shape_tool_output
 from hypergolic.tools.tokens import count_result_tokens
 from hypergolic.tools.truncation import result_block, truncate_tool_output
+from hypergolic.watchers.service import run_after_tool_hooks
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ _DELEGATE = "DELEGATE"
 @dataclass
 class ToolUseResult:
     message: MessageParam
+    context_mutated: bool = False
 
 
 def _approval_presentation(
@@ -141,17 +143,13 @@ async def _run_single_tool(
         except Exception as e:
             return result_block(content.id, ToolResult.text(f"Invalid tool input: {e}", is_error=True))
 
-    if tool.requires_worktree:
-        try:
-            await wait_for_ready(session.id)
-        except WorktreeUnavailableError as err:
-            return result_block(
-                content.id,
-                ToolResult.text(
-                    f"Tool '{content.name}' requires a ready worktree, but it is unavailable: {err}",
-                    is_error=True,
-                ),
-            )
+    try:
+        await wait_for_ready(session.id)
+    except WorkspaceUnavailableError as err:
+        return result_block(
+            content.id,
+            ToolResult.text(f"The session workspace is unavailable: {err}", is_error=True),
+        )
 
     ctx = ToolContext(
         session=session, broadcast=broadcast, tool_id=tool.id,
@@ -211,6 +209,7 @@ async def _run_single_tool(
         approved_annotations = response.annotations
 
     output = await _execute_tool(tool, parsed_input, ctx)
+    await run_after_tool_hooks((tool.id,), parsed_input, output, ctx)
     inv.exit_code = output.exit_code
     inv.stdout_size = output.stdout_size if output.stdout_size is not None else output.total_text_chars()
     inv.stderr_size = output.stderr_size or 0

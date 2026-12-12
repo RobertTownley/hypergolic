@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from hypergolic.gates.model import (
+    Check,
     Gate,
+    Parallel,
     SandboxRepo,
     default_gates,
     default_harness_gates,
@@ -17,20 +20,54 @@ if TYPE_CHECKING:
     from hypergolic.harness.project import Project
 
 
-def gates_for(app: App, project: Project, repo: SandboxRepo) -> list[Gate]:
+def gates_for(
+    app: App, project: Project, repo: SandboxRepo, touched: Sequence[str] = (),
+) -> list[Gate]:
     """The ordered pipeline for a push to *repo*.
 
     /app reads the project's ``merge_gates``; /harness reads the app-level
-    pipeline only, so no project's laxity ungates config edits.
+    pipeline only, so no project's laxity ungates config edits. An /app push
+    that *touched* the project's extension directory also runs the harness
+    pipeline, minus its ``Check`` gates, because that directory is harness
+    config and checks run in the /harness sandbox.
     """
     if repo is SandboxRepo.HARNESS:
-        declared: list[Gate] | None = app.harness_merge_gates
-        if declared is None:
-            return pipeline_for(default_harness_gates(), repo)
-        scoped = [
-            g.model_copy(update={"repo": frozenset({repo})}) if g.repo is None else g
-            for g in declared
-        ]
-        return pipeline_for(scoped, repo)
+        return _harness_pipeline(app)
     declared = project.merge_gates
-    return pipeline_for(declared if declared is not None else default_gates(), repo)
+    gates = pipeline_for(declared if declared is not None else default_gates(), repo)
+    if touched and _touches_extension(project, touched):
+        present = [_rescope_to_app(g) for g in gates]
+        escalated = [_rescope_to_app(g) for g in _harness_pipeline(app)]
+        gates += [g for g in escalated if g is not None and g not in present]
+    return gates
+
+
+def _harness_pipeline(app: App) -> list[Gate]:
+    declared: list[Gate] | None = app.harness_merge_gates
+    if declared is None:
+        return pipeline_for(default_harness_gates(), SandboxRepo.HARNESS)
+    scoped = [
+        g.model_copy(update={"repo": frozenset({SandboxRepo.HARNESS})}) if g.repo is None else g
+        for g in declared
+    ]
+    return pipeline_for(scoped, SandboxRepo.HARNESS)
+
+
+def _touches_extension(project: Project, touched: Sequence[str]) -> bool:
+    root = project.extension_dir
+    if root is None:
+        return False
+    prefix = root.rstrip("/") + "/"
+    return any(path == root or path.startswith(prefix) for path in touched)
+
+
+def _rescope_to_app(gate: Gate) -> Gate | None:
+    app_only = frozenset({SandboxRepo.APP})
+    if isinstance(gate, Check):
+        return None
+    if isinstance(gate, Parallel):
+        kids = [c.model_copy(update={"repo": app_only}) for c in gate.gates if not isinstance(c, Check)]
+        if not kids:
+            return None
+        return kids[0] if len(kids) == 1 else Parallel(*kids, repo=app_only)
+    return gate.model_copy(update={"repo": app_only})

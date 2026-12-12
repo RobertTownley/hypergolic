@@ -20,7 +20,7 @@ describe("SourceToggle", () => {
 
 describe("SandboxSelect", () => {
   const options = [
-    { value: "worktree", label: "Project worktree" },
+    { value: "workspace", label: "Project workspace" },
     { value: "uv-cache", label: "uv-cache" },
   ];
 
@@ -36,7 +36,7 @@ describe("SandboxSelect", () => {
 
   it("opens and reports the chosen value", () => {
     const onChange = vi.fn();
-    render(<SandboxSelect options={options} value="worktree" onChange={onChange} />);
+    render(<SandboxSelect options={options} value="workspace" onChange={onChange} />);
 
     fireEvent.click(screen.getByRole("button"));
     fireEvent.click(screen.getByRole("option", { name: "uv-cache" }));

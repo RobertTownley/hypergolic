@@ -1,4 +1,8 @@
 from enum import StrEnum
+from typing import Literal
+
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+EFFORT_LEVELS: tuple[Effort, ...] = ("low", "medium", "high", "xhigh", "max")
 
 
 class SessionStatus(StrEnum):

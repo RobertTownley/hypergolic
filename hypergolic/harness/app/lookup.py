@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from hypergolic.harness.primitives.bundles import Role, Skill, Workflow
+from hypergolic.harness.primitives.watcher import AfterToolHook, Watcher
 from hypergolic.harness.project import Project
 
 
@@ -87,3 +88,26 @@ def find_skill(skill_id: str, app: _SkillSearchable) -> Skill | None:
         if found:
             return found
     return None
+
+
+class _WatcherSearchable(Protocol):
+    watchers: list[Watcher]
+    projects: list[Project]
+    _after_tool_hooks: dict[str, list[AfterToolHook]]
+
+
+def scoped_watchers(app: _WatcherSearchable, project: Project | None) -> dict[str, Watcher]:
+    by_id: dict[str, Watcher] = {w.id: w.model_copy(update={"origin": "app"}) for w in app.watchers}
+    if project is not None:
+        for w in project.watchers:
+            by_id[w.id] = w.model_copy(update={"origin": f"project:{project.id}"})
+    return by_id
+
+
+def after_tool_hooks_for(
+    app: _WatcherSearchable, project: Project | None, tool_id: str,
+) -> list[AfterToolHook]:
+    hooks = list(app._after_tool_hooks.get(tool_id, ()))
+    if project is not None:
+        hooks.extend(project._after_tool_hooks.get(tool_id, ()))
+    return hooks

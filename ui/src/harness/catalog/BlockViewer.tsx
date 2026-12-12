@@ -99,11 +99,7 @@ export function BlockViewer() {
   const block = useAppSelector(selectSelectedBlock);
   if (!block) {
     return (
-      <EmptyState icon={<BlocksIcon />} text="Select a building block" className={viewerStyles.emptyState}>
-        <span className={viewerStyles.emptyHint}>
-          Review prompts, roles, skills, tools, workflows, projects, and sandboxes — and attach any line to the conversation
-        </span>
-      </EmptyState>
+      <EmptyState icon={<BlocksIcon />} text="Select a building block" className={viewerStyles.emptyState} />
     );
   }
   return (

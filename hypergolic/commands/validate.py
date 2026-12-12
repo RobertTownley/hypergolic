@@ -14,12 +14,13 @@ collision rule a correctness requirement rather than a packaging detail.
 
 from __future__ import annotations
 
-from hypergolic.harness.primitives.tool import HOST, SANDBOX, Tool, domain_container
+from hypergolic.commands.tree import problems as tree_problems
+from hypergolic.harness.primitives.tool import Tool
 
 #: Names ``/tools/bin`` must never shadow: shell builtins and the utilities a
 #: non-interactive ``sh -c`` line is built out of. Deliberately does not include
 #: names a command legitimately replaces — ``git`` shadows shell git on purpose,
-#: because a worktree's git metadata lives on the host outside the mount.
+#: because a workspace's git metadata lives on the host outside the mount.
 RESERVED_NAMES = frozenset(
     {
         "[", "awk", "basename", "cat", "cd", "chmod", "cp", "cut", "dirname",
@@ -35,9 +36,7 @@ class CommandValidationError(Exception):
     """One or more command declarations cannot be materialized."""
 
 
-def validate_commands(
-    commands: list[Tool], *, known_containers: set[str] | None = None
-) -> list[str]:
+def validate_commands(commands: list[Tool]) -> list[str]:
     """Return every problem found. Empty means the set can be materialized."""
     problems: list[str] = []
 
@@ -67,6 +66,7 @@ def validate_commands(
                 f"in the relevance index and the agent has no way to know when to "
                 f"reach for it"
             )
+        problems.extend(tree_problems(command))
         if command.input_schema is not None:
             try:
                 command.input_schema.model_json_schema()
@@ -78,20 +78,11 @@ def validate_commands(
             except Exception as exc:
                 problems.append(f"command '{command.id}' output_schema is invalid: {exc}")
 
-        target = domain_container(command.domain)
-        if command.domain not in (HOST, SANDBOX) and target is None:
-            problems.append(f"command '{command.id}' has invalid domain '{command.domain}'")
-        elif target is not None and known_containers is not None and target not in known_containers:
-            problems.append(
-                f"command '{command.id}' targets container '{target}', which this "
-                f"session does not declare (has: {sorted(known_containers) or 'none'})"
-            )
-
     return problems
 
 
-def assert_valid(commands: list[Tool], *, known_containers: set[str] | None = None) -> None:
-    problems = validate_commands(commands, known_containers=known_containers)
+def assert_valid(commands: list[Tool]) -> None:
+    problems = validate_commands(commands)
     if problems:
         raise CommandValidationError(
             "Tool declarations cannot be materialized:\n"

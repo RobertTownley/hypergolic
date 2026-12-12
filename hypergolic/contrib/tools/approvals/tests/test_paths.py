@@ -1,7 +1,7 @@
 """Tests for hypergolic/contrib/tools/approvals/paths.py.
 
 The only live consumer is ``decide_read`` (via the dispatch tool), so these
-cover the read-approval surface, worktree scoping, and the hypergolic-source
+cover the read-approval surface, workspace scoping, and the hypergolic-source
 readonly allowlist.
 """
 

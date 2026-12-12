@@ -46,6 +46,8 @@ app.use_defaults()
 #               pricing=Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30)),
 #     ],
 #     default_model="sonnet",
+#     default_role="generalist",
+#     default_project="my_project",
 #     utility_model="sonnet",
 # )
 

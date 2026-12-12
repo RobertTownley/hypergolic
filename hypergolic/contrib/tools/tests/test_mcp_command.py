@@ -269,13 +269,13 @@ async def test_an_unconnected_server_says_how_to_fix_it(ctx):
 
 @pytest.mark.parametrize("action", ["schema", "exec", "activate"])
 async def test_an_unknown_server_lists_the_configured_ones_with_descriptions(ctx, action):
-    manager = _manager(available={"gateway": (MCPServerConfig(description="Slack threads"), "user")})
+    manager = _manager(available={"gateway": (MCPServerConfig(description="Chat threads"), "user")})
     manager.connect = AsyncMock(side_effect=RuntimeError("not found in configuration"))
-    result = await _run(McpInput(action=action, server="slack", tool="t"), ctx, manager)
+    result = await _run(McpInput(action=action, server="chat", tool="t"), ctx, manager)
     assert result.exit_code != 0
-    assert "No server 'slack'" in result.stderr
-    assert "gateway: Slack threads" in result.stderr
-    assert "mcp activate slack" not in result.stderr
+    assert "No server 'chat'" in result.stderr
+    assert "gateway: Chat threads" in result.stderr
+    assert "mcp activate chat" not in result.stderr
 
 
 async def test_an_unknown_tool_lists_the_ones_that_exist(ctx):

@@ -91,29 +91,29 @@ def test_unknown_flag_is_a_usage_error_not_a_positional():
 
 def test_host_single_arg_is_a_host_shell_line():
     out = parse(command_tool, ["git log | head"])
-    assert out.commands == ["git log | head"]
+    assert out.command == "git log | head"
 
 
 def test_host_many_args_are_an_exact_argv():
     out = parse(command_tool, ["sh", "-c", "a && b"])
-    assert out.commands == ["sh -c 'a && b'"]
+    assert out.command == "sh -c 'a && b'"
 
 
 def test_host_flags_after_command_belong_to_it():
     out = parse(command_tool, ["--cwd", "/tmp", "git", "merge", "--ff-only", "X"])
-    assert (out.commands, out.working_directory) == (["git merge --ff-only X"], "/tmp")
+    assert (out.command, out.working_directory) == ("git merge --ff-only X", "/tmp")
 
 
 def test_host_timeout_flag():
     out = parse(command_tool, ["--timeout", "300", "make", "build"])
-    assert (out.commands, out.timeout) == (["make build"], 300)
+    assert (out.command, out.timeout) == ("make build", 300)
 
 
 class _FinishInput(BaseModel):
     outcome: Literal["success", "failure", "suppressed"]
     conclusion: str
     merge_ready: bool = False
-    delete_worktree: bool = True
+    delete_workspace: bool = True
 
 
 _FINISH_TOOL = Tool(
@@ -125,17 +125,17 @@ _FINISH_TOOL = Tool(
         "outcome",
         joined="conclusion",
         bools={"merge_ready"},
-        negated={"keep_worktree"},
-        remap={"keep_worktree": "delete_worktree"},
+        negated={"keep_workspace"},
+        remap={"keep_workspace": "delete_workspace"},
     ),
     usage="finish <success|failure|suppressed> <conclusion...>",
 )
 
 
 def test_negated_flag_flips_default():
-    out = parse(_FINISH_TOOL, ["success", "--keep-worktree", "Shipped", "it"])
+    out = parse(_FINISH_TOOL, ["success", "--keep-workspace", "Shipped", "it"])
     assert (out.outcome, out.conclusion) == ("success", "Shipped it")
-    assert out.delete_worktree is False and out.merge_ready is False
+    assert out.delete_workspace is False and out.merge_ready is False
 
 
 def test_invalid_enum_value_is_a_usage_error():
@@ -300,3 +300,33 @@ def test_dispatch_override_flag_rejects_a_bad_value():
 def test_evaluate_role_prompt_flag():
     out = parse(_evaluate_tool(), ["fix", "it", "--role-prompt", "eval/reviewer.md"])
     assert out.role_prompt == "eval/reviewer.md" and out.prompt == "fix it"
+
+
+def test_evaluate_replay_flag_makes_prompt_optional():
+    out = parse(_evaluate_tool(), ["--replay", "D28T", "--model", "opus"])
+    assert out.replay == "D28T" and out.prompt is None and out.role is None and out.model_key == "opus"
+
+    with_role = parse(_evaluate_tool(), ["--replay", "D28T", "reviewer"])
+    assert with_role.replay == "D28T" and with_role.role.value == "reviewer" and with_role.prompt is None
+
+    with_override = parse(_evaluate_tool(), ["--replay", "D28T", "custom", "prompt"])
+    assert with_override.replay == "D28T" and with_override.prompt == "custom prompt"
+
+
+def test_evaluate_without_replay_still_requires_prompt():
+    with pytest.raises(UsageError):
+        parse(_evaluate_tool(), ["--model", "opus"])
+
+
+def test_dispatch_rejects_replay():
+    with pytest.raises(UsageError):
+        parse(_dispatch_tool(), ["--replay", "D28T", "fix"])
+
+
+def test_dispatch_and_evaluate_effort_flag():
+    out = parse(_dispatch_tool(), ["worker", "fix", "it", "--effort", "high"])
+    assert out.effort_level == "high"
+    ev = parse(_evaluate_tool(), ["reviewer", "check", "--effort", "low"])
+    assert ev.effort_level == "low"
+    with pytest.raises(UsageError):
+        parse(_dispatch_tool(), ["worker", "fix", "--effort", "turbo"])

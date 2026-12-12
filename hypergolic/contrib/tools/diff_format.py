@@ -1,12 +1,10 @@
-"""Shared policy for presenting branch diffs to agents token-efficiently.
+"""Shared policy for presenting branch diffs to agents.
 
-Inline a diff only when small, always exclude lock/generated files from
-the inline body (they stay visible in ``--stat``), and otherwise direct
-the agent to fetch what it needs with git in its own sandbox.
+Always inline the diff body while excluding lock/generated files (which
+stay visible in ``--stat``). When only excluded files changed, direct the
+agent to fetch the diff with git if it wants to inspect them.
 """
 from __future__ import annotations
-
-MAX_INLINE_DIFF_CHARS = 30_000
 
 #: Generated files excluded from inline diffs (still visible in the stat).
 EXCLUDED_PATHSPECS = (
@@ -23,22 +21,13 @@ EXCLUDED_NOTE = (
 
 
 def fetch_diff_instruction(
-    span: str, diff_is_empty: bool, pre_command: str | None = None,
+    span: str, pre_command: str | None = None,
 ) -> str:
-    """Tell the reading agent how to pull the diff itself.
-
-    ``pre_command`` prefixes a required setup step (e.g. fetching a ref from
-    the read-only host-repo mount into the reader's own clone).
-    """
-    reason = (
-        "Only lock/generated files changed, which are not inlined"
-        if diff_is_empty
-        else "Too large to inline"
-    )
+    """Tell the reading agent how to pull lockfile-only diffs itself."""
     command = f"git diff {span}"
     if pre_command:
         command = f"{pre_command} && {command}"
     return (
-        f"{reason}. Fetch the diff yourself: "
-        f"`{command}`, narrowed per file with `-- <path>`."
+        "Only lock/generated files changed, which are not inlined. "
+        f"Fetch the diff yourself: `{command}`, narrowed per file with `-- <path>`."
     )

@@ -19,7 +19,6 @@ const onConclude = vi.fn();
 
 function makePreview(overrides: Partial<ConcludePreview> = {}): ConcludePreview {
   return {
-    is_worktree_session: true,
     branch_has_unmerged_commits: false,
     unmerged_count: 0,
     ...overrides,
@@ -48,7 +47,7 @@ describe("ConcludeSessionModal", () => {
     onClose.mockReset();
     onConclude.mockReset();
     fetchConcludePreview.mockReset();
-    fetchConcludePreview.mockResolvedValue(makePreview({ is_worktree_session: false }));
+    fetchConcludePreview.mockResolvedValue(makePreview());
   });
 
   it("renders title and rating options with Neutral selected by default", async () => {
@@ -129,18 +128,18 @@ describe("ConcludeSessionModal", () => {
     await settlePreview();
   });
 
-  it("does not render teardown controls for non-worktree sessions", async () => {
-    fetchConcludePreview.mockResolvedValue(makePreview({ is_worktree_session: false }));
+  it("does not render teardown controls before the preview loads", async () => {
+    fetchConcludePreview.mockReturnValue(new Promise(() => {}));
     renderModal();
     await waitFor(() => expect(fetchConcludePreview).toHaveBeenCalledWith("s-1"));
-    expect(screen.queryByTestId("delete-worktree-checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("delete-workspace-checkbox")).not.toBeInTheDocument();
     expect(screen.queryByTestId("delete-branch-checkbox")).not.toBeInTheDocument();
   });
 
   it("renders teardown checkboxes (default on) and sends unchecked flags through onConclude", async () => {
     fetchConcludePreview.mockResolvedValue(makePreview());
     renderModal();
-    const wtBox = await screen.findByTestId<HTMLInputElement>("delete-worktree-checkbox");
+    const wtBox = await screen.findByTestId<HTMLInputElement>("delete-workspace-checkbox");
     const brBox = await screen.findByTestId<HTMLInputElement>("delete-branch-checkbox");
     expect(wtBox.checked).toBe(true);
     expect(brBox.checked).toBe(true);

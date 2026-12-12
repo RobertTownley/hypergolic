@@ -16,3 +16,7 @@ EvalBehaviorFn = Callable[[ApprovalContext], Awaitable[EvalBehavior]]
 
 async def always_conduct(_ctx: ApprovalContext) -> EvalBehavior:
     return EvalBehavior.CONDUCT
+
+
+async def always_execute(_ctx: ApprovalContext) -> EvalBehavior:
+    return EvalBehavior.EXECUTE

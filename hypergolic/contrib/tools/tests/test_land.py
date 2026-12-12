@@ -41,7 +41,7 @@ def _git(returncode: int = 0, stdout: str = "", stderr: str = "") -> GitResult:
 
 @pytest.fixture
 def env(monkeypatch):
-    project = SimpleNamespace(id="proj", land_mode="squash", on_stale_base="regate")
+    project = SimpleNamespace(id="proj", land_mode="squash", on_stale_base="regate", extension_dir=None)
     session = build_session(sid="L1", project_id="proj", project_path=str(HOST))
     slot = RepoSlot(
         repo="app", workdir="/app", host_repo=HOST, base_branch="main",
@@ -470,3 +470,27 @@ async def test_a_failed_archive_keeps_the_candidate_ref(env):
     env.git.side_effect = git
     await _land(env)
     assert _ref_updates(env) == [("update-ref", ARCHIVE, CANDIDATE)]
+
+
+async def test_conducted_child_of_another_project_lands_into_its_host_pin(env, monkeypatch):
+    pin = "pin/8bbfe42724c4-abc123"
+    env.session.parent_id, env.session.conducted_by, env.session.base_branch = "P", "P", pin
+    env.branches[pin] = BASE
+    eval_branch = AsyncMock()
+    patch_land(monkeypatch, {"set_eval_branch": eval_branch})
+
+    result = await _land(env, branch="webhook-retries")
+
+    assert result.exit_code == 0, _out(result)
+    assert env.advance.await_args.kwargs["base_branch"] == pin
+    eval_branch.assert_awaited_once_with("L1", "webhook-retries", CANDIDATE)
+
+
+async def test_conducted_child_without_a_pin_never_lands_on_a_host_branch(env):
+    env.session.parent_id, env.session.conducted_by, env.session.base_branch = "P", "P", "main"
+
+    result = await _land(env, branch="webhook-retries")
+
+    assert result.exit_code == 1 and "cannot land onto `webhook-retries`" in result.stderr
+    assert "pin" not in result.stderr and "simulat" not in result.stderr
+    env.advance.assert_not_awaited()

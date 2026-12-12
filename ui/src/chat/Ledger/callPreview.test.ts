@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formOf, inputText, outputOf, headlineOf, previewOf, firstLines, estimateTokens, formatTokenCount, outputTokensOf, proseShimOf, partialCommand, splitStderr, skillActivationOf } from "./callPreview";
+import { formOf, inputText, outputOf, headlineOf, previewOf, firstLines, estimateTokens, formatTokenCount, outputTokensOf, proseShimOf, partialCommand, partialCommandPreview, splitStderr, skillActivationOf } from "./callPreview";
 import type { ContentBlock } from "@/types/api";
 
 describe("inputText", () => {
@@ -193,5 +193,21 @@ describe("partialCommand", () => {
 
   it("decodes no more than the limit", () => {
     expect(partialCommand(`{"command": "${"x".repeat(50)}`, 10)).toHaveLength(10);
+  });
+});
+
+describe("partialCommandPreview", () => {
+  it("flags truncation and scales estimated tokens when JSON exceeds the limit", () => {
+    const chunk = "hello world ";
+    const preview = partialCommandPreview(`{"command": "${chunk.repeat(40)}`, 60);
+    expect(preview.text).toHaveLength(60);
+    expect(preview.truncated).toBe(true);
+    expect(preview.estimatedTokens).toBeGreaterThan(estimateTokens(preview.text) * 4);
+  });
+
+  it("does not flag truncation when the string ends at the limit or on an incomplete escape", () => {
+    expect(partialCommandPreview('{"command": "0123456789", "container": "dev"}', 10).truncated).toBe(false);
+    expect(partialCommandPreview('{"command": "0123456789', 10).truncated).toBe(false);
+    expect(partialCommandPreview('{"command": "a\\', 10).truncated).toBe(false);
   });
 });

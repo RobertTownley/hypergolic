@@ -22,7 +22,6 @@ from hypergolic.aws_sso import (
 )
 from hypergolic.config.models import resolve_model
 from hypergolic.enums import SessionStatus
-from hypergolic.harness.app.state import role_output_format
 from hypergolic.messages.block_guards import iter_content_blocks
 from hypergolic.messages.conversation.interrupts import (
     _extract_partial_text,
@@ -71,8 +70,15 @@ def _provider_error_type(exc: APIStatusError) -> str | None:
     return error_type if isinstance(error_type, str) else None
 
 
+def _is_gateway_403(exc: APIStatusError) -> bool:
+    # Proxy/gateway RBAC denials (e.g. Envoy during VPN reconnect) return 403
+    # without a provider JSON error payload; real Anthropic permission errors
+    # carry `error.type == "permission_error"`.
+    return exc.status_code == 403 and _provider_error_type(exc) is None
+
+
 def _is_retryable_status(exc: APIStatusError) -> bool:
-    if exc.status_code in (429, 500, 502, 503, 504, 529):
+    if exc.status_code in (429, 500, 502, 503, 504, 529) or _is_gateway_403(exc):
         return True
     return _provider_error_type(exc) in RETRYABLE_PROVIDER_ERROR_TYPES
 
@@ -151,7 +157,6 @@ class _StreamRequest:
     check_cancelled: Callable[[], None]
     tool_display_names: dict[str, str] | None
     thinking_config: Any
-    output_format: dict[str, Any] | None = None
     streaming_started: bool = False
 
 
@@ -198,9 +203,11 @@ async def _stream_once(client: AsyncClient, req: _StreamRequest) -> Message:
     extra: dict[str, Any] = (
         {"thinking": req.thinking_config} if req.thinking_config is not None else {}
     )
-    if req.output_format is not None:
-        extra["output_config"] = {"format": req.output_format}
     spec = resolve_model(req.session.model)
+    if req.thinking_config is not None and (
+        output_config := spec.output_config(req.session.effort)
+    ) is not None:
+        extra["output_config"] = output_config
     model = spec.id
     attributes = {"session.id": req.session.id, "gen_ai.request.model": model}
     snapshot: Message | None = None
@@ -227,15 +234,6 @@ async def _stream_once(client: AsyncClient, req: _StreamRequest) -> Message:
                 session_id=req.session.id, text=partial_text
             )
         raise UserInterrupt(partial_text=partial_text) from None
-
-
-def _output_format(
-    role_id: str | None, *, is_child: bool = False
-) -> dict[str, Any] | None:
-    fmt = role_output_format(role_id, is_child=is_child)
-    if fmt is None:
-        return None
-    return {"type": "json_schema", "schema": fmt.to_json_schema()}
 
 
 def _drop_rejected_thinking(req: _StreamRequest, exc: BadRequestError) -> bool:
@@ -301,7 +299,6 @@ async def stream_response(
     req = _StreamRequest(
         session, prompt, tool_schemas, messages, broadcast, check_cancelled,
         tool_display_names, resolve_model(session.model).thinking_config(),
-        _output_format(session.role, is_child=session.is_dispatched()),
     )
     last_stream_error: Exception | None = None
 
@@ -322,11 +319,15 @@ async def stream_response(
                 raise
             last_stream_error = exc
             await _retry_status(req, attempt, exc)
+            if _is_gateway_403(exc):
+                # Drop pooled keep-alive connections bound to the pre-VPN route.
+                reset_client_cache()
+                client = provider.client()
         except sso_errors as exc:  # empty tuple (never matches) off-Bedrock
             if not (can_retry and await attempt_sso_login(sso_profile)):
                 raise actionable_sso_error(sso_profile) from exc
             reset_client_cache()
-            client = _provider(session).client()
+            client = provider.client()
 
     assert last_stream_error is not None
     raise last_stream_error

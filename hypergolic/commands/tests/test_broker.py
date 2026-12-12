@@ -1,21 +1,26 @@
+import io
 import json
-from typing import Any, TypedDict
+from typing import Annotated, Any, TypedDict
 
 import pytest
+from PIL import Image
 from starlette.testclient import TestClient
 
 from hypergolic.api import app
 from hypergolic.commands import approval_bus
 from hypergolic.commands.broker.parsing import fill_stdin
-from hypergolic.commands.broker.stream import EXIT_DENIED, EXIT_UNAVAILABLE, EXIT_USAGE
+from hypergolic.commands.broker.stream import EXIT_DENIED, EXIT_USAGE
 from hypergolic.db.models import DBToolApproval
 from hypergolic.harness.primitives.approval import (
     ApprovalContext,
+    ApprovalDecision,
     ToolApprovalDecision,
     always,
 )
+from hypergolic.harness.primitives.flags import Positional
 from hypergolic.harness.primitives.results import CommandResult, InputSchema, ToolResult
-from hypergolic.harness.primitives.tool import SANDBOX, Tool, container_domain
+from hypergolic.harness.primitives.tool import Tool
+from hypergolic.harness.primitives.tool_group import ToolGroup
 from hypergolic.json_types import JsonObject
 from hypergolic.sandbox import exec_env
 from hypergolic.tools.handlers import ApprovalResponse
@@ -49,10 +54,14 @@ def _clean_registries():
     exec_env.EXEC_REGISTRY.clear()
     exec_env._SESSION_TOKENS.clear()
     exec_env._TOKEN_SESSIONS.clear()
+    exec_env._EXEC_IMAGES.clear()
+    exec_env._EXEC_IMAGES_DROPPED.clear()
     yield
     exec_env.EXEC_REGISTRY.clear()
     exec_env._SESSION_TOKENS.clear()
     exec_env._TOKEN_SESSIONS.clear()
+    exec_env._EXEC_IMAGES.clear()
+    exec_env._EXEC_IMAGES_DROPPED.clear()
 
 
 @pytest.fixture
@@ -306,32 +315,6 @@ def test_timeout_is_suspended_for_the_life_of_the_invocation(commands, authorize
     assert not exec_env.is_timeout_suspended(exec_id)
 
 
-def test_a_container_domain_command_is_refused_because_it_is_not_routed(commands):
-    session_id = make_session(sid="s-1")
-    commands["echo"] = echo_command(domain=container_domain("dev"))
-    token = exec_env.session_token(session_id)
-    exec_id = exec_env.register_exec(session_id, "echo hi", container="dev")
-    response = invoke(token=token, exec_id=exec_id, argv=["hi"])
-    assert exited(response) == EXIT_UNAVAILABLE
-    assert "does not route" in streamed(response, "stderr")
-
-
-def test_only_host_commands_are_routed_today(commands):
-    session_id = make_session(sid="s-1")
-    commands["echo"] = echo_command(domain=container_domain("db"))
-    token = exec_env.session_token(session_id)
-    exec_id = exec_env.register_exec(session_id, "echo hi", container="dev")
-    assert exited(invoke(token=token, exec_id=exec_id, argv=["hi"])) == EXIT_UNAVAILABLE
-
-
-def test_a_sandbox_domain_command_is_refused_for_the_same_reason(commands):
-    session_id = make_session(sid="s-1")
-    commands["echo"] = echo_command(domain=SANDBOX)
-    token = exec_env.session_token(session_id)
-    exec_id = exec_env.register_exec(session_id, "echo hi", container="dev")
-    assert exited(invoke(token=token, exec_id=exec_id, argv=["hi"])) == EXIT_UNAVAILABLE
-
-
 def test_a_pinned_session_resolves_commands_against_its_pinned_app(monkeypatch):
     """Broker commands (activate_skill, apropos, harness tools) must see the
     session's pinned harness, not the live one, or an eval's "before" child
@@ -402,3 +385,126 @@ def test_a_usage_error_is_still_an_invocation(commands, invocation_rows):
     invoke(token=token, exec_id=exec_id, argv=[])
     [row] = invocation_rows.by_id.values()
     assert (row.status, row.exit_code, row.params) == ("error", EXIT_USAGE, {"argv": []})
+
+
+def gh_group(view_approval: ApprovalDecision = "ALLOW") -> ToolGroup:
+    class ViewInput(InputSchema):
+        number: Annotated[int, Positional()]
+
+    async def view(inp, _ctx):
+        return CommandResult(stdout=f"pr {inp.number}\n")
+
+    return ToolGroup(
+        id="gh",
+        description="GitHub",
+        approval="REQUIRE_APPROVAL",
+        children=[
+            ToolGroup(id="pr", description="Pull requests", children=[
+                Tool(id="view", name="View", description="Read a PR", input_schema=ViewInput,
+                     approval=always(view_approval), run=view),
+                Tool(id="create", name="Create", description="Open a PR",
+                     approval=always("DENY", "Open PRs with pull_request")),
+            ]),
+        ],
+    )
+
+
+def test_a_group_routes_to_the_leaf_and_uses_its_approval(commands, authorized_session, invocation_rows):
+    _session_id, token, exec_id = authorized_session()
+    commands["gh"] = gh_group()
+    response = invoke(command="gh", token=token, exec_id=exec_id, argv=["pr", "view", "12"])
+    assert exited(response) == 0
+    assert streamed(response, "stdout") == "pr 12\n"
+    [row] = invocation_rows.by_id.values()
+    assert row.tool_name == "gh.pr.view"
+
+
+def test_a_denied_leaf_explains_where_to_go(commands, authorized_session):
+    _session_id, token, exec_id = authorized_session()
+    commands["gh"] = gh_group()
+    response = invoke(command="gh", token=token, exec_id=exec_id, argv=["pr", "create"])
+    assert exited(response) == EXIT_DENIED
+    assert "Open PRs with pull_request" in streamed(response, "stderr")
+
+
+def test_an_unknown_subcommand_lists_the_choices_and_is_recorded(commands, authorized_session, invocation_rows):
+    _session_id, token, exec_id = authorized_session()
+    commands["gh"] = gh_group()
+    response = invoke(command="gh", token=token, exec_id=exec_id, argv=["pr", "veiw", "12"])
+    assert exited(response) == EXIT_USAGE
+    assert "Did you mean `view`?" in streamed(response, "stderr")
+    [row] = invocation_rows.by_id.values()
+    assert (row.tool_name, row.status, row.exit_code) == ("gh", "error", EXIT_USAGE)
+
+
+def test_leaf_usage_errors_name_the_typed_path(commands, authorized_session):
+    _session_id, token, exec_id = authorized_session()
+    commands["gh"] = gh_group()
+    response = invoke(command="gh", token=token, exec_id=exec_id, argv=["pr", "view", "--nope"])
+    assert exited(response) == EXIT_USAGE
+    assert streamed(response, "stderr").startswith("gh pr view: unknown flag `--nope`")
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        (["pr"], "# gh pr"),
+        (["pr", "--help"], "# gh pr"),
+        (["pr", "view", "--help"], "# gh pr view"),
+        (["pr", "view", "5", "--help"], "# gh pr view"),
+    ],
+)
+def test_help_at_any_depth_prints_that_level(commands, authorized_session, argv, expected):
+    _session_id, token, exec_id = authorized_session()
+    commands["gh"] = gh_group()
+    response = invoke(command="gh", token=token, exec_id=exec_id, argv=argv)
+    assert exited(response) == 0
+    assert streamed(response, "stdout").startswith(expected)
+
+
+def test_a_group_approval_card_shows_what_was_typed(commands, authorized_session):
+    seen: list[JsonObject] = []
+
+    async def callback(request):
+        seen.append(request.tool_input)
+        return ApprovalResponse(approved=True)
+
+    async def broadcast(_event):
+        return None
+
+    session_id, token, exec_id = authorized_session()
+    commands["gh"] = gh_group(view_approval="REQUIRE_APPROVAL")
+    approval_bus.register(session_id, callback, broadcast)
+    try:
+        response = invoke(command="gh", token=token, exec_id=exec_id, argv=["pr", "view", "12"])
+    finally:
+        approval_bus.unregister(session_id)
+    assert exited(response) == 0
+    assert seen[0]["invocation"] == "gh pr view 12"
+
+
+def test_help_for_a_denied_leaf_shows_usage_and_the_reason(commands, authorized_session):
+    _session_id, token, exec_id = authorized_session()
+    commands["gh"] = gh_group()
+    response = invoke(command="gh", token=token, exec_id=exec_id, argv=["pr", "create", "--help"])
+    text = streamed(response, "stdout")
+    assert "gh pr create" in text
+    assert "always denied \u2014 Open PRs with pull_request" in text
+    assert "Documentation only" not in text
+
+
+def test_broker_attaches_returned_images_to_in_flight_exec(commands, authorized_session):
+    buf = io.BytesIO()
+    Image.new("RGB", (4, 4), (0, 128, 255)).save(buf, format="PNG")
+    png = buf.getvalue()
+
+    async def render(inp, _ctx):
+        return ToolResult.image(png, "image/png", text=f"rendered {inp.text}\n")
+
+    _session_id, token, exec_id = authorized_session(echo_command(run=render))
+    response = invoke(token=token, exec_id=exec_id, argv=["scene"])
+    assert exited(response) == 0
+    assert streamed(response, "stdout") == "rendered scene\n"
+    attached = exec_env.pop_exec_images(exec_id)
+    assert len(attached) == 1
+    assert attached[0]["type"] == "image"

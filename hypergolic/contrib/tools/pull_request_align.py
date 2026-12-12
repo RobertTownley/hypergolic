@@ -22,7 +22,7 @@ def _resolve_body(inp, session) -> str | None:
         return None
     path = inp.body_file
     if path.startswith("/app/"):
-        path = str(Path(session.worktree_path) / path[len("/app/"):])
+        path = str(Path(session.workspace_path) / path[len("/app/"):])
     try:
         inp.body = Path(path).read_text()
     except OSError as exc:

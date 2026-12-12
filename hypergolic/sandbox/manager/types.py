@@ -1,9 +1,9 @@
 """Shared sandbox types and errors."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TypedDict
 
-from hypergolic.json_types import JsonValue
+from hypergolic.json_types import JsonObject, JsonValue
 
 
 class SandboxUnavailableError(Exception):
@@ -38,6 +38,8 @@ class ExecResult:
     stdout: str
     stderr: str
     returncode: int
+    images: list[JsonObject] = field(default_factory=list)
+    dropped_images: int = 0
 
 
 class ComposeVolume(TypedDict, total=False):

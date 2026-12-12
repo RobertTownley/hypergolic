@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from typing import Any
@@ -19,7 +20,6 @@ from hypergolic.contrib.tools.mcp_command.parse import (
     _align_to_schema,
 )
 from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision
-from hypergolic.harness.primitives.eval_behavior import EvalBehavior
 from hypergolic.harness.primitives.results import CommandResult
 from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.json_types import JsonObject
@@ -70,13 +70,6 @@ def approve_mcp(ctx: ApprovalContext) -> ToolApprovalDecision:
     return resolve_mcp_policy(
         inp.server or "", inp.tool or "", _aligned_arguments(inp), ctx.session
     )
-
-
-async def mcp_eval_behavior(ctx: ApprovalContext) -> EvalBehavior:
-    inp = ctx.input
-    if isinstance(inp, McpInput) and inp.action == "exec":
-        return EvalBehavior.CONDUCT
-    return EvalBehavior.EXECUTE
 
 
 def _server_rows(project_path: str | None, enabled: set[str]) -> list[JsonObject]:
@@ -152,7 +145,7 @@ async def run_mcp(inp: McpInput, ctx: ToolContext) -> CommandResult:
                 f"could not connect to '{server_name}': {describe_exception(exc)}\n"
             )
         set_enabled_servers(session_id, enabled | {server_name})
-        catalog.refresh_tools(ctx)
+        await asyncio.to_thread(catalog.refresh_tools, ctx)
         names = ", ".join(tool.name for tool in server.tools) or "none"
         return CommandResult(
             stdout=f"activated '{server_name}'. Tools: {names}\n",
@@ -161,7 +154,7 @@ async def run_mcp(inp: McpInput, ctx: ToolContext) -> CommandResult:
 
     if inp.action == "deactivate":
         set_enabled_servers(session_id, enabled - {server_name})
-        catalog.refresh_tools(ctx)
+        await asyncio.to_thread(catalog.refresh_tools, ctx)
         # Drop the connection too when nobody else is holding it: an agent that
         # deactivates to recover from a broken server expects the next
         # `activate` to dial afresh, not to hand back the same session.

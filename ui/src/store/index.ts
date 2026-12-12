@@ -10,6 +10,7 @@ import analyticsReducer from "./analyticsSlice";
 import reviewReducer from "./reviewSlice";
 import harnessReducer from "./harnessSlice";
 import catalogReducer from "./catalogSlice";
+import watchesReducer from "./watchesSlice";
 import { dedupeTracker } from "./dedupeThunk";
 import { focusListener } from "./focusListener";
 import { eventsListener } from "./eventsListener";
@@ -25,6 +26,7 @@ export const reducers = {
   review: reviewReducer,
   harness: harnessReducer,
   catalog: catalogReducer,
+  watches: watchesReducer,
 };
 
 export const store = configureStore({

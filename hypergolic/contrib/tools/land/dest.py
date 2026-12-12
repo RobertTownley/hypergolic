@@ -12,6 +12,7 @@ from hypergolic.git.integrate import advance_branch, checkout_blocker
 from hypergolic.git.parent_land import advance_parent, parent_tip, reset_child_onto
 from hypergolic.git.sandbox_integrate import reconcile_after_land
 from hypergolic.harness.primitives.tool import ToolContext
+from hypergolic.tools.eval_conduct import is_conducted
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ class Dest:
     blocker: Callable[[str, str], Awaitable[str | None]] | None = None
 
 
-def host_dest(ctx: ToolContext, project, slot, target: Target) -> Dest:
+def host_dest(ctx: ToolContext, project, slot, target: Target, branch: str) -> Dest:
     host = slot.host_repo
 
     async def advance(base_sha: str, candidate: str, lines: list[str]) -> tuple[bool, str]:
@@ -38,7 +39,12 @@ def host_dest(ctx: ToolContext, project, slot, target: Target) -> Dest:
             base_branch=slot.base_branch, old_base_sha=base_sha, new_commit=candidate, cwd=host,
         )
 
-    async def post(pushed_sha: str, _landed: str) -> None:
+    async def post(pushed_sha: str, landed: str) -> None:
+        if is_conducted(ctx.session):
+            try:
+                await set_eval_branch(ctx.session.id, branch, landed)
+            except Exception:
+                logger.warning("post-land eval source update failed", exc_info=True)
         await post_land(ctx.session, project, slot, pushed_sha)
 
     async def blocker(base_sha: str, candidate: str) -> str | None:
@@ -48,7 +54,8 @@ def host_dest(ctx: ToolContext, project, slot, target: Target) -> Dest:
 
     return Dest(
         advance=advance, tip=lambda: resolve_branch(host, slot.base_branch), post=post,
-        pull_hint=f"git pull origin {slot.base_branch}", blocker=blocker,
+        pull_hint="git pull" if is_conducted(ctx.session) else f"git pull origin {slot.base_branch}",
+        blocker=blocker,
     )
 
 
@@ -63,7 +70,7 @@ def parent_dest(ctx: ToolContext, project, parent, branch: str) -> Dest:
             await parent_tip(parent, project)
         except Exception:
             logger.warning("post-land parent checkpoint failed", exc_info=True)
-        if ctx.session.conducted_by:
+        if is_conducted(ctx.session):
             try:
                 await set_eval_branch(ctx.session.id, branch, landed)
             except Exception:
@@ -71,6 +78,7 @@ def parent_dest(ctx: ToolContext, project, parent, branch: str) -> Dest:
         try:
             await reset_child_onto(
                 ctx.session, project, pushed_sha=pushed_sha, new_tip=landed, branch=branch,
+                workdir=parent.workdir,
             )
         except Exception:
             logger.warning("post-land reconcile failed", exc_info=True)

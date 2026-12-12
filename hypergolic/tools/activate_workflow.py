@@ -4,6 +4,7 @@ from enum import Enum
 from pydantic import BaseModel
 
 from hypergolic.commands.argv import positional
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.json_types import JsonObject
@@ -73,5 +74,7 @@ def build_activate_workflow_command(workflow_ids: list[str]) -> Tool | None:
         input_schema=ActivateWorkflowInput,
         argv=positional("workflow_id"),
         usage="activate_workflow <workflow_id>",
+        approval="ALLOW",
         run=handle_activate_workflow,
+        eval_behavior=always_execute,
     )

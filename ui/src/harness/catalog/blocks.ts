@@ -1,13 +1,14 @@
 import type { BlockKind, BuildingBlock, CodeSelection } from "@/types/api";
 import type { SourceFilter } from "@/store/catalogSlice";
 
-export const KIND_ORDER: BlockKind[] = ["prompt", "role", "skill", "tool", "workflow", "project", "sandbox"];
+export const KIND_ORDER: BlockKind[] = ["prompt", "role", "skill", "tool", "watcher", "workflow", "project", "sandbox"];
 
 export const KIND_LABELS: Record<BlockKind, string> = {
   prompt: "Prompts",
   role: "Roles",
   skill: "Skills",
   tool: "Tools",
+  watcher: "Watchers",
   workflow: "Workflows",
   project: "Projects",
   sandbox: "Sandboxes",

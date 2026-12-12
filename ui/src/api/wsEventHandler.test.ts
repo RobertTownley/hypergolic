@@ -62,6 +62,35 @@ describe("wsEventHandler", () => {
       const deltaAction = findAction(calls, "messages/appendContentDelta");
       expect(deltaAction).toBeDefined();
       expect(deltaAction.payload.sessionId).toBe("s1");
+      expect(deltaAction.payload.receivedAt).toBeUndefined();
+    });
+
+    it("attaches a numeric receivedAt for input_json_delta events", () => {
+      const calls = dispatchEvents({
+        type: "content_block_delta",
+        role: "assistant",
+        session_id: "s1",
+        content: [{ type: "input_json_delta", index: 0, partial_json: '{"command":"ls"}' }],
+      });
+
+      const deltaAction = findAction(calls, "messages/appendContentDelta");
+      expect(deltaAction).toBeDefined();
+      expect(typeof deltaAction.payload.receivedAt).toBe("number");
+    });
+
+    it("dispatches stopContentBlock on content_block_stop", () => {
+      const calls = dispatchEvents({
+        type: "content_block_stop",
+        role: "assistant",
+        session_id: "s1",
+        content: [{ index: 2 }],
+      });
+
+      const stopAction = findAction(calls, "messages/stopContentBlock");
+      expect(stopAction).toBeDefined();
+      expect(stopAction.payload.sessionId).toBe("s1");
+      expect(stopAction.payload.index).toBe(2);
+      expect(typeof stopAction.payload.stoppedAt).toBe("number");
     });
 
     it.each<[string, WsEvent, string]>([
@@ -201,12 +230,12 @@ describe("wsEventHandler", () => {
       const calls = dispatchEvents({
         type: "conclude_error",
         session_id: "s1",
-        detail: "worktree has uncommitted changes",
+        detail: "workspace has uncommitted changes",
       });
 
       const action = findAction(calls, "sessions/setConcludeError");
       expect(action).toBeDefined();
-      expect(action.payload).toEqual({ sessionId: "s1", detail: "worktree has uncommitted changes" });
+      expect(action.payload).toEqual({ sessionId: "s1", detail: "workspace has uncommitted changes" });
     });
   });
 
@@ -265,5 +294,18 @@ describe("sandbox_status_change", () => {
       workspace: { bySession: {}, diffMode: "all" },
     };
     expect(dispatchEvents(event("s-unseen"))).toHaveLength(0);
+  });
+});
+
+describe("session_effort_update", () => {
+  it("dispatches updateSessionEffort with the new effort", () => {
+    const calls = dispatchEvents({
+      type: "session_effort_update",
+      role: "system",
+      session_id: "s1",
+      content: [{ effort: "low" }],
+    });
+    const action = findAction(calls, "sessions/updateSessionEffort");
+    expect(action?.payload).toEqual({ sessionId: "s1", effort: "low" });
   });
 });

@@ -26,11 +26,35 @@ def fetch_one(session_id: str) -> DBSession:
     return row
 
 
+def resolve_prefix(prefix: str) -> DBSession:
+    if not prefix.strip():
+        raise LookupError(f"no session matches {prefix!r}")
+    escaped = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    with get_db() as db:
+        rows = list(db.execute(
+            select(DBSession)
+            .where((DBSession.id == prefix) | DBSession.id.ilike(f"{escaped}%", escape="\\"))
+            .order_by((DBSession.id == prefix).desc(), DBSession.id)
+            .limit(2)
+        ).scalars())
+    if not rows:
+        raise LookupError(f"no session matches {prefix!r}")
+    if len(rows) > 1 and rows[0].id != prefix:
+        raise ValueError(f"{prefix!r} matches more than one session; give more of the id")
+    return rows[0]
+
+
 def find(**criteria: Any) -> list[DBSession]:
     with get_db() as db:
         return list(db.execute(
             select(DBSession).filter_by(**criteria).order_by(DBSession.created_at, DBSession.id)
         ).scalars())
+
+
+async def afind(**criteria: Any) -> list[DBSession]:
+    return await run_db(lambda db: list(db.execute(
+        select(DBSession).filter_by(**criteria).order_by(DBSession.created_at, DBSession.id)
+    ).scalars()))
 
 
 async def atransition(session_id: str, from_status: str, **values: Any) -> bool:
@@ -55,6 +79,19 @@ def delete(session_id: str) -> None:
 
 async def afetch(session_id: str) -> DBSession | None:
     return await run_db(lambda db: db.get(DBSession, session_id))
+
+
+def fetch_prompt_blocks(session_id: str) -> list[dict[str, str]] | None:
+    with get_db() as db:
+        return db.execute(
+            select(DBSession.prompt_blocks).where(DBSession.id == session_id)
+        ).scalar_one_or_none()
+
+
+async def afetch_prompt_blocks(session_id: str) -> list[dict[str, str]] | None:
+    return await run_db(lambda db: db.execute(
+        select(DBSession.prompt_blocks).where(DBSession.id == session_id)
+    ).scalar_one_or_none())
 
 
 def update(session_id: str, **values: Any) -> None:

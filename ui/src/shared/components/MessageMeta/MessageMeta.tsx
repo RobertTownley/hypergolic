@@ -57,10 +57,10 @@ export function MessageMeta({ sequence, usage, inputDelta, timestamp }: MessageM
   if (!hasLeft && !hasRight) return null;
 
   return (
-    <>
+    <div className={styles.bar}>
       {hasLeft && (
         <span className={styles.left} data-testid="message-meta-left">
-          {sequence !== undefined && <span>{formatSequence(sequence)}</span>}
+          {sequence !== undefined && <span className={styles.seq}>{formatSequence(sequence)}</span>}
           {usageInfo !== null && (
             <span className={styles.usage} title={usageInfo.title}>
               {usageInfo.text}
@@ -73,6 +73,6 @@ export function MessageMeta({ sequence, usage, inputDelta, timestamp }: MessageM
           {timestamp}
         </span>
       )}
-    </>
+    </div>
   );
 }

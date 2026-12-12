@@ -43,20 +43,30 @@ def _rev_parse(repo: Path, ref: str) -> str | None:
     return sha if result.returncode == 0 and sha else None
 
 
+def _extension_sha_for_project(project_id: str) -> str | None:
+    from hypergolic.harness.app.state import get_app
+
+    try:
+        project = get_app().find_project(project_id)
+    except RuntimeError:
+        return None
+    return project.extension_sha if project is not None else None
+
+
 def resolve_repo_shas(
     project_id: str, project_path: str, base_branch: str, pins: RepoPins,
 ) -> dict[str, str | None]:
-    """Resolved sha per slot: the pin when given, else the current tip.
-
-    A slot resolves to None when no tip exists (base branch not on the host —
-    dispatched children — or the slot isn't git-controlled).
-    """
-    return {
+    """Resolved sha per slot: the pin when given, else the current tip."""
+    shas: dict[str, str | None] = {
         REPO_APP: pins.get(REPO_APP)
         or _rev_parse(Path(project_path), f"refs/heads/{base_branch}"),
         REPO_HARNESS: pins.get(REPO_HARNESS)
         or _rev_parse(config.HARNESS_DIR, "HEAD"),
     }
+    ext_sha = _extension_sha_for_project(project_id)
+    if ext_sha is not None:
+        shas["extension"] = ext_sha
+    return shas
 
 
 def _slot_repo(slot: str, project_id: str, project_path: str) -> Path:

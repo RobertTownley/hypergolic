@@ -7,7 +7,7 @@ from fastapi import WebSocket
 from hypergolic.dispatch.child_end import end_children
 from hypergolic.dispatch.conclude import (
     BranchPreservationError,
-    teardown_worktree_at_conclude,
+    teardown_workspace_at_conclude,
 )
 from hypergolic.dispatch.lifecycle import cancel_child_dispatches
 from hypergolic.dispatch.state import DispatchResult, resolve_dispatch
@@ -18,6 +18,7 @@ from hypergolic.sandbox.manager.lifecycle import schedule_session_sandbox_cleanu
 from hypergolic.sessions import session_rows
 from hypergolic.sessions.operations import load_session
 from hypergolic.telemetry.events import emit
+from hypergolic.watchers.service import cleanup_session_watches
 from hypergolic.websocket.schemas import ConcludeSessionMessage
 from hypergolic.websocket.turn_manager import TurnManager
 
@@ -40,13 +41,13 @@ async def _send_conclude_error(ws: WebSocket, session_id: str, detail: str) -> N
     })
 
 
-async def _teardown_own_worktree(
+async def _teardown_own_workspace(
     msg: ConcludeSessionMessage, ws: WebSocket, session_obj
 ) -> bool:
     try:
-        await teardown_worktree_at_conclude(
+        await teardown_workspace_at_conclude(
             session_obj,
-            delete_worktree=msg.delete_worktree,
+            delete_workspace=msg.delete_workspace,
             delete_branch_flag=msg.delete_branch,
         )
     except BranchPreservationError as err:
@@ -88,6 +89,7 @@ async def _finish_conclusion(
         content=[{"status": status.value}],
         session_id=session_id,
     ))
+    await cleanup_session_watches(session_id)
     await asyncio.to_thread(release_harness_snapshots, session_id)
     schedule_session_sandbox_cleanup(session_id)
     await ws.send_json({
@@ -110,7 +112,7 @@ async def handle_conclude_session(
     await tm.cancel_existing_turn(session_id)
     await cancel_child_dispatches(session_id)
     session_obj = await _load_session_or_none(session_id)
-    if session_obj and not await _teardown_own_worktree(msg, ws, session_obj):
+    if session_obj and not await _teardown_own_workspace(msg, ws, session_obj):
         return
     resolve_dispatch(session_id, DispatchResult(
         outcome="success",

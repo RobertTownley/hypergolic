@@ -2,7 +2,6 @@ from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.bundles import Role, Workflow
 from hypergolic.harness.project import Project
-from hypergolic.output import CHAT_OUTPUT
 from hypergolic.workflows.resolver import (
     get_workflow,
     resolve_workflows,
@@ -34,7 +33,6 @@ def _role(rid: str, *wf_ids: str) -> Role:
     return Role(
         id=rid, name=rid.title(), prompt="p",
         workflows=[_make_workflow(wid) for wid in wf_ids],
-        output_format=CHAT_OUTPUT,
     )
 
 
@@ -123,7 +121,7 @@ def test_resolve_workflows_for_session_deduplicates():
     app = _make_app()
     shared = _make_workflow("shared-wf")
     app.register_workflow(shared)
-    app.register_role(Role(id="generalist", name="Generalist", prompt="p", workflows=[shared], output_format=CHAT_OUTPUT))
+    app.register_role(Role(id="generalist", name="Generalist", prompt="p", workflows=[shared]))
     app.register_project(_project("p-1"))
 
     ids = [w.id for w in resolve_workflows_for_session(build_session())]

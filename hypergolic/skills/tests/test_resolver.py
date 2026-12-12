@@ -6,7 +6,6 @@ from hypergolic.harness.app.core import App
 from hypergolic.harness.app.state import set_app
 from hypergolic.harness.primitives.bundles import Role, Workflow, WorkflowState
 from hypergolic.harness.primitives.tool import Tool
-from hypergolic.output import CHAT_OUTPUT, TASK_OUTPUT
 from hypergolic.skills.resolver import resolve_roles, resolve_session_skills
 from tests._factories import build_session as _session
 from tests._factories import build_skill as _skill
@@ -39,9 +38,9 @@ def test_resolve_roles_empty():
 
 def test_resolve_roles_returns_and_deduplicates():
     _app(roles=[
-        Role(id="generalist", name="Generalist", prompt="test", output_format=CHAT_OUTPUT),
-        Role(id="worker", name="Worker", prompt="worker prompt", output_format=TASK_OUTPUT),
-        Role(id="worker", name="Worker Again", prompt="worker prompt", output_format=TASK_OUTPUT),
+        Role(id="generalist", name="Generalist", prompt="test"),
+        Role(id="worker", name="Worker", prompt="worker prompt"),
+        Role(id="worker", name="Worker Again", prompt="worker prompt"),
     ])
     ids = [r["id"] for r in resolve_roles()]
     assert "generalist" in ids
@@ -50,10 +49,10 @@ def test_resolve_roles_returns_and_deduplicates():
 
 def test_resolve_roles_includes_tools_and_skills():
     async def _run(ctx): ...
-    tool = Tool(id="my-tool", name="My Tool", description="d", run=_run)
+    tool = Tool(approval="ALLOW", id="my-tool", name="My Tool", description="d", run=_run)
     _app(roles=[
         Role(id="generalist", name="Generalist", prompt="test",
-             tools=[tool], skills=[_skill("sk-1")], output_format=CHAT_OUTPUT)
+             tools=[tool], skills=[_skill("sk-1")])
     ])
     generalist = next(r for r in resolve_roles() if r["id"] == "generalist")
     assert "my-tool" in generalist["tools"]
@@ -61,19 +60,23 @@ def test_resolve_roles_includes_tools_and_skills():
 
 
 def test_resolve_roles_with_prompt_path_expanded():
-    _app(roles=[Role(id="r1", name="R1", prompt_path="~/some/path.md", output_format=CHAT_OUTPUT)])
+    _app(roles=[Role(id="r1", name="R1", prompt_path="~/some/path.md")])
     r = next(r for r in resolve_roles() if r["id"] == "r1")
     assert "~" not in r["prompt_path"]
 
 
-def test_resolve_roles_allows_none_output_format_and_child_fallback():
-    from hypergolic.harness.app.state import role_output_format
+def test_role_conclusion_schema_defaults_for_roles_without_one():
+    from hypergolic.contrib.roles.review import REVIEW_CONCLUSION
+    from hypergolic.harness.app.state import role_conclusion_schema
+    from hypergolic.harness.primitives.conclusion import DEFAULT_CONCLUSION
 
-    _app(roles=[Role(id="generalist", name="Generalist", prompt="test", output_format=None)])
-    resolved = next(r for r in resolve_roles() if r["id"] == "generalist")
-    assert resolved["output_format"] is None
-    assert role_output_format("generalist", is_child=False) is None
-    assert role_output_format("generalist", is_child=True) is CHAT_OUTPUT
+    _app(roles=[
+        Role(id="generalist", name="Generalist", prompt="test"),
+        Role(id="reviewer", name="Reviewer", prompt="r", conclusion_schema=REVIEW_CONCLUSION),
+    ])
+    assert role_conclusion_schema("generalist") is DEFAULT_CONCLUSION
+    assert role_conclusion_schema("reviewer") is REVIEW_CONCLUSION
+    assert role_conclusion_schema("missing") is DEFAULT_CONCLUSION
 
 
 def test_resolve_session_skills_app_level(sample_app):
@@ -95,7 +98,7 @@ def test_resolve_session_skills_unregistered_project(sample_app):
 
 def test_resolve_session_skills_role_level(sample_app):
     sample_app.register_role(
-        Role(id="my-role", name="My Role", prompt="test", skills=[_skill("role-sk")], output_format=CHAT_OUTPUT)
+        Role(id="my-role", name="My Role", prompt="test", skills=[_skill("role-sk")])
     )
     assert "role-sk" in _session_skill_ids(_session(role="my-role"))
 

@@ -1,0 +1,53 @@
+{
+  "session": {
+    "description": "Main session workspace with Diff tab and expanded tool calls",
+    "steps": [
+      {"click_locator": {"selector": "[class*=_sessionCard_]", "has_text": "Fix cart total"}},
+      {"wait": 1500},
+      {"press": "ControlOrMeta+1"},
+      {"click_role": ["tab", "Diff"]},
+      {"click_text": "pricing.py", "exact": true, "nth": -1},
+      {"eval": "Array.from(document.querySelectorAll('[class*=_dirItem_]')).filter(el => el.textContent && el.textContent.includes('__pycache__')).reverse().forEach(el => el.click())"},
+      {"click_text": "Summary", "exact": true}
+    ]
+  },
+  "dispatch": {
+    "description": "Parallel dispatch view with expanded child sessions",
+    "steps": [
+      {"click_locator": {"selector": "[class*=_sessionCard_]", "has_text": "Add parallel features"}},
+      {"wait": 1500},
+      {"press": "ControlOrMeta+1"},
+      {"click_role": ["tab", "Diff"]},
+      {"click_text": "Show 3 children"}
+    ]
+  },
+  "harness": {
+    "description": "Harness panel showing main.py scrolled to deploy_approval",
+    "steps": [
+      {"click_locator": {"selector": "[class*=_sessionCard_]", "has_text": "Deploy v1.3.0"}},
+      {"wait": 1500},
+      {"press": "ControlOrMeta+4"},
+      {"click_text": "Harness Source Code", "exact": true},
+      {"click_text": "main.py", "exact": true},
+      {"wait": 800},
+      {"scroll_to": "deploy_approval"}
+    ]
+  },
+  "activity": {
+    "description": "Session activity detail modal",
+    "steps": [
+      {"click_locator": {"selector": "[class*=_sessionCard_]", "has_text": "Add parallel features"}},
+      {"wait": 1500},
+      {"click_text": "View details"}
+    ]
+  },
+  "finder": {
+    "description": "Quick finder modal filtered for 'exp'",
+    "steps": [
+      {"click_locator": {"selector": "[class*=_sessionCard_]", "has_text": "Add parallel features"}},
+      {"wait": 1500},
+      {"press": "ControlOrMeta+p"},
+      {"fill_placeholder": ["Search all", "exp"]}
+    ]
+  }
+}

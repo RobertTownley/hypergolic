@@ -1,5 +1,7 @@
 import type { ToolInfo } from "./tools";
 
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+
 export type SessionStatus =
   | "idle"
   | "thinking"
@@ -25,6 +27,7 @@ export interface SessionContext {
 export interface Session {
   id: string;
   model: string;
+  effort?: Effort | null;
   project_id: string;
   project_name: string;
   role: string;
@@ -41,10 +44,10 @@ export interface Session {
   conclusion_rating: number | null;
   conclusion_feedback: string | null;
   concluded_at: string | null;
-  worktree_path?: string | null;
-  worktree_branch?: string | null;
+  workspace_path?: string | null;
+  workspace_branch?: string | null;
   base_branch?: string | null;
-  worktree_status?:
+  workspace_status?:
     | "pending"
     | "creating"
     | "starting_sandbox"
@@ -54,11 +57,46 @@ export interface Session {
     | "create_failed"
     | "seed_failed"
     | null;
+  active_watch_count?: number;
+  staged_event_count?: number;
   context?: SessionContext | null;
 }
 
+export interface SessionWatchInfo {
+  id: string;
+  session_id: string;
+  watcher_id: string;
+  watcher_name: string;
+  watch_key: string;
+  params: Record<string, unknown>;
+  status: string;
+  next_check_at: string;
+  last_checked_at: string | null;
+  consecutive_errors: number;
+  last_error: string | null;
+  created_at: string;
+}
+
+export interface SessionEventInfo {
+  id: string;
+  session_id: string;
+  watcher_id: string;
+  watcher_name: string;
+  watch_key: string;
+  kind: string;
+  title: string;
+  body: string;
+  data: Record<string, unknown> | null;
+  status: string;
+  created_at: string;
+}
+
+export interface SessionWatchState {
+  watches: SessionWatchInfo[];
+  events: SessionEventInfo[];
+}
+
 export interface ConcludePreview {
-  is_worktree_session: boolean;
   branch_has_unmerged_commits: boolean;
   unmerged_count: number;
 }

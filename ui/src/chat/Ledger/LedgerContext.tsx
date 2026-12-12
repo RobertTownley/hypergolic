@@ -1,5 +1,5 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode, type RefObject } from "react";
-import type { GitDelta, RoleOutputSpec } from "@/types/api";
+import type { GitDelta } from "@/types/api";
 import type { LedgerCall } from "./ledgerModel";
 
 export type InspectedItem =
@@ -10,8 +10,6 @@ export type InspectedItem =
 interface LedgerContextValue {
   viewportRef: RefObject<HTMLDivElement | null>;
   live: boolean;
-  roleOutput?: RoleOutputSpec | null;
-  onQuickReply?: (text: string) => void;
   inspected: InspectedItem | null;
   inspect: (call: LedgerCall) => void;
   toggleInspect: (call: LedgerCall) => void;
@@ -25,14 +23,10 @@ const LedgerContext = createContext<LedgerContextValue | null>(null);
 export function LedgerProvider({
   viewportRef,
   live = false,
-  roleOutput,
-  onQuickReply,
   children,
 }: {
   viewportRef: RefObject<HTMLDivElement | null>;
   live?: boolean;
-  roleOutput?: RoleOutputSpec | null;
-  onQuickReply?: (text: string) => void;
   children: ReactNode;
 }) {
   const [inspected, setInspected] = useState<InspectedItem | null>(null);
@@ -60,8 +54,6 @@ export function LedgerProvider({
     () => ({
       viewportRef,
       live,
-      roleOutput,
-      onQuickReply,
       inspected,
       inspect,
       toggleInspect,
@@ -72,8 +64,6 @@ export function LedgerProvider({
     [
       viewportRef,
       live,
-      roleOutput,
-      onQuickReply,
       inspected,
       inspect,
       toggleInspect,

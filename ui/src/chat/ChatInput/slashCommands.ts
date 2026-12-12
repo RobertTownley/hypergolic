@@ -20,6 +20,11 @@ const SLASH_COMMANDS: SlashCommand[] = [
     argHint: "<name>",
     description: "Start a workflow with your next message",
   },
+  {
+    name: "effort",
+    argHint: "<level>",
+    description: "Change reasoning effort for this session",
+  },
 ];
 
 /**
@@ -38,6 +43,11 @@ export function slashMenuQuery(text: string): string | null {
  */
 export function workflowMenuQuery(text: string): string | null {
   const m = /^\/workflow[^\S\n]+([^\n]*)$/.exec(text);
+  return m ? m[1].toLowerCase() : null;
+}
+
+export function effortMenuQuery(text: string): string | null {
+  const m = /^\/effort[^\S\n]+([^\n]*)$/.exec(text);
   return m ? m[1].toLowerCase() : null;
 }
 
