@@ -14,24 +14,25 @@ from hypergolic.git.commands import async_run_git_command
 from hypergolic.git.parent_land import PARENT_PIN_PREFIX
 from hypergolic.git.sandbox_integrate import (
     SandboxGitError,
-    assert_sandbox_worktree_clean,
+    assert_sandbox_workspace_clean,
     fetch_child_ref,
 )
 from hypergolic.git.sandbox_repo import delete_hypergolic_ref
 from hypergolic.harness.app.state import get_app
 from hypergolic.harness.primitives.approval import always
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
-from hypergolic.schemas import Session
+from hypergolic.schemas import REVIEW_QUESTION_ORIGIN, Session
 from hypergolic.sessions import session_rows
-from hypergolic.sessions.operations import clear_session_worktree_fields
+from hypergolic.sessions.operations import clear_session_workspace_fields
 
 logger = logging.getLogger(__name__)
 
 
 class MergeCandidate(BaseModel):
     session_id: str
-    worktree_branch: str
+    workspace_branch: str
     description: str | None = None
     conclusion_feedback: str | None = None
 
@@ -42,13 +43,14 @@ def find_merge_candidates(
     return [
         MergeCandidate(
             session_id=r.id,
-            worktree_branch=r.worktree_branch or "",
+            workspace_branch=r.workspace_branch or "",
             description=r.description,
             conclusion_feedback=r.conclusion_feedback,
         )
         for r in session_rows.find(parent_id=parent_session_id)
         if r.status == SessionStatus.CONCLUDED and r.role != "reviewer"
-        and r.worktree_branch and (
+        and r.origin != REVIEW_QUESTION_ORIGIN
+        and r.workspace_branch and (
             parent_branch is None
             or r.base_branch == parent_branch
             or (r.base_branch or "").startswith(PARENT_PIN_PREFIX)
@@ -60,7 +62,7 @@ def describe_candidates(summary: str, candidates: list[MergeCandidate]) -> str:
     lines = [summary, "", "Eligible children:"]
     for c in candidates:
         label = c.description or c.session_id
-        lines.append(f"- `{c.session_id}` (branch `{c.worktree_branch}`): {label}")
+        lines.append(f"- `{c.session_id}` (branch `{c.workspace_branch}`): {label}")
     return "\n".join(lines)
 
 
@@ -85,7 +87,7 @@ def pick_child(
 
 
 def build_merge_child_tool(parent_session: Session) -> Tool | None:
-    candidates = find_merge_candidates(parent_session.id, parent_session.worktree_branch)
+    candidates = find_merge_candidates(parent_session.id, parent_session.workspace_branch)
     if not candidates:
         return None
 
@@ -129,14 +131,14 @@ def build_merge_child_tool(parent_session: Session) -> Tool | None:
         ),
         usage="merge_child <child_session_id> <commit message...> [--discard]",
         run=run,
+        eval_behavior=always_execute,
         approval=always("ALLOW"),
-        requires_worktree=True,
     )
 
 
 def _parent_workspace(parent_session: Session) -> Path:
-    assert parent_session.worktree_path, "merge_child requires the parent's workspace"
-    return Path(parent_session.worktree_path)
+    assert parent_session.workspace_path, "merge_child requires the parent's workspace"
+    return Path(parent_session.workspace_path)
 
 
 def _error(text: str) -> ToolResult:
@@ -152,10 +154,10 @@ async def _merge_precheck(
     if project is None:
         return _error(f"Unknown project {parent_session.project_id!r}; cannot merge.")
     try:
-        await assert_sandbox_worktree_clean(parent_session, project)
+        await assert_sandbox_workspace_clean(parent_session, project)
     except SandboxGitError as exc:
         return _error(
-            "Cannot squash-merge into a dirty worktree — commit "
+            "Cannot squash-merge into a dirty workspace — commit "
             f"or discard your in-flight changes first. {exc}"
         )
     return None
@@ -191,8 +193,8 @@ async def _cleanup_merged(
     project_path: Path,
 ) -> None:
     await async_run_git_command("update-ref", "-d", merge_source, cwd=project_path)
-    await _delete_host_child_ref(parent_session, candidate.worktree_branch, candidate.session_id)
-    await asyncio.to_thread(clear_session_worktree_fields, candidate.session_id, clear_branch=True)
+    await _delete_host_child_ref(parent_session, candidate.workspace_branch, candidate.session_id)
+    await asyncio.to_thread(clear_session_workspace_fields, candidate.session_id, clear_branch=True)
 
 
 async def _run(
@@ -203,11 +205,11 @@ async def _run(
     discard: bool,
 ) -> ToolResult:
     project_path = _parent_workspace(parent_session)
-    branch = candidate.worktree_branch
+    branch = candidate.workspace_branch
 
     if discard:
         await _delete_host_child_ref(parent_session, branch, candidate.session_id)
-        clear_session_worktree_fields(candidate.session_id, clear_branch=True)
+        clear_session_workspace_fields(candidate.session_id, clear_branch=True)
         return ToolResult.text(f"Discarded branch `{branch}` without merging.")
 
     precheck = await _merge_precheck(parent_session, commit_message)

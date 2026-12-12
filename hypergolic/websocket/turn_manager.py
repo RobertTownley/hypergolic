@@ -58,6 +58,10 @@ class TurnManager:
             except (asyncio.CancelledError, Exception):
                 logger.debug("Previous task cancelled during new turn", exc_info=True)
 
+    def has_active_turn(self, session_id: str) -> bool:
+        task = self.session_tasks.get(session_id)
+        return task is not None and not task.done()
+
     def start_turn(
         self,
         target_session_id: str,

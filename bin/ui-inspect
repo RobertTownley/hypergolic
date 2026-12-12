@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Inspect Hypergolic's UI in headless Chromium against recorded fixtures or a live URL."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "hypergolic" / "sandbox"))
+
+import browser as br  # noqa: E402
+
+DIST = ROOT / "hypergolic" / "ui_dist"
+FIXTURE = ROOT / "assets" / "screenshots.json"
+SCENES_FILE = ROOT / "assets" / "scenes.json"
+ORIGIN = "http://hypergolic.localhost"
+DEFAULT_OUT = "/tmp/hg-ui-shots"
+
+
+def _load_scenes() -> dict[str, dict[str, Any]]:
+    return json.loads(SCENES_FILE.read_text(encoding="utf-8"))
+
+
+def _build_parser(scene_names: list[str]) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="bin/ui-inspect",
+        description="Render and screenshot Hypergolic UI changes offline or against a live URL",
+    )
+    parser.add_argument(
+        "--scene",
+        "-s",
+        help=f"Named scene from assets/scenes.json ({', '.join(scene_names)})",
+    )
+    parser.add_argument("--list-scenes", action="store_true", help="List available scenes and exit")
+    parser.add_argument("--steps", help="JSON array of steps, file path, or '-' for stdin")
+    parser.add_argument("--steps-file", help="Path to JSON file containing a steps array")
+    parser.add_argument(
+        "--fixture-override",
+        help="JSON object (inline, file path, or '-') merged over assets/screenshots.json",
+    )
+    parser.add_argument("--ws-scene", help="WS scene key from fixture to replay (default: --scene or 'session')")
+    parser.add_argument("--url", help="Target live/dev URL instead of offline hypergolic/ui_dist")
+    parser.add_argument("--cookie", action="append", default=[], metavar="NAME=VALUE")
+    parser.add_argument("--build", action="store_true", help="Run `pnpm --dir ui run build` first")
+    parser.add_argument("--size", default="1600x1000", help="Viewport WxH (default: 1600x1000)")
+    parser.add_argument("--dpr", type=float, default=1.0, help="Device pixel ratio (default: 1)")
+    parser.add_argument("--color-scheme", choices=("dark", "light"), default="dark")
+    parser.add_argument("--channel", help="Optional Playwright browser channel (e.g. chrome)")
+    parser.add_argument("--out", default=DEFAULT_OUT, help=f"Output dir (default: {DEFAULT_OUT})")
+    parser.add_argument("--timeout", type=int, default=15_000)
+    parser.add_argument("--attach", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--allow-page-errors", action="store_true")
+    parser.add_argument("--json", dest="as_json", action="store_true")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    scenes = _load_scenes()
+    scene_names = sorted(scenes)
+    parser = _build_parser(scene_names)
+    args = parser.parse_args(argv)
+
+    if args.list_scenes:
+        for name in scene_names:
+            desc = scenes[name].get("description", "")
+            sys.stdout.write(f"{name}: {desc}\n" if desc else f"{name}\n")
+        return 0
+
+    if args.steps and args.steps_file:
+        sys.stderr.write("bin/ui-inspect: pass at most one of --steps or --steps-file\n")
+        return 2
+
+    if args.scene and args.scene not in scenes:
+        sys.stderr.write(f"bin/ui-inspect: unknown scene {args.scene!r}; available: {', '.join(scene_names)}\n")
+        return 2
+
+    try:
+        steps: list[dict[str, Any]] = []
+        if args.scene:
+            steps.extend(br.validate_steps(scenes[args.scene]["steps"]))
+        if args.steps:
+            extra = br.load_json_source(args.steps, sys.stdin)
+            if not isinstance(extra, list):
+                raise br.BrowserConfigError("--steps must be a JSON array")
+            steps.extend(br.validate_steps(extra))
+        elif args.steps_file:
+            extra = br.load_json_source(args.steps_file, sys.stdin)
+            if not isinstance(extra, list):
+                raise br.BrowserConfigError("--steps-file must contain a JSON array")
+            steps.extend(br.validate_steps(extra))
+
+        if not any("shot" in step for step in steps):
+            steps.append({"wait": 500})
+            steps.append({"shot": args.scene or "ui"})
+
+        override = (
+            br.load_json_source(args.fixture_override, sys.stdin)
+            if args.fixture_override
+            else None
+        )
+        if override is not None and not isinstance(override, dict):
+            raise br.BrowserConfigError("--fixture-override must be a JSON object")
+
+        fixture = None
+        if not args.url:
+            if not FIXTURE.is_file():
+                raise br.BrowserConfigError(f"missing fixture file: {FIXTURE}")
+            base = json.loads(FIXTURE.read_text(encoding="utf-8"))
+            fixture = br.merge_fixture(base, override)
+        elif override is not None:
+            fixture = br.merge_fixture(None, override)
+
+        cookies = tuple(br.parse_cookie(c) for c in args.cookie)
+        viewport = br.parse_size(args.size)
+    except (br.BrowserConfigError, OSError, json.JSONDecodeError) as exc:
+        sys.stderr.write(f"bin/ui-inspect: {exc}\n")
+        return 2
+
+    if args.build or (not args.url and not DIST.is_dir()):
+        if not args.build:
+            sys.stderr.write("bin/ui-inspect: hypergolic/ui_dist missing; building ui/...\n")
+        try:
+            subprocess.run(["pnpm", "--dir", str(ROOT / "ui"), "run", "build"], check=True)
+        except subprocess.CalledProcessError as exc:
+            sys.stderr.write(f"bin/ui-inspect: ui build failed (exit {exc.returncode})\n")
+            return exc.returncode or 1
+
+    ws_scene = args.ws_scene or args.scene or "session"
+    spec = br.CaptureSpec(
+        url=args.url,
+        static_dir=None if args.url else DIST,
+        origin=ORIGIN,
+        fixture=fixture,
+        ws_scene=ws_scene,
+        cookies=cookies,
+        steps=tuple(steps),
+        out_dir=Path(args.out).resolve(),
+        viewport=viewport,
+        device_scale_factor=args.dpr,
+        color_scheme=args.color_scheme,
+        channel=args.channel,
+        hide_scrollbars=True,
+        timeout_ms=args.timeout,
+        initial_wait_ms=1500 if not args.url else 500,
+    )
+
+    try:
+        result = asyncio.run(br.capture(spec))
+    except Exception as exc:
+        sys.stderr.write(f"bin/ui-inspect: {exc}\n")
+        return 1
+
+    return br.emit_result(
+        result,
+        sys.stdout,
+        as_json=args.as_json,
+        attach=args.attach,
+        allow_page_errors=args.allow_page_errors,
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main())

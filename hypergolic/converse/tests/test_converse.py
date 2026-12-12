@@ -28,7 +28,7 @@ from hypergolic.converse.wire import (
 )
 from hypergolic.messages.conversation.retry import _is_retryable_status
 
-REQUEST = httpx2.Request("POST", "https://bedrock-runtime.us-east-2.amazonaws.com/model/m/converse-stream")
+REQUEST = httpx2.Request("POST", "https://bedrock-runtime.us-west-2.amazonaws.com/model/m/converse-stream")
 EVENTS = [
     ("messageStart", {"role": "assistant"}),
     ("contentBlockDelta", {"contentBlockIndex": 0, "delta": {"reasoningContent": {"redactedContent": "QUJD"}}}),
@@ -54,7 +54,6 @@ def test_request_body_translates_a_tool_turn():
             {"type": "web_search", "name": "ws"},
         ],
         thinking={"type": "adaptive", "display": "summarized"},
-        output_config={"format": {"type": "json_schema", "schema": {"type": "object"}}},
         messages=[
             {"role": "user", "content": [
                 {"type": "text", "text": "hi"},
@@ -74,7 +73,6 @@ def test_request_body_translates_a_tool_turn():
     assert body["system"] == [{"text": "a"}, CACHE_POINT, {"text": "b"}]
     assert body["toolConfig"] == {"tools": [{"toolSpec": {"name": "cmd", "description": "Run", "inputSchema": {"json": {"type": "object"}}}}]}
     assert body["inferenceConfig"] == {"maxTokens": 100}
-    assert json.loads(body["outputConfig"]["textFormat"]["structure"]["jsonSchema"]["schema"]) == {"type": "object"}
     assert body["messages"] == [
         {"role": "user", "content": [{"text": "hi"}, {"image": {"format": "png", "source": {"bytes": "AA=="}}}, CACHE_POINT]},
         {"role": "assistant", "content": [
@@ -92,7 +90,16 @@ def test_request_body_translates_a_tool_turn():
         {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "c2", "content": []}]},
     ])
     assert plain["messages"][0]["content"] == [{"toolResult": {"toolUseId": "c2", "content": [{"text": EMPTY_RESULT}]}}]
-    assert not {"system", "toolConfig", "outputConfig"} & plain.keys()
+    assert not {"system", "toolConfig"} & plain.keys()
+
+
+def test_request_body_merges_consecutive_same_role_messages():
+    body = request_body(model="m", max_tokens=1, messages=[
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "c1", "content": "ok"}]},
+        {"role": "user", "content": [{"type": "text", "text": "reply"}]},
+    ])
+    assert [m["role"] for m in body["messages"]] == ["user"]
+    assert body["messages"][0]["content"][1] == {"text": "reply"}
 
 
 def test_request_body_rejects_unsendable_media():
@@ -171,10 +178,10 @@ def _event(kind: str, payload: Mapping[str, Any]) -> bytes:
 
 
 def _client(handler) -> AsyncConverse:
-    session = boto3.Session(aws_access_key_id="AKID", aws_secret_access_key="secret", region_name="us-east-2")
+    session = boto3.Session(aws_access_key_id="AKID", aws_secret_access_key="secret", region_name="us-west-2")
     assert isinstance(session.get_credentials(), Credentials)
     http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
-    return AsyncConverse(http, session, "us-east-2", {"x-team": "platform"})
+    return AsyncConverse(http, session, "us-west-2", {"x-team": "platform"})
 
 
 async def test_stream_signs_a_converse_request_and_yields_events():
@@ -185,11 +192,11 @@ async def test_stream_signs_a_converse_request_and_yields_events():
         return httpx2.Response(200, content=b"".join(_event(k, e) for k, e in EVENTS))
 
     client = _client(handler)
-    async with client.messages.stream(model="arn:aws:bedrock:us-east-2:1:inference-profile/x", max_tokens=10, messages=[]) as stream:
+    async with client.messages.stream(model="arn:aws:bedrock:us-west-2:1:inference-profile/x", max_tokens=10, messages=[]) as stream:
         kinds = [e.type async for e in stream]
         message = await stream.get_final_message()
     request = seen["request"]
-    assert request.url.raw_path == b"/model/arn%3Aaws%3Abedrock%3Aus-east-2%3A1%3Ainference-profile%2Fx/converse-stream"
+    assert request.url.raw_path == b"/model/arn%3Aaws%3Abedrock%3Aus-west-2%3A1%3Ainference-profile%2Fx/converse-stream"
     assert request.headers["authorization"].startswith("AWS4-HMAC-SHA256 Credential=AKID/")
     assert "x-team" in request.headers["authorization"] and request.headers["x-team"] == "platform"
     assert json.loads(request.content)["inferenceConfig"] == {"maxTokens": 10}
@@ -223,3 +230,8 @@ async def test_stream_failures_raise_anthropic_errors():
 
     with pytest.raises(APIStatusError, match="nope"):
         await _client(denied).messages.create(model="m", max_tokens=1, messages=[])
+
+
+def test_request_body_accepts_output_config():
+    body = request_body(model="m", max_tokens=1, messages=[{"role": "user", "content": "hi"}], output_config={"effort": "low"})
+    assert "output_config" not in body

@@ -1,6 +1,7 @@
 import { useEffect, useCallback } from "react";
 import { useAppSelector, useAppDispatch } from "@/store";
 import { loadSessionContext } from "@/store/sessionsSlice";
+import { loadSessionWatches } from "@/store/watchesSlice";
 import { useSessionMessages, useSendMessage } from "@/hooks/useMessages";
 import { useLedgerScroll } from "@/chat/Ledger";
 import type { ContentBlock, Annotation } from "@/types/api";
@@ -18,6 +19,10 @@ export function useChatView(sessionId: string) {
   const { sendMessage, sendApprovalResponse } = useSendMessage(sessionId);
 
   const sessionStatus = useAppSelector((s) => s.sessions.entities[sessionId]?.status);
+  const hasWatchesOrEvents = useAppSelector((s) => {
+    const ent = s.sessions.entities[sessionId];
+    return ((ent?.active_watch_count ?? 0) + (ent?.staged_event_count ?? 0)) > 0;
+  });
   const isTruncating = sessionStatus === "truncating";
   const isRetrying = sessionStatus === "retrying";
 
@@ -26,6 +31,12 @@ export function useChatView(sessionId: string) {
   useEffect(() => {
     dispatch(loadSessionContext(sessionId));
   }, [sessionId, dispatch]);
+
+  useEffect(() => {
+    if (hasWatchesOrEvents) {
+      void dispatch(loadSessionWatches(sessionId));
+    }
+  }, [sessionId, hasWatchesOrEvents, dispatch]);
 
   const handleSend = useCallback(
     async (message: string, contentBlocks?: ContentBlock[], workflowId?: string) => {

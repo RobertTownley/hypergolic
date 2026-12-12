@@ -1,8 +1,17 @@
 """Tests for hypergolic.harness.primitives.ToolResult helpers."""
 
-import pytest
+import io
 
-from hypergolic.harness.primitives.results import ToolResult
+import pytest
+from PIL import Image
+
+from hypergolic.harness.primitives.results import CommandResult, ToolResult
+
+
+def _png_bytes(color: tuple[int, int, int] = (255, 0, 0)) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (4, 4), color).save(buf, format="PNG")
+    return buf.getvalue()
 
 
 def test_text_constructor_builds_single_text_block():
@@ -107,3 +116,55 @@ def test_execution_metrics_preserved_across_transforms():
     row = inv.row()
     assert (row.exit_code, row.stdout_size, row.stderr_size) == (2, 5, 4)
     assert row.stdout is None and row.stderr is None
+
+
+def test_tool_result_image_helpers(tmp_path):
+    png = _png_bytes()
+    path = tmp_path / "shot.png"
+    path.write_bytes(png)
+
+    res = ToolResult.image(png, "image/png", text="captured")
+    assert res.first_text() == "captured"
+    images = list(res.iter_image_blocks())
+    assert len(images) == 1
+    assert images[0]["type"] == "image"
+
+    from_file = ToolResult.image_file(path).append_image(png, "image/png")
+    assert len(list(from_file.iter_image_blocks())) == 2
+
+    appended = ToolResult.text("note").append_image_file(path)
+    assert appended.first_text() == "note"
+    assert len(list(appended.iter_image_blocks())) == 1
+
+    bad = tmp_path / "doc.pdf"
+    bad.write_bytes(b"pdf")
+    with pytest.raises(ValueError, match="Unsupported image extension"):
+        ToolResult.image_file(bad)
+
+    with pytest.raises(ValueError, match="Unsupported image media type"):
+        ToolResult.image(png, "application/pdf")
+
+
+def test_command_result_image_helpers_and_tool_result_adaptation(tmp_path):
+    png = _png_bytes()
+    path = tmp_path / "shot.png"
+    path.write_bytes(png)
+
+    cmd = CommandResult.image(png, "image/png", stdout="ok\n").append_image_file(path)
+    assert cmd.stdout == "ok\n"
+    assert len(cmd.images) == 2
+
+    from_file = CommandResult.image_file(path, stdout="shot\n").append_image(png, "image/png")
+    assert len(from_file.images) == 2
+
+    adapted = CommandResult.from_tool_result(ToolResult.image(png, "image/png", text="hello"))
+    assert adapted.stdout == "hello"
+    assert adapted.exit_code == 0
+    assert len(adapted.images) == 1
+
+    adapted_err = CommandResult.from_tool_result(
+        ToolResult.image(png, "image/png", text="failed", is_error=True)
+    )
+    assert adapted_err.stderr == "failed"
+    assert adapted_err.exit_code == 1
+    assert len(adapted_err.images) == 1

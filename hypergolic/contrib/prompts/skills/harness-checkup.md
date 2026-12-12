@@ -19,7 +19,7 @@ Work down the rungs and stop at the first broken one:
 2. **Compose view**: `docker compose -p <proj> -f <resolved-config> ps -a`. Exited → `docker logs <name>`. Stuck `Created`/unhealthy → healthcheck or `depends_on` gate
 3. **Config**: read the resolved compose file. Wrong image, bad healthcheck, and missing env show up before any container starts. Cross-check the `ProjectSandbox`
 4. **Image**: pull failures surface in `up` stderr. For slow builds, `docker buildx history ls` / `logs <id>` show per-step timings
-5. **Exec basics**: `docker exec <name> sh -c 'true'`, then `ls /app`. Empty /app means workspace env unset or wrong worktree path
+5. **Exec basics**: `docker exec <name> sh -c 'true'`, then `ls /app`. Empty /app means workspace env unset or wrong workspace path
 6. **Egress**: squid answers 403 for non-allowlisted domains (policy, not breakage). For allowlisted failures, check `docker logs <proj>-hypergolic-egress-1`. Allowlisting is domain-level; only proxy-honoring clients work
 7. **Ports**: dynamic per session. Truth is `port_map` in the DB or `docker compose -p <proj> port <svc> <port>`
 

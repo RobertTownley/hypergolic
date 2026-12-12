@@ -14,7 +14,7 @@ async def run_check(gate: Check, req: LandRequest) -> GateVerdict:
 
     The checkout is cloned inside the session's workspace container — same
     image and dependencies as the agent's own environment, torn down with the
-    session — but never *is* the agent's worktree, so local state can't
+    session — but never *is* the agent's workspace, so local state can't
     invalidate the check.
     """
     from hypergolic.git.sandbox_integrate import GIT_EXEC_TIMEOUT, exec_repo_git

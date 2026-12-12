@@ -4,7 +4,7 @@ Conduct a running `evaluate` child: you are its user and every system outside it
 When the child ends a turn, your `evaluate` call returns its last message. Reply as the user with `evaluate --reply <child> "<text>"`, based on what the user actually said. Give a fact only when the child asks or would have needed it
 
 ## Requests
-A gated call, or a call whose `eval_behavior` is `CONDUCT` (MCP calls, `pull_request`, `history`), comes to you as a request. Answer with `evaluate --resume <request> --outcome …`. Like `--reply`, it returns at the child's next end of turn or request:
+Every call that reaches outside the child's sandbox and session comes to you as a request, including every `mcp` action and every tool defined in `~/.hypergolic/tools`. Only tools scoped to the child's sandbox or session run, such as `cmd`, `activate_skill`, `dispatch`, and `validate_harness`. A `land` runs its gates, and its merge review comes to you. Answer with `evaluate --resume <request> --outcome …`. Like `--reply`, it returns at the child's next end of turn or request:
 - `approve`: only an app `land`. A child's land to any branch name merges into your own branch, so no host branch moves. The harness refuses the rest
 - `mock --result '<text>'`: the child gets your text as the tool result; the tool and its validation never run. When the input is bad, give the validation error yourself
 - `deny --message '<reason>'`: deny as the user would

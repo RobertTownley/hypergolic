@@ -6,6 +6,8 @@ import { setActiveSession, concludeSession } from "@/store/sessionsSlice";
 
 export type LeftTab = "chat" | "sessions" | "git" | "files" | "help" | "projects" | "analytics" | "harness";
 
+export type GitViewMode = "history" | "diff";
+
 export type LedgerMode = "summary" | "trace";
 
 export interface ForkNotice {
@@ -45,14 +47,14 @@ const emptyDraft: SessionDraft = {
 export interface ConcludeDraft {
   rating: number;
   feedback: string;
-  deleteWorktree: boolean;
+  deleteWorkspace: boolean;
   deleteBranch: boolean;
 }
 
 const emptyConcludeDraft: ConcludeDraft = {
   rating: 3,
   feedback: "",
-  deleteWorktree: true,
+  deleteWorkspace: true,
   deleteBranch: true,
 };
 
@@ -63,12 +65,17 @@ export const loadSystemConfig = createAsyncThunk(
 
 interface UIState {
   leftTab: LeftTab;
+  gitView: GitViewMode;
   leftPanelCollapsed: boolean;
   rightPanelCollapsed: boolean;
+  analyticsExpanded: boolean;
+  collapsedSubSidebars: Partial<Record<LeftTab, boolean>>;
   drafts: Record<string, SessionDraft>;
   concludeDrafts: Record<string, ConcludeDraft>;
   mountedTerminalSessions: string[];
   models: ModelInfo[];
+  defaultRole: string | null;
+  defaultProject: string | null;
   truncationThreshold: number | null;
   workingHours: WorkingHoursConfig | null;
   ledgerMode: LedgerMode;
@@ -78,12 +85,17 @@ interface UIState {
 const initialState: UIState = {
   ledgerMode: storedLedgerMode(),
   leftTab: "git",
+  gitView: "history",
   leftPanelCollapsed: false,
   rightPanelCollapsed: false,
+  analyticsExpanded: false,
+  collapsedSubSidebars: {},
   drafts: {},
   concludeDrafts: {},
   mountedTerminalSessions: [],
   models: [],
+  defaultRole: null,
+  defaultProject: null,
   truncationThreshold: null,
   workingHours: null,
   forkNotice: null,
@@ -102,6 +114,8 @@ const uiSlice = createSlice({
   extraReducers: (builder) => {
     builder.addCase(loadSystemConfig.fulfilled, (state, action) => {
       state.models = action.payload.models;
+      state.defaultRole = action.payload.default_role;
+      state.defaultProject = action.payload.default_project;
       state.truncationThreshold = action.payload.truncate_token_threshold;
       state.workingHours = action.payload.working_hours;
     });
@@ -120,6 +134,9 @@ const uiSlice = createSlice({
     setLeftTab(state, action: PayloadAction<LeftTab>) {
       state.leftTab = action.payload;
     },
+    setGitView(state, action: PayloadAction<GitViewMode>) {
+      state.gitView = action.payload;
+    },
     toggleLeftPanel(state) {
       state.leftPanelCollapsed = !state.leftPanelCollapsed;
     },
@@ -128,6 +145,13 @@ const uiSlice = createSlice({
     },
     toggleRightPanel(state) {
       state.rightPanelCollapsed = !state.rightPanelCollapsed;
+    },
+    toggleAnalyticsExpanded(state) {
+      state.analyticsExpanded = !state.analyticsExpanded;
+    },
+    toggleSubSidebar(state, action: PayloadAction<LeftTab>) {
+      const tab = action.payload;
+      state.collapsedSubSidebars[tab] = !state.collapsedSubSidebars[tab];
     },
     setLedgerMode(state, action: PayloadAction<LedgerMode>) {
       state.ledgerMode = action.payload;
@@ -211,6 +235,12 @@ export const selectModels = (state: { ui: UIState }): ModelInfo[] => state.ui.mo
 export const selectDefaultModel = (state: { ui: UIState }): string | null =>
   state.ui.models.find((m) => m.is_default)?.key ?? null;
 
+export const selectDefaultRole = (state: { ui: UIState }): string | null =>
+  state.ui.defaultRole;
+
+export const selectDefaultProject = (state: { ui: UIState }): string | null =>
+  state.ui.defaultProject;
+
 export const selectModelInfo = (state: { ui: UIState }, key: string): ModelInfo | undefined =>
   state.ui.models.find((m) => m.key === key);
 
@@ -223,6 +253,14 @@ export const selectTruncationThreshold = (state: { ui: UIState }): number =>
 
 export const selectWorkingHours = (state: { ui: UIState }): WorkingHoursConfig | null =>
   state.ui.workingHours;
+
+export const selectGitView = (state: { ui: UIState }): GitViewMode => state.ui.gitView;
+
+export const selectAnalyticsExpanded = (state: { ui: UIState }): boolean =>
+  state.ui.analyticsExpanded;
+
+export const selectSubSidebarCollapsed = (state: { ui: UIState }, tab: LeftTab): boolean =>
+  Boolean(state.ui.collapsedSubSidebars[tab]);
 
 export const selectLedgerMode = (state: { ui: UIState }): LedgerMode => state.ui.ledgerMode;
 
@@ -248,9 +286,12 @@ export const selectConcludeDraft = (state: { ui: UIState }, sessionId: string | 
 
 export const {
   setLeftTab,
+  setGitView,
   toggleLeftPanel,
   setLeftPanelCollapsed,
   toggleRightPanel,
+  toggleAnalyticsExpanded,
+  toggleSubSidebar,
   setLedgerMode,
   toggleLedgerMode,
   showForkNotice,

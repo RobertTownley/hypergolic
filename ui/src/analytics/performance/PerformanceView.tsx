@@ -44,7 +44,7 @@ export function PerformanceView() {
           </>
         )}
         {report && !report.available && !error && (
-          <EmptyState icon={<GaugeIcon />} text="No telemetry" className={styles.emptyState} />
+          <EmptyState icon={<GaugeIcon />} text="No performance data yet" className={styles.emptyState} />
         )}
       </PanelBody>
     </>

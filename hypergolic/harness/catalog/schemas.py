@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-BlockKind = Literal["prompt", "role", "skill", "tool", "workflow", "project", "sandbox"]
+BlockKind = Literal["prompt", "role", "skill", "tool", "watcher", "workflow", "project", "sandbox"]
 
 
 class BlockRef(BaseModel):
@@ -32,7 +32,7 @@ class BuildingBlock(BaseModel):
     content: str = ""
     language: str = "markdown"
     #: Where the agent can read (and edit) ``content`` from inside a sandbox, e.g.
-    #: ``/harness/skills/notion/prompt.md``. When ``content_is_file`` is false the
+    #: ``/harness/skills/tickets/prompt.md``. When ``content_is_file`` is false the
     #: content is generated, and this names its nearest home instead.
     path: str
     content_is_file: bool = False

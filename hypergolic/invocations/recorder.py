@@ -101,13 +101,13 @@ _UPDATED = (
 )
 
 
-def _save(inv: Invocation) -> None:
+async def _save(inv: Invocation) -> None:
     try:
         row = inv.row()
         if inv.persisted:
-            invocation_rows.update_row(inv.id, **{k: getattr(row, k) for k in _UPDATED})
+            await invocation_rows.aupdate_row(inv.id, **{k: getattr(row, k) for k in _UPDATED})
         else:
-            invocation_rows.insert(row)
+            await invocation_rows.ainsert(row)
             inv.persisted = True
     except Exception:
         logger.exception("Failed to record tool invocation %s (%s)", inv.id, inv.tool_name)
@@ -128,15 +128,13 @@ async def _broadcast(inv: Invocation) -> None:
 
 
 async def begin(inv: Invocation) -> Invocation:
-    await asyncio.to_thread(_save, inv)
-    await _broadcast(inv)
+    await asyncio.gather(_save(inv), _broadcast(inv))
     return inv
 
 
 async def awaiting_approval(inv: Invocation) -> None:
     inv.status = AWAITING_APPROVAL
-    await asyncio.to_thread(_save, inv)
-    await _broadcast(inv)
+    await asyncio.gather(_save(inv), _broadcast(inv))
 
 
 async def finish(
@@ -150,8 +148,7 @@ async def finish(
         inv.decided_by = decided_by
     if denial_reason is not None:
         inv.denial_reason = denial_reason
-    await asyncio.to_thread(_save, inv)
-    await _broadcast(inv)
+    await asyncio.gather(_save(inv), _broadcast(inv))
 
 
 def nested_by_tool_use(

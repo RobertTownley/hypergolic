@@ -14,6 +14,7 @@ from hypergolic.config.settings import (
 from hypergolic.db.models import DBMessage
 from hypergolic.harness.app.state import get_app
 from hypergolic.messages import message_rows
+from hypergolic.messages.persistence import strip_excluded_fields
 from hypergolic.messages.summarization import (
     call_summarization_model,
     extract_summary_text,
@@ -24,6 +25,8 @@ from hypergolic.messages.types import (
     BroadcastFn,
 )
 from hypergolic.schemas import Session
+from hypergolic.skills import activation_rows
+from hypergolic.skills.deactivation import deactivation_note, with_note
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +41,7 @@ _tasks: dict[str, asyncio.Task[None]] = {}
 @dataclass
 class TurnSlice:
     interior_ids: list[str]
+    tool_use_ids: set[str]
     messages: list[MessageParam]
     end_turn_id: str
     end_turn_seq: int
@@ -75,19 +79,19 @@ def _is_interior(row: DBMessage) -> bool:
         return row.stop_reason != "end_turn"
     if row.role != "user":
         return False
-    return any(
-        isinstance(b, dict) and b.get("type") == "tool_result"
-        for b in row.content
-    )
+    return any(b.get("type") == "tool_result" for b in row.content)
 
 
 def _retained(label: str, row: DBMessage) -> MessageParam:
     marker = {"type": "text", "text": f"[Retained: {label}]"}
+    wire_role: Literal["user", "assistant"] = (
+        "assistant" if row.role == "assistant" else "user"
+    )
     return cast(
         MessageParam,
         {
-            "role": cast(Literal["user", "assistant"], row.role),
-            "content": [marker, *row.content],
+            "role": wire_role,
+            "content": [marker, *strip_excluded_fields(row.content)],
         },
     )
 
@@ -117,11 +121,16 @@ def _slice_turn(rows: list[DBMessage]) -> TurnSlice | None:
     opening_idx = len(rows) - 2 - len(interior)
     if opening_idx >= 0:
         opening = rows[opening_idx]
-        if opening.role == "user" and not opening.truncated:
-            messages.insert(0, _retained("opening user message", opening))
+        if opening.role in ("user", "event") and not opening.truncated:
+            label = "opening event" if opening.role == "event" else "opening user message"
+            messages.insert(0, _retained(label, opening))
     messages.append(_retained("final reply", last))
     return TurnSlice(
         interior_ids=[r.id for r in interior],
+        tool_use_ids={
+            b["tool_use_id"] for r in interior for b in r.content
+            if b.get("type") == "tool_result"
+        },
         messages=messages,
         end_turn_id=last.id,
         end_turn_seq=last.sequence,
@@ -145,6 +154,10 @@ def _apply(session_id: str, turn: TurnSlice, summary_text: str) -> None:
         session_id=session_id, content=[{"type": "text", "text": summary_text}],
         role="user", sequence=turn.end_turn_seq,
     ))
+
+
+def _unloaded_skills_note(session: Session, turn: TurnSlice) -> str:
+    return deactivation_note(session, activation_rows.loaded_by(session.id, turn.tool_use_ids))
 
 
 async def _compact_last_turn(session: Session, broadcast: BroadcastFn) -> None:
@@ -174,7 +187,8 @@ async def _compact_last_turn(session: Session, broadcast: BroadcastFn) -> None:
                 session.id,
             )
             return
-        await asyncio.to_thread(_apply, session.id, turn, summary)
+        note = await asyncio.to_thread(_unloaded_skills_note, session, turn)
+        await asyncio.to_thread(_apply, session.id, turn, with_note(summary, note))
     await broadcast(
         BroadcastEvent(
             type="truncated", role="system", content=[], session_id=session.id

@@ -116,7 +116,7 @@ def _split_patches(full_diff: str) -> list[str]:
 def collect_changed_files(
     repo: Path, base: str, head: str | None = None, paths: list[str] | None = None,
 ) -> list[ReviewFile]:
-    """Per-file patches between *base* and the worktree (or *head* when given)."""
+    """Per-file patches between *base* and the workspace (or *head* when given)."""
     if paths is not None and not paths:
         return []
     scope: Sequence[str] = ["--", *paths] if paths else ()

@@ -11,6 +11,7 @@ import shlex
 from dataclasses import dataclass
 from typing import Any
 
+from hypergolic.db.models import DBSandbox
 from hypergolic.sandbox.manager import sandbox_rows
 from hypergolic.sandbox.manager.exec import exec_in_sandbox
 from hypergolic.sandbox.model.constants import (
@@ -40,8 +41,17 @@ _SNAP_HELPER = r"""
 _hg_snap() {
   local name="$1" dir="$2"
   git -C "$dir" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
-  local head idx tmp tree
-  head=$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)
+  local head dirty idx tmp tree
+  head=$(git -C "$dir" rev-parse --verify -q HEAD 2>/dev/null || true)
+  if dirty=$(git -C "$dir" status --porcelain -unormal 2>/dev/null) && [ -z "$dirty" ]; then
+    if [ -n "$head" ]; then
+      tree=$(git -C "$dir" rev-parse --verify -q "$head^{tree}" 2>/dev/null || true)
+    else
+      tree="__EMPTY_TREE__"
+    fi
+    printf '%s\t%s\t%s\n' "$name" "$head" "$tree"
+    return 0
+  fi
   tmp=$(mktemp)
   idx=$(git -C "$dir" rev-parse --git-path index 2>/dev/null || true)
   if [ -n "$idx" ] && (cd "$dir" && [ -f "$idx" ]); then
@@ -54,8 +64,7 @@ _hg_snap() {
   rm -f "$tmp"
   printf '%s\t%s\t%s\n' "$name" "$head" "$tree"
 }
-"""
-
+""".replace("__EMPTY_TREE__", EMPTY_TREE_SHA)
 
 @dataclass(frozen=True)
 class RepoSnapshot:
@@ -206,15 +215,18 @@ def parse_diff_output(stdout: str) -> dict[str, Any] | None:
     return {"repos": repos} if repos else None
 
 
-async def _sandbox_running(session_id: str) -> bool:
+async def _running_sandbox(session_id: str) -> DBSandbox | None:
     sandbox = await sandbox_rows.get(session_id, SANDBOX_TOOL_ID)
-    return sandbox is not None and sandbox.status == "running"
+    if sandbox is None or sandbox.status != "running":
+        return None
+    return sandbox
 
 
 async def snapshot_sandbox_repos(session_id: str) -> dict[str, RepoSnapshot] | None:
     """Capture ``/app`` and ``/harness`` tree/HEAD SHAs before a turn runs."""
     try:
-        if not await _sandbox_running(session_id):
+        sandbox = await _running_sandbox(session_id)
+        if sandbox is None:
             return None
         res = await exec_in_sandbox(
             session_id=session_id,
@@ -224,6 +236,8 @@ async def snapshot_sandbox_repos(session_id: str) -> dict[str, RepoSnapshot] | N
             sandbox_id=SANDBOX_TOOL_ID,
             persist_state=False,
             restore_cwd=False,
+            measure_cpu=False,
+            sandbox=sandbox,
         )
         if res.returncode != 0:
             return None
@@ -239,7 +253,8 @@ async def diff_sandbox_repos(
 ) -> dict[str, Any] | None:
     """Return per-repo file/commit deltas produced during a turn, or ``None``."""
     try:
-        if not await _sandbox_running(session_id):
+        sandbox = await _running_sandbox(session_id)
+        if sandbox is None:
             return None
         res = await exec_in_sandbox(
             session_id=session_id,
@@ -249,6 +264,8 @@ async def diff_sandbox_repos(
             sandbox_id=SANDBOX_TOOL_ID,
             persist_state=False,
             restore_cwd=False,
+            measure_cpu=False,
+            sandbox=sandbox,
         )
         if res.returncode != 0:
             return None

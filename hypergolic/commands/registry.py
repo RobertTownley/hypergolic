@@ -23,21 +23,25 @@ if TYPE_CHECKING:
 
 from hypergolic.commands.argv import parser_for, usage_for
 from hypergolic.commands.docs import index_line
+from hypergolic.commands.tree import group_usage
 from hypergolic.config.settings import settings
 from hypergolic.contrib.tools.command import dangerous_command_tool
 from hypergolic.contrib.tools.diff_child import build_diff_child_tool
 from hypergolic.contrib.tools.dispatch import build_dispatch_tool
 from hypergolic.contrib.tools.evaluate import build_evaluate_tool
-from hypergolic.contrib.tools.land import LandTool
 from hypergolic.contrib.tools.merge_child import build_merge_child_tool
+from hypergolic.dispatch.conclude import build_conclude_tool
 from hypergolic.harness.app.lookup import (
     find_scoped_workflow,
+    scoped_watchers,
     scoped_workflows,
     unique_workflows,
 )
-from hypergolic.harness.app.state import get_app
+from hypergolic.harness.app.state import get_app, role_conclusion_schema
 from hypergolic.harness.primitives.bundles import Skill, resolve_prompt
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.tool import Tool
+from hypergolic.harness.primitives.tool_group import ToolGroup
 from hypergolic.harness.project import Project
 from hypergolic.mcptools.sessions import get_enabled_servers
 from hypergolic.schemas import Session
@@ -52,6 +56,13 @@ logger = logging.getLogger(__name__)
 SHELL_COMMAND_ID = "cmd"
 
 
+class _Unset:
+    pass
+
+
+_UNSET = _Unset()
+
+
 def _resolved(command: Tool, origin: str) -> Tool:
     """Fill in what a declaration may leave to the registry.
 
@@ -62,7 +73,9 @@ def _resolved(command: Tool, origin: str) -> Tool:
     update: dict[str, Any] = {}
     if command.origin != origin:
         update["origin"] = origin
-    if not command.usage:
+    if isinstance(command, ToolGroup):
+        update["usage"] = group_usage(command)
+    elif not command.usage:
         update["usage"] = usage_for(command.id, command.input_schema)
     if command.parse is None and command.input_schema is not None:
         update["parse"] = parser_for(command.argv, command.input_schema)
@@ -110,10 +123,15 @@ def advisory_command(skill: Skill, origin: str, guidance: str | None = None) -> 
         guidance=skill_activation_text(skill, guidance),
         origin=origin,
         run=None,
+        eval_behavior=always_execute,
     )
 
 
-def resolvable_skills(session: Session) -> list[tuple[Skill, str]]:
+def resolvable_skills(
+    session: Session,
+    *,
+    wf_state: tuple[str, str] | _Unset | None = _UNSET,
+) -> list[tuple[Skill, str]]:
     """Every skill the session could reach, active or not, flattened.
 
     A subskill nested under several parents yields one pair per parent; any
@@ -149,9 +167,9 @@ def resolvable_skills(session: Session) -> list[tuple[Skill, str]]:
     if role:
         for skill in role.skills:
             add(skill, f"role:{role.id}")
-    wf_state = get_session_workflow(session.id)
-    if wf_state:
-        workflow_id, current_state_id = wf_state
+    active_wf = get_session_workflow(session.id) if isinstance(wf_state, _Unset) else wf_state
+    if active_wf:
+        workflow_id, current_state_id = active_wf
         workflow = find_scoped_workflow(
             app, project, app.get_role(session.role), workflow_id,
         )
@@ -221,30 +239,41 @@ def can_dispatch(app: App, session: Session) -> bool:
     return (dispatch or chain) < app.max_dispatch_depth and chain < app.max_chain_depth
 
 
-def _dispatch_command(app: App, session: Session) -> Tool | None:
+def _dispatch_command(
+    app: App,
+    session: Session,
+    *,
+    dispatchable: bool,
+    has_shell: bool,
+) -> Tool | None:
     """The ``dispatch`` command, targeting the role's ``dispatch_targets``."""
     role = app.get_role(session.role)
-    if role is None or not can_dispatch(app, session):
+    if role is None or not dispatchable:
         return None
     targets = set(role.dispatch_targets)
-    # Children run in the parent's project, so they reach the same shell — which
-    # is the only capability an attached file reference needs.
-    return build_dispatch_tool(
-        [r.id for r in app.roles if r.id in targets], sandbox_shell(session) is not None,
-    )
+    return build_dispatch_tool([r.id for r in app.roles if r.id in targets], has_shell)
 
 
-def _evaluate_command(app: App, session: Session) -> Tool | None:
+def _evaluate_command(
+    app: App,
+    *,
+    dispatchable: bool,
+    has_shell: bool,
+) -> Tool | None:
     """The ``evaluate`` command, taking any registered role, for a session that can dispatch."""
-    if not can_dispatch(app, session):
+    if not dispatchable:
         return None
-    return build_evaluate_tool([r.id for r in app.roles], sandbox_shell(session) is not None)
+    return build_evaluate_tool([r.id for r in app.roles], has_shell)
 
 
 def _activate_workflow_command(
-    app: App, project: Project | None, session: Session
+    app: App,
+    project: Project | None,
+    session: Session,
+    *,
+    wf_state: tuple[str, str] | None,
 ) -> Tool | None:
-    if get_session_workflow(session.id) is not None:
+    if wf_state is not None:
         return None
     wf_ids = [wf.id for wf in unique_workflows(
         scoped_workflows(app, project, app.get_role(session.role)),
@@ -271,14 +300,15 @@ def _add_if_new(commands: dict[str, Tool], command: Tool, origin: str) -> None:
         _add(commands, command, origin)
 
 
-def _add_skill_commands(commands: dict[str, Tool], session: Session) -> None:
-    for skill, origin in resolvable_skills(session):
+def _add_skill_commands(
+    commands: dict[str, Tool],
+    session: Session,
+    *,
+    wf_state: tuple[str, str] | None,
+) -> None:
+    for skill, origin in resolvable_skills(session, wf_state=wf_state):
         for command in skill.tools:
             _add(commands, command, f"{SKILL_ORIGIN}{skill.id}")
-        # A skill's prompt has to land somewhere readable. Usually that is a
-        # docs-only directory under the skill's own id; when the skill names its
-        # tool after itself (`git` the skill, `git` the command) the prompt is
-        # appended to that command's README, never replacing what it documents.
         guidance = skill_guidance(skill)
         collision = commands.get(skill.id)
         if collision is None:
@@ -290,9 +320,13 @@ def _add_skill_commands(commands: dict[str, Tool], session: Session) -> None:
 
 
 def _add_workflow_commands(
-    commands: dict[str, Tool], app, project, session: Session
+    commands: dict[str, Tool],
+    app,
+    project,
+    session: Session,
+    *,
+    wf_state: tuple[str, str] | None,
 ) -> None:
-    wf_state = get_session_workflow(session.id)
     if not wf_state:
         return
     workflow_id, current_state_id = wf_state
@@ -308,7 +342,13 @@ def _add_workflow_commands(
 
 
 def _add_declared_commands(
-    commands: dict[str, Tool], app, project, role, session: Session
+    commands: dict[str, Tool],
+    app,
+    project,
+    role,
+    session: Session,
+    *,
+    wf_state: tuple[str, str] | None,
 ) -> None:
     for command in app.tools:
         _add(commands, command, "app")
@@ -318,18 +358,37 @@ def _add_declared_commands(
     if role:
         for command in role.tools:
             _add(commands, command, "role")
-    _add_skill_commands(commands, session)
-    _add_workflow_commands(commands, app, project, session)
+    _add_skill_commands(commands, session, wf_state=wf_state)
+    _add_workflow_commands(commands, app, project, session, wf_state=wf_state)
 
 
 def _add_builtin_commands(
-    commands: dict[str, Tool], app, project, role, session: Session
+    commands: dict[str, Tool],
+    app,
+    project,
+    role,
+    session: Session,
+    *,
+    wf_state: tuple[str, str] | None,
 ) -> None:
     from hypergolic.mcptools.tool_bridge import get_mcp_tools_for_session
+    from hypergolic.watchers.command import build_watch_command
 
-    _add(commands, _activate_workflow_command(app, project, session), "app")
-    _add(commands, _dispatch_command(app, session), "role")
-    _add(commands, _evaluate_command(app, session), "role")
+    _add(commands, _activate_workflow_command(app, project, session, wf_state=wf_state), "app")
+    if scoped_watchers(app, project):
+        _add_if_new(commands, build_watch_command(), "app")
+    dispatchable = can_dispatch(app, session)
+    has_shell = (sandbox_shell(session) is not None) if dispatchable else False
+    _add(
+        commands,
+        _dispatch_command(app, session, dispatchable=dispatchable, has_shell=has_shell),
+        "role",
+    )
+    _add(
+        commands,
+        _evaluate_command(app, dispatchable=dispatchable, has_shell=has_shell),
+        "role",
+    )
     if role and role.dispatch_targets:
         _add(commands, build_merge_child_tool(session), "app")
         _add(commands, build_diff_child_tool(session), "app")
@@ -339,16 +398,20 @@ def _add_builtin_commands(
             _add(commands, command, command.origin)
 
 
-def _add_fallback_commands(commands: dict[str, Tool], session: Session) -> None:
-    transition_commands, transition_state_id = build_transition_tools(session)
+def _add_fallback_commands(
+    commands: dict[str, Tool],
+    session: Session,
+    *,
+    wf_state: tuple[str, str] | None,
+) -> None:
+    transition_commands, transition_state_id = build_transition_tools(session, wf_state=wf_state)
     transition_origin = (
         f"workflow_state:{transition_state_id}" if transition_state_id else "app"
     )
     for command in transition_commands:
         _add_if_new(commands, command, transition_origin)
-    # The landing broker behind `git push origin HEAD:<branch>`; every session's
-    # quarantine hooks call it, so it must resolve for every session.
-    _add_if_new(commands, LandTool, "app")
+    if session.is_dispatched():
+        _add_if_new(commands, build_conclude_tool(role_conclusion_schema(session.role)), "app")
 
 
 def session_commands(session: Session) -> dict[str, Tool]:
@@ -364,10 +427,11 @@ def session_commands(session: Session) -> dict[str, Tool]:
     if role is None:
         logger.warning("Session '%s' names unknown role '%s'", session.id, session.role)
 
+    wf_state = get_session_workflow(session.id)
     commands: dict[str, Tool] = {}
-    _add_declared_commands(commands, app, project, role, session)
-    _add_builtin_commands(commands, app, project, role, session)
-    _add_fallback_commands(commands, session)
+    _add_declared_commands(commands, app, project, role, session, wf_state=wf_state)
+    _add_builtin_commands(commands, app, project, role, session, wf_state=wf_state)
+    _add_fallback_commands(commands, session, wf_state=wf_state)
 
     if settings.HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE or _commands_disabled():
         commands.pop("host_cmd", None)

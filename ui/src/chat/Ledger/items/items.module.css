@@ -36,7 +36,7 @@
 }
 
 .prose {
-  padding: var(--space-2) var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-1) var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -47,21 +47,21 @@
   padding-left: var(--space-4);
 }
 
-/* ------------------------------------------------------------- thinking */
-
 .thinkLine {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
+  min-height: 28px;
   margin: var(--space-1) 0;
-  padding: var(--space-1) 0 var(--space-1) var(--space-4);
+  padding: 4px 2px 4px var(--space-4);
   border: 0;
   border-left: 2px solid var(--color-border);
   border-radius: 0;
   background: transparent;
   font: inherit;
   font-size: var(--font-sm);
+  line-height: 1.45;
   color: var(--color-text-tertiary);
   text-align: left;
   cursor: pointer;
@@ -69,6 +69,7 @@
 
 .thinkLine:hover {
   color: var(--color-text-secondary);
+  border-left-color: var(--color-border-hover);
 }
 
 .thinkLead {
@@ -77,6 +78,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.45;
   font-style: italic;
   color: var(--color-text-secondary);
 }
@@ -106,6 +108,23 @@
 
 .thinkIcon {
   font-size: var(--font-base);
+}
+
+.thinkCaret {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  transition: transform 0.15s, color 0.15s;
+}
+
+.thinkHead:hover .thinkCaret,
+.thinkLine:hover .thinkCaret {
+  color: var(--color-text-secondary);
+}
+
+.thinkCaretOpen {
+  transform: rotate(90deg);
 }
 
 .thinkLive {
@@ -503,7 +522,7 @@
   content: "";
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-border), transparent);
+  background: var(--color-border);
 }
 
 .transitionPill {
@@ -992,8 +1011,6 @@
 
 .stderrTag {
   font-size: var(--font-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--color-error);
 }
 

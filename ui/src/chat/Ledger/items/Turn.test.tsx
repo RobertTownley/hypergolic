@@ -46,25 +46,25 @@ const renderTurn = (props: Partial<Parameters<typeof Turn>[0]> = {}, store = mak
     </Provider>,
   );
 
-const notionPage = "# Ledger trace mode\n" + "Rows render inline under the command.\n".repeat(40);
+const taskwellPage = "# Ledger trace mode\n" + "Rows render inline under the command.\n".repeat(40);
 
 function invocation(overrides: Partial<ToolInvocation> = {}): ToolInvocation {
   return {
     id: "i1", parent_tool_use_id: "t1", tool_name: "mcp",
     params: {
-      action: "exec", server: "notion", tool: "notion-fetch",
+      action: "exec", server: "taskwell", tool: "taskwell-fetch",
       arguments: { id: "0123456789abcdef0123456789abcdef" },
     },
     status: "ok", exit_code: 0,
     started_at: "2025-01-01T00:00:00.000Z", finished_at: "2025-01-01T00:00:01.200Z",
-    stdout: notionPage, stderr: "", stdout_size: notionPage.length, stderr_size: 0,
+    stdout: taskwellPage, stderr: "", stdout_size: taskwellPage.length, stderr_size: 0,
     decided_by: "policy", denial_reason: null,
     ...overrides,
   };
 }
 
 describe("Turn in trace mode", () => {
-  const cmd = 'mcp notion notion-fetch \'{"id":"0123456789abcdef0123456789abcdef"}\' > /tmp/page.md\nwc -l /tmp/page.md';
+  const cmd = 'mcp taskwell taskwell-fetch \'{"id":"0123456789abcdef0123456789abcdef"}\' > /tmp/page.md\nwc -l /tmp/page.md';
 
   it("shows the command, its invocations as rows, then the output, without a fold caret", () => {
     renderTurn({
@@ -77,8 +77,8 @@ describe("Turn in trace mode", () => {
     expect(screen.queryByLabelText("Expand calls")).toBeNull();
     expect(screen.getByText(/wc -l \/tmp\/page.md/)).toBeTruthy();
     const rows = screen.getByTestId("invocations");
-    expect(rows.textContent).toContain("notion");
-    expect(rows.textContent).toContain("notion-fetch");
+    expect(rows.textContent).toContain("taskwell");
+    expect(rows.textContent).toContain("taskwell-fetch");
     expect(rows.textContent).toContain("0123456789abcdef0123456789abcdef");
     expect(rows.textContent).toContain("1.2s");
     expect(screen.getByText("41 /tmp/page.md")).toBeTruthy();
@@ -87,10 +87,10 @@ describe("Turn in trace mode", () => {
 
   it("opens an invocation to its params and result, with a raw JSON view", () => {
     renderTurn({ calls: [call({ input: cmd, invocations: [invocation()] })] }, makeStore("trace"));
-    fireEvent.click(screen.getByRole("button", { expanded: false, name: /notion-fetch/ }));
+    fireEvent.click(screen.getByRole("button", { expanded: false, name: /taskwell-fetch/ }));
     expect(screen.getByText(/Rows render inline/)).toBeTruthy();
     fireEvent.click(screen.getByText("raw"));
-    expect(screen.getByText(/"server": "notion"/)).toBeTruthy();
+    expect(screen.getByText(/"server": "taskwell"/)).toBeTruthy();
   });
 
   it("says why a denied invocation was blocked", () => {
@@ -109,7 +109,7 @@ describe("Turn in trace mode", () => {
     store.dispatch(upsertInvocation(invocation({ status: "awaiting_approval", finished_at: null, stdout: "", stdout_size: 0 })));
     renderTurn({ calls: [call({ status: "pending", input: cmd, startedAt: Date.now() })] }, store);
     expect(screen.getAllByText("awaiting approval").length).toBeGreaterThan(0);
-    expect(screen.getByTestId("invocations").textContent).toContain("notion-fetch");
+    expect(screen.getByTestId("invocations").textContent).toContain("taskwell-fetch");
     expect(screen.getByText(/waiting for output/)).toBeTruthy();
   });
 });

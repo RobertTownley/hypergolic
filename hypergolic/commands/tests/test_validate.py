@@ -11,7 +11,7 @@ from hypergolic.commands.validate import (
 )
 from hypergolic.harness.primitives.approval import always
 from hypergolic.harness.primitives.results import CommandResult, InputSchema
-from hypergolic.harness.primitives.tool import Tool, container_domain
+from hypergolic.harness.primitives.tool import Tool
 
 
 async def _run(_inp, _ctx):
@@ -59,13 +59,6 @@ def test_an_id_that_is_not_a_filename_is_rejected():
 def test_an_invocable_command_without_a_description_cannot_be_found():
     problems = validate_commands([command("gh", description=" ")])
     assert "relevance index" in problems[0]
-
-
-def test_a_container_domain_must_name_a_container_the_session_declares():
-    target = command("psql", domain=container_domain("db"))
-    assert validate_commands([target], known_containers={"db"}) == []
-    problems = validate_commands([target], known_containers={"dev"})
-    assert "does not declare" in problems[0]
 
 
 def test_a_broken_schema_is_caught_before_it_reaches_the_agent():

@@ -4,6 +4,7 @@ from anthropic.types import TextBlock, ToolResultBlockParam, ToolUseBlockParam
 
 from hypergolic import App
 from hypergolic.harness.app.state import app_context
+from hypergolic.harness.primitives.bundles import Skill
 from hypergolic.messages import message_rows
 from hypergolic.messages.persistence import load_session_messages
 from hypergolic.messages.turn_compaction import (
@@ -13,6 +14,8 @@ from hypergolic.messages.turn_compaction import (
     schedule_turn_compaction,
 )
 from hypergolic.messages.types import TURN_SUMMARY_PREFIX
+from hypergolic.skills import activation_rows
+from hypergolic.skills.deactivation import DEACTIVATION_HEADER
 from tests._factories import build_assistant_message, build_session
 from tests.conftest import make_message, make_project, make_session
 from tests.helpers.blocks import all_texts, first_text
@@ -22,12 +25,12 @@ COMPACTION = "hypergolic.messages.turn_compaction"
 BIG = "x" * 30_000
 
 
-def _tool_use(text: str = BIG) -> list[ToolUseBlockParam]:
-    return [{"type": "tool_use", "id": "t1", "name": "cmd", "input": {"command": text}}]
+def _tool_use(text: str = BIG, tid: str = "t1") -> list[ToolUseBlockParam]:
+    return [{"type": "tool_use", "id": tid, "name": "cmd", "input": {"command": text}}]
 
 
-def _tool_result(text: str = BIG) -> list[ToolResultBlockParam]:
-    return [{"type": "tool_result", "tool_use_id": "t1", "content": text}]
+def _tool_result(text: str = BIG, tid: str = "t1") -> list[ToolResultBlockParam]:
+    return [{"type": "tool_result", "tool_use_id": tid, "content": text}]
 
 
 def _seed_turn(interior_big: bool = True) -> str:
@@ -178,3 +181,30 @@ async def test_compact_shifts_trailing_rows_past_summary(broadcast):
     roles = [(r.role, r.stop_reason) for r in rows[-3:]]
     assert roles == [("user", None), ("assistant", "end_turn"), ("user", None)]
     assert first_text(rows[-3].content).startswith(TURN_SUMMARY_PREFIX)
+
+
+async def test_compact_deactivates_only_skills_whose_activation_it_summarized(broadcast):
+    make_project("proj-1", "Test", "/tmp/test")
+    sid = make_session("proj-1")
+    make_message(sid, role="user", text="earlier")
+    make_message(sid, role="assistant", content=_tool_use("small", "t0"), stop_reason="tool_use")
+    await activation_rows.record(sid, "early", "t0")
+    make_message(sid, role="user", content=_tool_result("small", "t0"))
+    make_message(sid, role="assistant", text="ok", stop_reason="end_turn")
+    make_message(sid, role="user", text="do the thing")
+    make_message(sid, role="assistant", content=_tool_use(), stop_reason="tool_use")
+    await activation_rows.record(sid, "git", "t1")
+    make_message(sid, role="user", content=_tool_result())
+    make_message(sid, role="assistant", text="done", stop_reason="end_turn")
+    app = App()
+    app.register_skills([Skill(id="git", name="Git", description="Git conventions", prompt="p")])
+    response = build_assistant_message(
+        mid="sum-1", content=[TextBlock(type="text", text="did the thing")]
+    )
+
+    with app_context(app):
+        await _compact(sid, broadcast, AsyncMock(return_value=response))
+
+    assert activation_rows.skill_ids(sid) == ["early"]
+    summary = next(r for r in message_rows.for_session(sid) if TURN_SUMMARY_PREFIX in str(r.content))
+    assert f"{DEACTIVATION_HEADER}\n- git \u2014 Git conventions" in first_text(summary.content)

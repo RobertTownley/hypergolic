@@ -51,7 +51,6 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
         <span className={styles.chartTooltipDot} style={{ background: "var(--color-success)" }} />
         <span>Cache hit: {formatTokens(point.cacheRead)}</span>
       </div>
-      <div className={styles.chartTooltipHint}>Click to scroll to message</div>
     </div>
   );
 }

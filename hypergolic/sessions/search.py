@@ -1,5 +1,3 @@
-from typing import Any
-
 from sqlalchemy import String as SAString
 from sqlalchemy import func, select
 from sqlalchemy.sql.expression import cast
@@ -7,20 +5,11 @@ from sqlalchemy.sql.expression import cast
 from hypergolic.db.engine import get_db
 from hypergolic.db.models import MESSAGE_ORDER, DBMessage, DBSession
 from hypergolic.db.utils import to_iso_utc
+from hypergolic.messages.content_blocks import extract_text
 from hypergolic.projects.operations import project_name
 from hypergolic.sessions.schemas import SessionSearchMatch
 
 MAX_SNIPPET = 200
-
-
-def extract_text(content: list[Any]) -> str:
-    parts: list[str] = []
-    for block in content:
-        if isinstance(block, dict) and block.get("type") == "text":
-            parts.append(block.get("text", ""))
-        elif isinstance(block, str):
-            parts.append(block)
-    return "\n".join(parts)
 
 
 def _content_contains(query: str):

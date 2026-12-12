@@ -14,9 +14,11 @@ from pydantic import Field
 from hypergolic.commands import approval_bus
 from hypergolic.commands.argv import positional
 from hypergolic.harness.primitives.approval import always
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.results import CommandResult, InputSchema
-from hypergolic.harness.primitives.tool import HOST, Tool, ToolContext
+from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.ids import new_id
+from hypergolic.schemas import REVIEW_QUESTION_ORIGIN
 from hypergolic.tools import approval_delegate
 from hypergolic.tools.approval import ApprovalRequest
 
@@ -40,6 +42,8 @@ class AskUserInput(InputSchema):
 
 
 def _problem(inp: AskUserInput, ctx: ToolContext) -> str | None:
+    if ctx.session.origin == REVIEW_QUESTION_ORIGIN:
+        return "unavailable in review Q&A sessions; ask any clarifying question directly in your reply"
     dispatched = ctx.session.is_dispatched()
     if dispatched and inp.to is None:
         return "child sessions must pass --to parent or --to user"
@@ -86,7 +90,7 @@ ask_user_tool = Tool(
     tags=["question", "clarify", "ask", "decide", "ambiguous", "disagree", "arbitrate", "escalate"],
     input_schema=AskUserInput,
     argv=positional(joined="question", values={"to"}, multi={"option"}, remap={"option": "options"}),
-    domain=HOST,
     approval=always("ALLOW"),
     run=run_ask_user,
+    eval_behavior=always_execute,
 )

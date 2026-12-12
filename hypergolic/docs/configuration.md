@@ -81,30 +81,32 @@ Because checks run centrally on every commit, steer the agent (in your project p
 
 The system prompt is assembled from multiple sources, concatenated in order:
 
-1. **Role prompt** — The active role's prompt. Built-in role prompts ship in the installed `hypergolic` package; override one by pointing it at your own file (e.g., `app.override_role("generalist", prompt_path="~/.hypergolic/prompts/roles/generalist.md")`)
-2. **User prompt** — Your personal prompt, if configured
-3. **Project prompt** — Per-project guidance from `projects/<id>/PROMPT.md`
-4. **Session context** — Auto-generated: session ID, working directory, OS, git branch, sandbox and mounts
-5. **Command discovery** — A short pointer to `apropos` and `/tools`; the full command catalog stays on the filesystem instead of in the prompt
-6. **Workflow context** — Workflow and state prompts, if a workflow is active
+1. **Base prompt**: the sandbox basics and a pointer to `apropos`, shared by every session. `set_system_prompt` replaces it
+2. **User prompt**: your personal prompt, if configured
+3. **Role prompt**: the active role's prompt. Built-in role prompts ship in the installed `hypergolic` package; override one by pointing it at your own file (e.g., `app.override_role("generalist", prompt_path="~/.hypergolic/prompts/roles/generalist.md")`)
+4. **Model prompt**: the session model's prompt, if set
+5. **Project prompt**: per-project guidance from `projects/<id>/PROMPT.md`
+6. **Session context**: auto-generated sandbox, egress and mounts
+7. **Dispatch context**: for a dispatched child, its rules (with the landing rules when the role has the `land` command) and the role's conclusion schema
+8. **Workflow context**: workflow and state prompts, if a workflow is active
 
-Each layer adds specificity. The role sets baseline behavior, user and project prompts add preferences and conventions, and the discovery pointer tells the agent how to find capability and expertise in `/tools` when it needs it.
+The base prompt sets baseline behavior, the role adds its job, and user and project prompts add preferences and conventions. The full command catalog stays in `/tools` instead of in the prompt.
 
 ### Prompt Sources
 
 Prompts can be provided in three mutually exclusive ways (on any object that accepts them):
 
 ```python
-from hypergolic import REVIEW_OUTPUT, Role
+from hypergolic import Role
 
 # From a file
-Role(id="reviewer", name="Reviewer", prompt_path="~/.hypergolic/prompts/roles/reviewer.md", output_format=REVIEW_OUTPUT)
+Role(id="reviewer", name="Reviewer", prompt_path="~/.hypergolic/prompts/roles/reviewer.md")
 
 # Inline
-Role(id="reviewer", name="Reviewer", prompt="You are a code reviewer. Focus on...", output_format=REVIEW_OUTPUT)
+Role(id="reviewer", name="Reviewer", prompt="You are a code reviewer. Focus on...")
 
 # Dynamic (computed at runtime)
-Role(id="reviewer", name="Reviewer", prompt_fn=lambda: generate_prompt(), output_format=REVIEW_OUTPUT)
+Role(id="reviewer", name="Reviewer", prompt_fn=lambda: generate_prompt())
 ```
 
 ### Example Role Prompt (`~/.hypergolic/prompts/roles/generalist.md`)
@@ -135,9 +137,11 @@ The `App` constructor accepts a few top-level settings:
 from hypergolic import App, SsoConfig
 
 app = App(
-    truncate_token_threshold=50_000,               # Token limit before context truncation
+    truncate_token_threshold=300_000,              # Token limit before context truncation
     models=None,                                   # [Model(...)] to replace the default model list
-    default_model="sonnet",                        # Model key for new sessions
+    default_model="sonnet",                        # Default model key for new sessions
+    default_role="generalist",                     # Default role ID for new sessions
+    default_project=None,                          # Default project ID for new sessions
     utility_model="haiku",                         # Model key for background calls such as descriptions
     turn_compaction_floor_tokens=5_000,            # Min turn size before per-turn compaction; 0 disables
     sso=SsoConfig(                                 # AWS SSO recovery for Bedrock/Mantle providers
@@ -183,6 +187,10 @@ you can conclude work in progress.
 - `working_hours_message` defaults to
   `hypergolic.config.models.DEFAULT_WORKING_HOURS_MESSAGE`.
 - The UI reads the config when it loads; reload after changing it.
+
+## History Login
+
+`history` runs SQL as a SELECT-only login. At launch, Hypergolic creates one for its database if your database login can create roles. Otherwise, create a SELECT-only role and set `HYPERGOLIC_HISTORY_DATABASE_URL` to it.
 
 ## Viewing Config
 

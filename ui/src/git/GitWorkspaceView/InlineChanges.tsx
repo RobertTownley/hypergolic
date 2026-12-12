@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { FaceSlightlySmilingIcon } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
   selectActiveSessionId,
@@ -38,7 +37,6 @@ export function InlineChanges({ mode }: { mode: DiffMode }) {
     <PanelBody scrollable className={styles.changesBody}>
       {changes.length === 0 ? (
         <EmptyState
-          icon={<FaceSlightlySmilingIcon />}
           text={mode === "all" ? "No changes vs base branch" : "Working tree clean"}
         />
       ) : (

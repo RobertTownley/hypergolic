@@ -5,142 +5,147 @@
   overflow: hidden;
 }
 
-/* Project label */
-.projectLabel {
-  padding: 8px 14px 6px;
-  border-bottom: 1px solid var(--color-border-secondary);
-  flex-shrink: 0;
-}
-
-.projectLabelText {
-  display: block;
-  line-height: 16px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--color-accent);
-}
-
-/* Session header (ID + role) */
-.sessionHeader {
-  padding: 8px 14px;
-  flex-shrink: 0;
-}
-
-.sessionIdRow {
+.configDock {
   display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sessionTagline {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
-  flex: 1;
-  min-width: 0;
-}
-
-.copyBtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-sm);
-  border: none;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  transition: var(--transition-fast) ease;
-  flex-shrink: 0;
-  font-size: 12px;
-}
-
-.copyBtn:hover {
-  color: var(--color-primary-light);
-  background: rgb(var(--rgb-primary) / 0.1);
-}
-
-.roleTag {
-  margin-top: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-success);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-
-.workflowBadge {
-  margin-top: 6px;
-  border-radius: 10px;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Bottom action buttons */
-.moduleIcon {
-  color: var(--color-primary);
-  font-size: 13px;
-  flex-shrink: 0;
-}
-
-/* Skills button layout */
-.skillsBtnContent {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex: 1;
-}
-
-.skillsBadges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-width: 0;
-}
-
-.skillBadge {
-  display: inline-flex;
-  align-items: center;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  color: var(--color-text-secondary);
-  background: var(--color-selected);
-  white-space: nowrap;
-  letter-spacing: 0.2px;
-  text-transform: none;
-}
-
-.skillsCount {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-  white-space: nowrap;
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
-.bottomBtn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 12px 14px;
-  border: none;
+  flex-direction: column;
   border-top: 1px solid var(--color-border-secondary);
-  background: transparent;
+  flex-shrink: 0;
+  background: var(--color-bg-sider);
+}
+
+.configGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 8px 10px 10px;
+}
+
+.configChip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-secondary);
+  background: var(--color-bg-container);
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: var(--transition-fast);
+  min-width: 0;
+}
+
+.configChip:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.configChip:hover {
+  border-color: var(--color-border-hover);
+  background: var(--color-bg-surface);
+  color: var(--color-text);
+}
+
+.configChipActive {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  color: var(--color-text);
+}
+
+.moduleIcon {
+  color: var(--color-primary);
+  font-size: 12.5px;
   flex-shrink: 0;
 }
 
-.bottomBtn:hover {
+.chipTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chipMeta {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.mcpDrawer {
+  padding: 6px 10px 4px;
+  border-bottom: 1px solid var(--color-border-secondary);
+  max-height: 160px;
+  overflow-y: auto;
+  background: var(--color-bg-container);
+}
+
+.mcpRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px;
+  border-radius: var(--radius-sm);
+  transition: background 0.12s;
+}
+
+.mcpRow:hover {
   background: var(--color-hover);
+}
+
+.mcpLabel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+}
+
+.mcpCheckbox {
+  accent-color: var(--color-primary);
+  width: 13px;
+  height: 13px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mcpCheckbox:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.mcpSpinner {
+  font-size: 13px;
+  color: var(--color-primary);
+  flex-shrink: 0;
+  width: 13px;
+}
+
+.mcpName {
+  font-size: 12px;
   color: var(--color-text);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mcpDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.mcpDotEnabled {
+  background: var(--color-success);
+  box-shadow: 0 0 6px rgb(var(--rgb-success) / 0.4);
+}
+
+.mcpDotWarn {
+  background: var(--color-warning);
+  box-shadow: 0 0 6px rgb(var(--rgb-warning) / 0.4);
 }

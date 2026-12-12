@@ -7,6 +7,7 @@ from hypergolic.enums import SessionStatus
 from hypergolic.harness.primitives.approval import ToolApprovalDecision
 from hypergolic.harness.primitives.results import InputSchema
 from hypergolic.harness.primitives.tool import Tool
+from hypergolic.harness.primitives.tool_group import ToolGroup
 from hypergolic.sessions.transformers import (
     build_tool_info,
     session_response,
@@ -29,10 +30,10 @@ def _make_db_session(**overrides):
         conclusion_rating=None,
         conclusion_feedback=None,
         concluded_at=None,
-        worktree_path=None,
-        worktree_branch=None,
+        workspace_path=None,
+        workspace_branch=None,
         base_branch=None,
-        worktree_status=None,
+        workspace_status=None,
     )
     defaults.update(overrides)
     return SimpleNamespace(**defaults)
@@ -152,3 +153,13 @@ def test_build_tool_info_per_argument_policy_reports_as_gated():
 
     tool = _tool(approval=per_argument)
     assert build_tool_info(tool, "base").requires_approval is True
+
+
+def test_a_group_is_gated_only_when_some_leaf_is():
+    def group(*approvals):
+        return ToolGroup(id="g", description="d", children=[
+            _tool(id=f"t{i}", approval=a) for i, a in enumerate(approvals)
+        ])
+
+    assert build_tool_info(group("ALLOW", "ALLOW"), "base").requires_approval is False
+    assert build_tool_info(group("ALLOW", "REQUIRE_APPROVAL"), "base").requires_approval is True

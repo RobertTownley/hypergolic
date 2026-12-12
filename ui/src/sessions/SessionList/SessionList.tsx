@@ -20,7 +20,7 @@ export function SessionList() {
     showModal,
     setShowModal,
     pulseSessionId,
-    activeProjectId,
+    hasProjects,
     triggerNewSession,
     workingHoursMessage,
     overrideWorkingHours,
@@ -47,6 +47,15 @@ export function SessionList() {
     [rootIds, entities],
   );
 
+  const hasMultipleProjects = useMemo(() => {
+    const projects = new Set<string>();
+    for (const id of activeRootIds) {
+      const pid = entities[id]?.project_id;
+      if (pid) projects.add(pid);
+      if (projects.size > 1) return true;
+    }
+    return false;
+  }, [activeRootIds, entities]);
 
   function renderSession(id: string, index: number, arr: string[]) {
     const session = entities[id];
@@ -59,6 +68,7 @@ export function SessionList() {
           isActive={id === activeSessionId}
           pulse={id === pulseSessionId}
           hasActiveChildren={hasBusyChild(children)}
+          showProjectName={hasMultipleProjects}
           onSelect={() => handleSelectSession(id)}
           onDelete={(e) => handleDeleteSession(e, id)}
         />
@@ -79,7 +89,7 @@ export function SessionList() {
       <button
         className={styles.newSessionBtn}
         onClick={() => triggerNewSession()}
-        disabled={!activeProjectId}
+        disabled={!hasProjects}
       >
         <PlusIcon />
         <span>New Session</span>

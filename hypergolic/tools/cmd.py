@@ -12,6 +12,7 @@ their own policies when they reach the broker.
 
 from __future__ import annotations
 
+import asyncio
 from enum import Enum
 
 from pydantic import BaseModel
@@ -24,13 +25,14 @@ from hypergolic.commands.registry import (
 )
 from hypergolic.harness.bridge import evaluate_harness_approval, invoke_tool
 from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.schemas import Session
 
 CMD_ID = "cmd"
 CMD_NAME = "Command"
-CMD_DESCRIPTION = "Sandbox container commands"
+CMD_DESCRIPTION = "Sandbox container commands, including every Hypergolic command such as apropos and edit"
 
 
 def _chosen_container(inp: BaseModel) -> str | None:
@@ -76,7 +78,7 @@ async def _run_cmd(inp: BaseModel, ctx: ToolContext) -> ToolResult:
             is_error=True,
         )
 
-    problem = _sync_tools(session)
+    problem = await asyncio.to_thread(_sync_tools, session)
     sub_ctx = ToolContext(
         session=session, broadcast=ctx.broadcast, tool_id=sandbox.id,
         tool_use_id=ctx.tool_use_id, invocation_id=ctx.invocation_id,
@@ -144,6 +146,6 @@ def build_cmd_tool(session: Session) -> Tool:
         description=CMD_DESCRIPTION,
         input_schema=CmdInput,
         run=_run_cmd,
+        eval_behavior=always_execute,
         approval=_approve_cmd,
-        requires_worktree=True,
     )

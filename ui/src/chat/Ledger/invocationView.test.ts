@@ -11,16 +11,16 @@ const inv = (overrides: Partial<ToolInvocation> = {}): ToolInvocation => ({
 
 describe("invocation view", () => {
   it("names an MCP call by server and tool, and chips its own arguments", () => {
-    const notion = inv({
+    const taskwell = inv({
       tool_name: "mcp",
       params: {
-        action: "exec", server: "notion", tool: "notion-update-page",
+        action: "exec", server: "taskwell", tool: "taskwell-update-page",
         arguments: { page_id: "0123456789abcdef0123456789abcdef", command: "update_properties", properties: '{"Status":"In Review"}' },
         literal: ["page_id"],
       },
     });
-    expect(titleOf(notion)).toEqual({ name: "notion", detail: "notion-update-page" });
-    expect(paramChips(notion).map((c) => [c.key, c.value])).toEqual([
+    expect(titleOf(taskwell)).toEqual({ name: "taskwell", detail: "taskwell-update-page" });
+    expect(paramChips(taskwell).map((c) => [c.key, c.value])).toEqual([
       ["page_id", "0123456789abcdef0123456789abcdef"],
       ["command", "update_properties"],
       ["properties", '{"Status":"In Review"}'],

@@ -184,3 +184,13 @@ def test_run_rejects_unknown_model(wired):
         run(project="toy", message="hi", content_json=None, session=None,
             model="ultra", base_branch=None, conclude=True, json_output=False)
     assert "create_session" not in wired
+
+
+def test_run_uses_app_default_project_when_flag_omitted(wired, monkeypatch):
+    class _AppWithDefaultProject(_FakeApp):
+        default_project = "toy"
+
+    monkeypatch.setattr(rc, "load_harness_app", _AppWithDefaultProject)
+    run(project=None, message="hi", content_json=None, session=None,
+        model=None, base_branch=None, conclude=True, json_output=False)
+    assert wired["create_session"]["project_id"] == "toy"

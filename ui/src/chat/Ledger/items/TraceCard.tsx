@@ -10,6 +10,8 @@ import {
   approvalOf, durationOf, formatDuration, isLive, paramChips, paramEntries, sizeOf, tally, titleOf,
 } from "../invocationView";
 import { StatusChip } from "./StatusChip";
+import { parseStructuredCommand } from "./parseStructuredCommand";
+import { StructuredCommand } from "./StructuredCommand";
 import { cx } from "@/utils/cx";
 import styles from "./Trace.module.css";
 import itemStyles from "./items.module.css";
@@ -184,6 +186,7 @@ export const TraceCard = memo(function TraceCard({ call }: { call: LedgerCall })
   const { toggleInspect, inspected } = useLedgerContext();
   useInspectorSync(call);
   const [wrapOutput, setWrapOutput] = useState(true);
+  const [showRawInput, setShowRawInput] = useState(false);
   const pending = call.status === "pending";
   const liveOutput = useAppSelector((s) => (pending ? s.messages.liveToolOutputByToolUseId[call.id] : undefined));
   const liveInvocations = useAppSelector((s) => (pending ? s.messages.liveInvocationsByToolUseId[call.id] : undefined));
@@ -193,10 +196,25 @@ export const TraceCard = memo(function TraceCard({ call }: { call: LedgerCall })
 
   const { output } = call;
   const stdout = pending ? liveOutput ?? "" : output.stderr ? splitStderr(output.text).stdout : output.text;
+  const structured = call.form === "command" && !call.writing && call.input
+    ? parseStructuredCommand(call.input)
+    : null;
+  const inputSize = call.inputTokens !== undefined
+    ? formatTokenCount(call.inputTokens)
+    : call.input
+      ? sizeOf(call.input)
+      : null;
+  const stdoutLineCount = stdout ? stdout.replace(/\n$/, "").split("\n").length : 0;
 
   return (
     <div
-      className={cx(styles.card, call.status === "error" && styles.error, pending && styles.pending, open && styles.inspected)}
+      className={cx(
+        styles.card,
+        call.status === "error" && styles.error,
+        pending && !call.queued && styles.pending,
+        pending && call.queued && styles.queued,
+        open && styles.inspected,
+      )}
       data-testid="trace-card"
     >
       <div className={styles.head}>
@@ -206,7 +224,20 @@ export const TraceCard = memo(function TraceCard({ call }: { call: LedgerCall })
           {awaiting ? <Chip tone="warning">awaiting approval</Chip> : <StatusChip call={call} />}
         </button>
         <span className={styles.headRight}>
-          {call.input && <span>{sizeOf(call.input)}</span>}
+          {inputSize && (
+            <span className={cx(styles.headMeta, call.inputTruncated && styles.headMetaProminent)}>
+              {inputSize}
+            </span>
+          )}
+          {structured && (
+            <button
+              type="button"
+              className={cx(styles.link, showRawInput && styles.linkActive)}
+              onClick={() => setShowRawInput((v) => !v)}
+            >
+              {showRawInput ? "parsed" : "raw"}
+            </button>
+          )}
           {call.input && <CopyButton text={call.input} />}
           <button
             type="button"
@@ -220,16 +251,23 @@ export const TraceCard = memo(function TraceCard({ call }: { call: LedgerCall })
 
       {(call.input || (pending && call.writing)) && (
         <div className={styles.sec}>
-          <Box pinned={pending && !!call.writing} className={styles.wrap}>
-            {call.input}
-            {pending && call.writing && <span className={styles.cursor} />}
-          </Box>
+          {structured && !showRawInput ? (
+            <StructuredCommand parsed={structured} />
+          ) : (
+            <Box pinned={pending && !!call.writing} className={styles.wrap}>
+              {call.input}
+              {call.inputTruncated && (
+                <span className={styles.truncatedMark}>{pending && call.writing ? "\n… " : "\n…"}</span>
+              )}
+              {pending && call.writing && <span className={styles.cursor} />}
+            </Box>
+          )}
         </div>
       )}
 
       {invocations.length > 0 && <Invocations invocations={invocations} />}
 
-      {pending && !call.writing && !stdout && (
+      {pending && !call.writing && !call.queued && !stdout && (
         <div className={styles.waiting}>
           waiting for output<span className={styles.cursor} />
         </div>
@@ -240,7 +278,10 @@ export const TraceCard = memo(function TraceCard({ call }: { call: LedgerCall })
             label="output"
             meta={(() => {
               const t = outputTokensOf(call.output, call.meta);
-              return formatTokenCount(t.count, t.exact);
+              const parts = [];
+              if (stdoutLineCount > 6) parts.push(`${stdoutLineCount.toLocaleString()} lines`);
+              parts.push(formatTokenCount(t.count, t.exact));
+              return parts.join(" · ");
             })()}
             text={stdout}
             extra={pending ? <Chip tone="info">streaming</Chip> : undefined}

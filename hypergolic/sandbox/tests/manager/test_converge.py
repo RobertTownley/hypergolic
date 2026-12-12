@@ -21,7 +21,7 @@ async def test_hook_leaves_provisioning_sessions_to_creation_path():
     from tests.conftest import make_project, make_session
 
     make_project("p-prov")
-    sid = make_session(project_id="p-prov", worktree_status="cloning")
+    sid = make_session(project_id="p-prov", workspace_status="cloning")
     with patch(PROVISION, AsyncMock()) as provision:
         await converge_workspace_repos(sid, "cmd")
     provision.assert_not_awaited()

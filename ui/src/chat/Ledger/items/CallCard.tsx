@@ -42,7 +42,7 @@ export const CallCard = memo(function CallCard({ call }: { call: LedgerCall }) {
   const open = inspected?.kind === "call" && inspected.id === call.id;
 
   return (
-    <div className={cx(styles.card, styles[call.status], open && styles.inspected)}>
+    <div className={cx(styles.card, !(call.status === "pending" && call.queued) && styles[call.status], open && styles.inspected)}>
       <button
         type="button"
         className={cx(styles.head, styles.cardHead)}
@@ -65,8 +65,8 @@ export const CallCard = memo(function CallCard({ call }: { call: LedgerCall }) {
           </div>
         ) : (
           <div className={styles.pendingRow}>
-            {call.writing ? "writing input" : "waiting for output"}
-            <span className={styles.cursor} />
+            {call.writing ? "writing input" : call.queued ? "queued" : "waiting for output"}
+            {!call.queued && <span className={styles.cursor} />}
           </div>
         )
       ) : (

@@ -90,8 +90,6 @@
   background: var(--color-bg-tertiary);
   padding: 1px 6px;
   border-radius: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
 }
 
 .childCost {

@@ -34,7 +34,7 @@ export function useConcludeModals(sessionId: string, sessionStatus: SessionStatu
     async (
       rating: number,
       feedback: string,
-      deleteWorktree: boolean,
+      deleteWorkspace: boolean,
       deleteBranch: boolean,
     ) => {
       setShowConcludeModal(false);
@@ -45,7 +45,7 @@ export function useConcludeModals(sessionId: string, sessionStatus: SessionStatu
         session_id: sessionId,
         rating,
         feedback: feedback || null,
-        delete_worktree: deleteWorktree,
+        delete_workspace: deleteWorkspace,
         delete_branch: deleteBranch,
       });
     },

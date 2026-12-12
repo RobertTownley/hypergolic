@@ -1,4 +1,5 @@
 import { getJson, jsonBody } from "@/api/http";
+import type { Effort } from "@/shared/types/session";
 
 const BASE = "/api";
 
@@ -26,10 +27,14 @@ export interface ModelInfo {
   provider: string;
   pricing: Pricing;
   is_default: boolean;
+  default_effort?: Effort | null;
+  supported_efforts?: Effort[];
 }
 
 export interface SystemConfig {
   models: ModelInfo[];
+  default_role: string;
+  default_project: string | null;
   truncate_token_threshold: number;
   working_hours: WorkingHoursConfig | null;
 }

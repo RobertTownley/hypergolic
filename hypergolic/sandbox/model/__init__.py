@@ -1,5 +1,11 @@
 """Public authoring surface for project sandbox configs; internal code imports the submodules."""
 
+from hypergolic.sandbox.model.browser import (
+    BROWSER_STEPS,
+    PLAYWRIGHT_BROWSERS_PATH,
+    PLAYWRIGHT_VERSION,
+    browser_steps,
+)
 from hypergolic.sandbox.model.constants import (
     EGRESS_EXTERNAL_NETWORK,
     EGRESS_INTERNAL_NETWORK,
@@ -38,6 +44,7 @@ from hypergolic.sandbox.model.sandbox import (
 
 __all__ = [
     "AST_GREP_VERSION",
+    "BROWSER_STEPS",
     "DEFAULT_SANDBOX_ID",
     "EGRESS_EXTERNAL_NETWORK",
     "EGRESS_INTERNAL_NETWORK",
@@ -47,6 +54,8 @@ __all__ = [
     "HARNESS_MOUNT",
     "PACKAGE_ENV",
     "PACKAGE_MOUNT",
+    "PLAYWRIGHT_BROWSERS_PATH",
+    "PLAYWRIGHT_VERSION",
     "PYTHON_VERSION",
     "REQUIRED_BUILD_STEPS",
     "SANDBOX_TOOL_ID",
@@ -66,5 +75,6 @@ __all__ = [
     "Port",
     "ProjectSandbox",
     "Volume",
+    "browser_steps",
     "default_sandbox",
 ]

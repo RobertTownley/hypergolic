@@ -135,6 +135,8 @@ def request_body(
     output_config: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     thinks = thinking is not None and thinking.get("type") != "disabled"
+    effort = (output_config or {}).get("effort")
+    level = (effort if effort in ("low", "medium") else "high") if thinks else "low"
     body: dict[str, Any] = {
         "model": model,
         "input": _steps(messages),
@@ -142,7 +144,7 @@ def request_body(
         "stream": True,
         "generation_config": {
             "max_output_tokens": max_tokens,
-            "thinking_level": "high" if thinks else "low",
+            "thinking_level": level,
             "thinking_summaries": "auto",
         },
     }
@@ -153,9 +155,6 @@ def request_body(
             {"type": "function", "name": t["name"], "description": t.get("description", ""), "parameters": t["input_schema"]}
             for t in tools if "input_schema" in t
         ]
-    fmt = (output_config or {}).get("format")
-    if fmt and fmt.get("type") == "json_schema":
-        body["response_format"] = {"type": "text", "mime_type": "application/json", "schema": fmt["schema"]}
     return body
 
 

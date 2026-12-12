@@ -18,6 +18,7 @@ from hypergolic.sessions.status import set_session_status_and_broadcast
 from hypergolic.sessions.turn import NotifyFn, run_session_turn
 from hypergolic.telemetry.events import emit
 from hypergolic.tools.handlers import ApprovalCallback
+from hypergolic.watchers.inbox import flush_pending_for_user_turn
 from hypergolic.websocket.helpers import build_content_blocks
 from hypergolic.websocket.schemas import ConnectMessage
 from hypergolic.workflows.engine import WorkflowError, activate_workflow
@@ -84,6 +85,7 @@ async def handle_connect(
                 await notify({"type": "error", "detail": str(wfe), "session_id": session.id})
                 return
 
+        await flush_pending_for_user_turn(session.id)
         messages = _user_messages(request)
         # Persist before turn setup: the interrupted turn's event triggers a
         # client refetch that must find this message.

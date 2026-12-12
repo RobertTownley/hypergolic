@@ -20,7 +20,7 @@ def _classify_paths(
 ) -> tuple[list[str], list[str]]:
     """Split ``paths`` into (tracked, added-or-untracked).
 
-    Tracked paths (modified/deleted in the worktree relative to the index)
+    Tracked paths (modified/deleted in the workspace relative to the index)
     are reverted with ``git checkout``. Added-or-untracked paths have no
     committed content to restore, so they're removed from the index (if
     staged) and deleted from disk.

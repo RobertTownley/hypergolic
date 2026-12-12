@@ -1,6 +1,5 @@
 from hypergolic.contrib.tools.mcp_command.actions import (
     approve_mcp,
-    mcp_eval_behavior,
     run_mcp,
 )
 from hypergolic.contrib.tools.mcp_command.parse import (
@@ -10,7 +9,7 @@ from hypergolic.contrib.tools.mcp_command.parse import (
     parse_mcp,
 )
 from hypergolic.harness.primitives.results import CommandExample
-from hypergolic.harness.primitives.tool import HOST, Tool
+from hypergolic.harness.primitives.tool import Tool
 
 mcp_command = Tool(
     id="mcp",
@@ -47,9 +46,7 @@ mcp_command = Tool(
             command="mcp exec analytics query_chart --chart-id=abc123 | jq '.series'",
         ),
     ],
-    domain=HOST,
     approval=approve_mcp,
-    eval_behavior=mcp_eval_behavior,
     parse=parse_mcp,
     run=run_mcp,
 )

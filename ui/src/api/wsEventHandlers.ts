@@ -99,7 +99,7 @@ export function handleSessionConcluded(dispatch: AppDispatch, event: WsSessionCo
     concludedAt: event.concluded_at,
   }));
   // Auto-navigate away from the now-concluded session. Only fires after
-  // the server confirms the conclude succeeded, so dirty-worktree
+  // the server confirms the conclude succeeded, so dirty-workspace
   // rejections leave the user on the current session where the modal
   // can re-open with the error.
   const state = store.getState();

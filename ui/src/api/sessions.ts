@@ -1,6 +1,8 @@
 import type {
+  Effort,
   Session,
   SessionContext,
+  SessionWatchState,
   ConcludePreview,
   Message,
   ContentBlock,
@@ -22,14 +24,27 @@ export async function createSession(
   projectId: string,
   baseBranch: string,
   model?: string,
-  role: string = "generalist",
+  role?: string,
+  effort?: Effort | null,
 ): Promise<Session> {
   return getJson(`${BASE}/sessions`, "Failed to create session", jsonBody({
       model,
+      effort: effort ?? undefined,
       project_id: projectId,
       role,
       base_branch: baseBranch,
     }));
+}
+
+export async function updateSessionEffort(
+  sessionId: string,
+  effort: Effort | null,
+): Promise<Session> {
+  return getJson(
+    `${BASE}/sessions/${sessionId}`,
+    "Failed to update session effort",
+    { ...jsonBody({ effort }), method: "PATCH" },
+  );
 }
 
 export async function forkSession(sessionId: string, withWorkspace = false): Promise<Session> {
@@ -78,4 +93,20 @@ export async function fetchSessionContext(sessionId: string): Promise<SessionCon
 
 export async function fetchConcludePreview(sessionId: string): Promise<ConcludePreview> {
   return getJson(`${BASE}/sessions/${sessionId}/conclude-preview`, "Failed to fetch conclude preview");
+}
+
+export async function fetchSessionWatches(sessionId: string): Promise<SessionWatchState> {
+  return getJson(`${BASE}/sessions/${sessionId}/watches`, "Failed to fetch session watches");
+}
+
+export async function cancelSessionWatch(sessionId: string, watchId: string): Promise<void> {
+  await request(`${BASE}/sessions/${sessionId}/watches/${encodeURIComponent(watchId)}`, "Failed to cancel watch", { method: "DELETE" });
+}
+
+export async function wakeSessionEvents(sessionId: string, eventIds?: string[]): Promise<void> {
+  await getJson(`${BASE}/sessions/${sessionId}/events/wake`, "Failed to wake session", jsonBody({ event_ids: eventIds ?? null }));
+}
+
+export async function dismissSessionEvents(sessionId: string, eventIds?: string[]): Promise<void> {
+  await getJson(`${BASE}/sessions/${sessionId}/events/dismiss`, "Failed to dismiss events", jsonBody({ event_ids: eventIds ?? null }));
 }

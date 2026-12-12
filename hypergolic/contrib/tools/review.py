@@ -1,22 +1,19 @@
 """Dispatch a reviewer subagent to critique the session's in-progress work.
 
-The ``review`` tool assembles a compact review request — commit log,
-diffstat, optional caller-supplied context, and the diff itself only when
-small — then dispatches a ``reviewer``-role subagent. ``repo`` selects which
-of the session's repos is reviewed:
+The ``review`` tool assembles a review request — full commit messages,
+diffstat, optional caller-supplied context, any prior blocking findings
+from this session, and the full diff (excluding lock/generated files) —
+then dispatches a ``reviewer``-role subagent. ``repo`` selects which of
+the session's repos is reviewed:
 
-- ``app`` (default): the session branch vs its base. The reviewer's own
-  worktree is cut from this branch's tip, so large diffs are fetched on
-  demand instead of inlined into every turn's context.
+- ``app`` (default): the session branch vs its base.
 - ``harness``: the /harness clone's session branch vs the harness main.
-  Those commits exist only in this session's sandbox, so the diff must fit
-  inline (the reviewer's own /harness clone sits at the base for context).
 
 Validation (all run before dispatch, so a bad review attempt never creates
 a child session):
 
 - The current session must have a workspace and a base branch.
-- The selected worktree must be clean (checked inside the sandbox) — the
+- The selected workspace must be clean (checked inside the sandbox) — the
   reviewer needs to see committed work; in-progress merges are rejected too.
 - There must be at least one commit to review.
 """
@@ -24,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import OrderedDict
 from functools import partial
 from pathlib import Path
 from typing import Literal
@@ -31,11 +29,10 @@ from typing import Literal
 from pydantic import Field
 
 from hypergolic.commands.argv import positional
-from hypergolic.contrib.roles.review import parse_review
+from hypergolic.contrib.roles.review import Finding, parse_review
 from hypergolic.contrib.tools.diff_format import (
     EXCLUDED_NOTE,
     EXCLUDED_PATHSPECS,
-    MAX_INLINE_DIFF_CHARS,
     fetch_diff_instruction,
 )
 from hypergolic.contrib.tools.dispatch import DISPATCH_PROMPT
@@ -47,6 +44,7 @@ from hypergolic.git.harness_repo import (
 )
 from hypergolic.harness.app.state import get_app
 from hypergolic.harness.primitives.approval import always
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.tools import guaranteed_output
@@ -62,6 +60,19 @@ ReviewRepo = Literal["app", "harness"]
 _WORKDIRS: dict[ReviewRepo, str] = {
     "app": "/app", "harness": "/harness",
 }
+
+_MAX_PRIOR_ENTRIES = 256
+_prior_blocking: OrderedDict[tuple[str, ReviewRepo], list[Finding]] = OrderedDict()
+
+
+def _record_prior(key: tuple[str, ReviewRepo], findings: list[Finding]) -> None:
+    if not findings:
+        _prior_blocking.pop(key, None)
+        return
+    _prior_blocking[key] = list(findings)
+    _prior_blocking.move_to_end(key)
+    while len(_prior_blocking) > _MAX_PRIOR_ENTRIES:
+        _prior_blocking.popitem(last=False)
 
 
 class ReviewInput(InputSchema):
@@ -88,30 +99,36 @@ _git = partial(git_checked, error=_ReviewNotReadyError)
 
 
 def _tail_sections(
-    context: str, commits: str, stat: str, diff: str,
-    oversize_instruction: str,
+    context: str,
+    commits: str,
+    stat: str,
+    diff: str,
+    lockfile_only_instruction: str,
+    *,
+    prior_blocking: list[Finding] | None = None,
 ) -> list[str]:
-    """Context/commits/stat/diff sections shared by every repo's request.
-
-    ``oversize_instruction`` handles a diff that is empty (only excluded
-    files) or too large to inline: every repo's commits are fetchable by
-    the reviewer (from origin or from a checkpoint ref), so nothing here
-    is a hard failure.
-    """
+    """Prior findings/context/commits/stat/diff sections shared by every request."""
     sections = []
+    if prior_blocking:
+        bullets = "\n".join(f"- `{f.location}`: {f.issue}" for f in prior_blocking)
+        sections.append(
+            "## Prior review findings\n\n"
+            "A prior review in this session requested changes for these blocking issues. "
+            f"Verify each is resolved in the current diff:\n\n{bullets}"
+        )
     if context.strip():
         sections.append(f"## Context from the requesting agent\n\n{context.strip()}")
     sections.append(f"## Commits\n\n```\n{commits.strip()}\n```")
     sections.append(f"## Changed files\n\n```\n{stat.strip()}\n```")
-    if diff.strip() and len(diff) <= MAX_INLINE_DIFF_CHARS:
+    if diff.strip():
         sections.append(f"## Diff\n\n{EXCLUDED_NOTE}\n\n```diff\n{diff}\n```")
     else:
-        sections.append(f"## Diff\n\n{oversize_instruction}")
+        sections.append(f"## Diff\n\n{lockfile_only_instruction}")
     return sections
 
 
 async def _base_rev(
-    session, base_branch: str, worktree_path: Path,
+    session, base_branch: str, workspace_path: Path,
 ) -> tuple[str, str]:
     """Revision naming the base inside the session's repo.
 
@@ -127,13 +144,13 @@ async def _base_rev(
         raise _ReviewNotReadyError(f"Unknown project {session.project_id!r}.")
     if session.conducted_by:
         source_ref = f"refs/heads/{visible_base(session) or base_branch}"
-        await _git(worktree_path, "fetch", "--quiet", "origin", source_ref)
+        await _git(workspace_path, "fetch", "--quiet", "origin", source_ref)
         return "FETCH_HEAD", source_ref
     try:
         base_ref = await base_ref_for(session, project)
     except SandboxGitError as exc:
         raise _ReviewNotReadyError(str(exc)) from None
-    await _git(worktree_path, "fetch", "--quiet", "origin", base_ref)
+    await _git(workspace_path, "fetch", "--quiet", "origin", base_ref)
     return "FETCH_HEAD", base_ref
 
 
@@ -141,13 +158,14 @@ async def _build_review_request(
     *,
     session,
     base_branch: str,
-    worktree_branch: str,
-    worktree_path: Path,
+    workspace_branch: str,
+    workspace_path: Path,
     context: str,
+    prior_blocking: list[Finding] | None = None,
 ) -> str:
-    base_rev, base_ref = await _base_rev(session, base_branch, worktree_path)
+    base_rev, base_ref = await _base_rev(session, base_branch, workspace_path)
     # The in-container checkout carries the base branch's *name*, so revs
-    # are HEAD-relative; *worktree_branch* is the session's host-side label.
+    # are HEAD-relative; *workspace_branch* is the session's host-side label.
     span = f"{base_rev}...HEAD"
     commit_span = f"{base_rev}..HEAD"
     # What the *reviewer* runs in its own clone (cut from this branch's tip):
@@ -155,32 +173,36 @@ async def _build_review_request(
     reader_span = "FETCH_HEAD...HEAD"
     reader_pre = f"git fetch origin {base_ref}"
 
-    ahead = await _git(worktree_path, "rev-list", "--count", commit_span)
+    ahead = await _git(workspace_path, "rev-list", "--count", commit_span)
     if not int(ahead.strip() or 0):
         raise _ReviewNotReadyError(
-            f"No commits on `{worktree_branch}` beyond `{base_branch}` yet — "
+            f"No commits on `{workspace_branch}` beyond `{base_branch}` yet — "
             "commit your work before requesting a review. (Committed to "
             "/harness instead? Pass `--repo harness`.)"
         )
 
-    commits = await _git(worktree_path, "log", "--format=%h %s", commit_span)
-    stat = await _git(worktree_path, "diff", "--stat", span)
-    diff = await _git(worktree_path, "diff", span, "--", ".", *EXCLUDED_PATHSPECS)
+    commits = await _git(workspace_path, "log", "--format=%h %B", commit_span)
+    stat = await _git(workspace_path, "diff", "--stat", span)
+    diff = await _git(workspace_path, "diff", span, "--", ".", *EXCLUDED_PATHSPECS)
 
     sections = [
         REVIEW_REQUEST_HEADER,
-        f"- Branch: `{worktree_branch}`\n- Base: `{base_branch}`",
+        f"- Branch: `{workspace_branch}`\n- Base: `{base_branch}`",
     ]
     sections += _tail_sections(
         context, commits, stat, diff,
-        fetch_diff_instruction(
-            reader_span, diff_is_empty=not diff.strip(), pre_command=reader_pre,
-        ),
+        fetch_diff_instruction(reader_span, pre_command=reader_pre),
+        prior_blocking=prior_blocking,
     )
     return "\n\n".join(sections)
 
 
-async def _build_harness_request(*, session, context: str) -> str:
+async def _build_harness_request(
+    *,
+    session,
+    context: str,
+    prior_blocking: list[Finding] | None = None,
+) -> str:
     base = await asyncio.to_thread(harness_base_branch)
     if base is None:
         raise _ReviewNotReadyError(
@@ -200,7 +222,7 @@ async def _build_harness_request(*, session, context: str) -> str:
             "commit your work before requesting a review."
         )
 
-    commits = await _git(path, "log", "--format=%h %s", "FETCH_HEAD..HEAD")
+    commits = await _git(path, "log", "--format=%h %B", "FETCH_HEAD..HEAD")
     stat = await _git(path, "diff", "--stat", "FETCH_HEAD...HEAD")
     diff = await _git(path, "diff", "FETCH_HEAD...HEAD", "--", ".",
                       *EXCLUDED_PATHSPECS)
@@ -218,9 +240,10 @@ async def _build_harness_request(*, session, context: str) -> str:
     sections += _tail_sections(
         context, commits, stat, diff,
         fetch_diff_instruction(
-            "HEAD...FETCH_HEAD", diff_is_empty=not diff.strip(),
+            "HEAD...FETCH_HEAD",
             pre_command=f"cd /harness && git fetch origin {ref}",
         ),
+        prior_blocking=prior_blocking,
     )
     return "\n\n".join(sections)
 
@@ -246,7 +269,7 @@ async def _handle_review(inp: ReviewInput, ctx: ToolContext) -> ToolResult:
     from hypergolic.dispatch.runner import dispatch
     from hypergolic.git.sandbox_integrate import (
         SandboxGitError,
-        assert_sandbox_worktree_clean,
+        assert_sandbox_workspace_clean,
     )
 
     session = ctx.session
@@ -258,24 +281,27 @@ async def _handle_review(inp: ReviewInput, ctx: ToolContext) -> ToolResult:
             is_error=True,
         )
     try:
-        await assert_sandbox_worktree_clean(
+        await assert_sandbox_workspace_clean(
             session, project, workdir=_WORKDIRS[inp.repo],
         )
     except SandboxGitError as exc:
-        return ToolResult.text(f"Cannot review a dirty worktree. {exc}", is_error=True)
+        return ToolResult.text(f"Cannot review a dirty workspace. {exc}", is_error=True)
 
+    key = (session.id, inp.repo)
+    prior = _prior_blocking.get(key)
     try:
         if inp.repo == "harness":
             prompt_text = await _build_harness_request(
-                session=session, context=inp.context,
+                session=session, context=inp.context, prior_blocking=prior,
             )
         else:
             prompt_text = await _build_review_request(
                 session=session,
                 base_branch=session.base_branch,
-                worktree_branch=session.live_branch(),
-                worktree_path=Path(session.worktree_path),
+                workspace_branch=session.live_branch(),
+                workspace_path=Path(session.workspace_path),
                 context=inp.context,
+                prior_blocking=prior,
             )
     except _ReviewNotReadyError as exc:
         return ToolResult.text(str(exc), is_error=True)
@@ -288,10 +314,14 @@ async def _handle_review(inp: ReviewInput, ctx: ToolContext) -> ToolResult:
         role="reviewer",
     )
 
-    if result.outcome in ("success", "ended_turn"):
-        text = (result.reply_text if result.auto_concluded else result.conclusion) or ""
-        review = parse_review(text)
-        text = review.render() if review else text
+    if result.outcome == "success":
+        review = parse_review(result.output)
+        if review is not None:
+            if review.verdict == "request_changes":
+                _record_prior(key, review.blocking)
+            else:
+                _prior_blocking.pop(key, None)
+        text = review.render() if review else result.conclusion
         guaranteed_output.post(session.id, text)
         return ToolResult.text(text)
     return ToolResult.text(
@@ -306,14 +336,14 @@ ReviewTool = Tool(
     name="Review",
     description=(
         "Critique committed work vs base: /app branch (default) or /harness "
-        "edits. Needs a clean worktree"
+        "edits. Needs a clean workspace"
     ),
     input_schema=ReviewInput,
     argv=positional(joined="context", values={"repo"}),
     usage="review [--repo app|harness] [context...]",
     run=_handle_review,
+    eval_behavior=always_execute,
     approval=always("ALLOW"),
-    requires_worktree=True,
 )
 
 

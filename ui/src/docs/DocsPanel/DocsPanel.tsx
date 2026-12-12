@@ -1,15 +1,29 @@
-import { BookIcon, FileTextIcon } from "lucide-react";
+import { BookIcon, FileTextIcon, PanelLeftCloseIcon } from "lucide-react";
+import { useAppDispatch } from "@/store";
+import { toggleSubSidebar } from "@/store/uiSlice";
 import { useDocs } from "@/docs/hooks/useDocs";
 import { Panel, PanelHeader, PanelBody } from "@/shared/components/Panel";
-import { ListItem, Spinner } from "@/shared/components";
+import { IconButton, ListItem, Spinner } from "@/shared/components";
 import styles from "./DocsPanel.module.css";
 
 export function DocsPanel() {
+  const dispatch = useAppDispatch();
   const { entries, entriesLoading, selectedSlug, selectDoc } = useDocs();
 
   return (
     <Panel>
-      <PanelHeader icon={<BookIcon />}>Docs</PanelHeader>
+      <PanelHeader
+        icon={<BookIcon />}
+        actions={
+          <IconButton
+            icon={<PanelLeftCloseIcon />}
+            tooltip="Hide docs navigation"
+            onClick={() => dispatch(toggleSubSidebar("help"))}
+          />
+        }
+      >
+        Docs
+      </PanelHeader>
       <PanelBody scrollable>
         {entriesLoading && entries.length === 0 ? (
           <Spinner centered />

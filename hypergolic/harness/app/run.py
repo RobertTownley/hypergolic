@@ -10,10 +10,13 @@ if TYPE_CHECKING:
 
 
 def expand_paths(app: App) -> None:
+    for w in app.watchers:
+        w.expand_prompt_paths()
     for p in app.projects:
         p.git_root = str(Path(p.git_root).expanduser())
-        if p.prompt_path:
-            p.prompt_path = str(Path(p.prompt_path).expanduser())
+        p.expand_prompt_paths()
+        for w in p.watchers:
+            w.expand_prompt_paths()
 
 
 def run_app(app: App) -> None:

@@ -45,8 +45,8 @@ def _clean():
 # ── agent parent inbox ───────────────────────────────────────────
 
 
-async def _pending(req: ApprovalRequest, human: Human):
-    inbox = approval_delegate.open_inbox(CHILD, BRANCH)
+async def _pending(req: ApprovalRequest, human: Human, harness_branch: str | None = None):
+    inbox = approval_delegate.open_inbox(CHILD, BRANCH, harness_branch)
     _child_to_parent[CHILD] = PARENT
     task = asyncio.ensure_future(approval_delegate.ask(req, human))
     pending = await inbox.get()
@@ -60,6 +60,13 @@ async def test_parent_approves_a_merge_into_its_branch():
     response = await task
     assert response.approved and response.annotations[0].comment == "looks good"
     assert response.annotations[0].highlighted_text == ""  # reads like a user note, no parent label
+
+
+async def test_parent_approves_a_harness_merge_into_its_harness_branch():
+    task, pending = await _pending(_req(branch="parent-live-harness", repo="harness"), Human(), "parent-live-harness")
+    assert pending.parent_may_approve
+    assert approval_delegate.answer("r1", PARENT, "approve") is None
+    assert (await task).approved
 
 
 @pytest.mark.parametrize("req", [_req(branch="main"), _req(repo="harness"), _req(tool="host_cmd")])
@@ -107,6 +114,16 @@ async def test_a_merge_gate_cannot_be_mocked():
     task, pending = await _pending(_req(), Human())
     assert "mock" not in approval_delegate.describe(pending).split("Answer with:")[1].split("\n")[0]
     assert "cannot be mocked" in (approval_delegate.answer("r1", PARENT, "mock", result="ok") or "")
+    approval_delegate.close(CHILD)
+    await task
+
+
+async def test_conducted_merge_gate_does_not_suggest_mock():
+    conducted_land = replace(_req(), conducted=True)
+    task, pending = await _pending(conducted_land, Human())
+    described = approval_delegate.describe(pending)
+    assert "evaluate --resume r1 --outcome approve|deny|escalate" in described
+    assert "answer with mock" not in described
     approval_delegate.close(CHILD)
     await task
 

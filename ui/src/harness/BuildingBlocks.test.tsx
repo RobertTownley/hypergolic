@@ -21,16 +21,16 @@ function block(overrides: Partial<BuildingBlock>): BuildingBlock {
   };
 }
 
-const notion = block({
-  id: "notion",
-  name: "Notion",
+const taskwell = block({
+  id: "taskwell",
+  name: "Taskwell",
   description: "Track tickets",
-  path: "/harness/skills/notion/prompt.md",
-  harness_path: "skills/notion/prompt.md",
-  content: "# Notion\nintro\n## Tickets\nMove to In Review\nMove to Done\n",
-  relations: [{ label: "tool", ref: { kind: "tool", id: "notion-cli" } }],
+  path: "/harness/skills/taskwell/prompt.md",
+  harness_path: "skills/taskwell/prompt.md",
+  content: "# Taskwell\nintro\n## Tickets\nMove to In Review\nMove to Done\n",
+  relations: [{ label: "tool", ref: { kind: "tool", id: "taskwell-cli" } }],
 });
-const cli = block({ kind: "tool", id: "notion-cli", name: "Notion CLI", builtin: true, content_is_file: false });
+const cli = block({ kind: "tool", id: "taskwell-cli", name: "Taskwell CLI", builtin: true, content_is_file: false });
 
 function renderBlocks({ withSession = true } = {}) {
   const store = createTestStore();
@@ -49,35 +49,35 @@ function codeSelections(store: ReturnType<typeof createTestStore>) {
 describe("BuildingBlocks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(catalogApi.fetchCatalog).mockResolvedValue([notion, cli]);
+    vi.mocked(catalogApi.fetchCatalog).mockResolvedValue([taskwell, cli]);
     vi.mocked(filesApi.fetchHarnessFileTree).mockResolvedValue({ session_id: "harness", root: "/h", tree: [] });
   });
 
   it("defaults to the catalog and switches to harness source", async () => {
     renderBlocks();
-    expect(await screen.findByText("notion")).toBeTruthy();
+    expect(await screen.findByText("taskwell")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Harness Source Code/ }));
     await waitFor(() => expect(screen.getByLabelText("Harness files")).toBeTruthy());
   });
 
   it("filters by text and by kind", async () => {
     renderBlocks();
-    await screen.findByText("notion");
+    await screen.findByText("taskwell");
     fireEvent.change(screen.getByLabelText("Filter building blocks"), { target: { value: "cli" } });
     expect(screen.queryByText("Track tickets")).toBeNull();
     fireEvent.change(screen.getByLabelText("Filter building blocks"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: /Tools/ }));
-    expect(document.querySelector("[data-block='skill:notion']")).toBeNull();
-    expect(document.querySelector("[data-block='tool:notion-cli']")).not.toBeNull();
+    expect(document.querySelector("[data-block='skill:taskwell']")).toBeNull();
+    expect(document.querySelector("[data-block='tool:taskwell-cli']")).not.toBeNull();
   });
 
   it("attaches a markdown section as a code selection naming the file", async () => {
     const store = renderBlocks();
-    fireEvent.click(await screen.findByText("notion"));
+    fireEvent.click(await screen.findByText("taskwell"));
     fireEvent.click(screen.getByLabelText('Attach section "Tickets"'));
     expect(codeSelections(store)).toHaveLength(1);
     expect(codeSelections(store)[0].selection).toEqual({
-      filePath: "/harness/skills/notion/prompt.md",
+      filePath: "/harness/skills/taskwell/prompt.md",
       startLine: 3,
       endLine: 5,
       content: "## Tickets\nMove to In Review\nMove to Done",
@@ -87,7 +87,7 @@ describe("BuildingBlocks", () => {
 
   it("shows markdown rendered by default and wraps long lines in the lines view", async () => {
     renderBlocks();
-    fireEvent.click(await screen.findByText("notion"));
+    fireEvent.click(await screen.findByText("taskwell"));
     expect(screen.getByRole("radio", { name: "Rendered" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "Lines" }));
     const line = await screen.findByText("Move to Done", { exact: false });
@@ -96,27 +96,27 @@ describe("BuildingBlocks", () => {
 
   it("attaches the whole block", async () => {
     const store = renderBlocks();
-    fireEvent.click(await screen.findByText("notion"));
-    fireEvent.click(screen.getByLabelText("Attach all of notion"));
+    fireEvent.click(await screen.findByText("taskwell"));
+    fireEvent.click(screen.getByLabelText("Attach all of taskwell"));
     expect(codeSelections(store)[0].selection).toMatchObject({ startLine: 1, endLine: 5 });
   });
 
   it("disables attaching without an active session", async () => {
     renderBlocks({ withSession: false });
-    fireEvent.click(await screen.findByText("notion"));
-    expect((screen.getByLabelText("Attach all of notion") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(await screen.findByText("taskwell"));
+    expect((screen.getByLabelText("Attach all of taskwell") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("navigates relations and opens source in the source tab", async () => {
     const store = renderBlocks();
-    fireEvent.click(await screen.findByText("notion"));
-    fireEvent.click(screen.getByTitle("tool: tool notion-cli"));
-    expect(store.getState().catalog.selected).toEqual({ kind: "tool", id: "notion-cli" });
+    fireEvent.click(await screen.findByText("taskwell"));
+    fireEvent.click(screen.getByTitle("tool: tool taskwell-cli"));
+    expect(store.getState().catalog.selected).toEqual({ kind: "tool", id: "taskwell-cli" });
 
-    fireEvent.click(document.querySelector("[data-block='skill:notion']")!);
+    fireEvent.click(document.querySelector("[data-block='skill:taskwell']")!);
     fireEvent.click(screen.getByRole("button", { name: /Source/ }));
     expect(store.getState().catalog.view).toBe("source");
-    expect(store.getState().harness.selectedPath).toBe("skills/notion/prompt.md");
-    expect(store.getState().harness.expandedPaths).toEqual(expect.arrayContaining(["skills", "skills/notion"]));
+    expect(store.getState().harness.selectedPath).toBe("skills/taskwell/prompt.md");
+    expect(store.getState().harness.expandedPaths).toEqual(expect.arrayContaining(["skills", "skills/taskwell"]));
   });
 });

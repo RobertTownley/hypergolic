@@ -85,12 +85,19 @@ export interface ToolResultMeta {
   workflow_state_name?: string;
   output_tokens?: number;
   git_delta?: GitDelta;
+  watcher_id?: string;
+  watcher_name?: string;
+  watch_key?: string;
+  kind?: string;
+  title?: string;
+  body?: string;
+  data?: Record<string, unknown> | null;
 }
 
 export interface Message {
   id: string;
   session_id: string;
-  role: "user" | "assistant" | "system";
+  role: "user" | "assistant" | "system" | "event";
   content: ContentBlock[];
   model?: string | null;
   stop_reason?: string | null;

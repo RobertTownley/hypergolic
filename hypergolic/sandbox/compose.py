@@ -6,6 +6,7 @@ types + validation) stays separate from the compose/squid compilation backend.
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 from pathlib import Path
@@ -120,9 +121,7 @@ def render_squid_conf(egress: Egress) -> str | None:
         "read_timeout 1 day",
         "# Standard CONNECT/SSL ports",
         "acl SSL_ports port 443",
-        # Deduped: squid warns on a repeated port, and the conf is rendered
-        # once per provisioning, so a squid still up from before a port change
-        # answers every broker call with 403 until it is recreated.
+        # Deduped: squid warns on a repeated port.
         f"acl Safe_ports port {' '.join(dict.fromkeys(['80', '443', str(broker_port)]))}",
         "acl CONNECT method CONNECT",
         "http_access deny CONNECT !SSL_ports",
@@ -237,8 +236,17 @@ def _proxy_service(sandbox: ProjectSandbox) -> dict[str, Any]:
         # inject host-gateway for ordinary containers but not reliably for a
         # compose service.
         "extra_hosts": [f"{BROKER_HOST}:host-gateway"],
-        "labels": {"hypergolic.role": "proxy", **_session_label()},
+        "labels": {
+            "hypergolic.role": "proxy",
+            "hypergolic.squid-conf-hash": _squid_conf_hash(sandbox.egress),
+            **_session_label(),
+        },
     }
+
+
+def _squid_conf_hash(egress: Egress) -> str:
+    conf = render_squid_conf(egress) or ""
+    return hashlib.sha256(conf.encode()).hexdigest()[:12]
 
 
 def _service_for(sandbox: ProjectSandbox, c, is_default: bool) -> dict[str, Any]:
@@ -246,8 +254,8 @@ def _service_for(sandbox: ProjectSandbox, c, is_default: bool) -> dict[str, Any]
     if not c.skip_workspace_mount:
         svc["volumes"] = _workspace_volumes()
     for m in c.host_mounts:
-        # Long-form bind entry: never falls back to named-volume
-        # interpretation and is robust to ':' in the source path.
+        if not m.is_available():
+            continue
         svc.setdefault("volumes", []).append({
             "type": "bind",
             "source": str(Path(m.source).expanduser()),

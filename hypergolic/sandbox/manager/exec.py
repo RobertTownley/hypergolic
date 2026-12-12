@@ -2,18 +2,27 @@ import logging
 import time
 
 from hypergolic.db.models import DBSandbox
-from hypergolic.sandbox.exec_env import exec_argv, exec_env, register_exec, release_exec
+from hypergolic.git.sandbox_repo import container_name
+from hypergolic.sandbox.exec_env import (
+    exec_argv,
+    exec_env,
+    pop_exec_images,
+    pop_exec_images_dropped,
+    register_exec,
+    release_exec,
+)
 from hypergolic.sandbox.manager import docker, sandbox_rows
 from hypergolic.sandbox.manager.converge import ensure_up
 from hypergolic.sandbox.manager.docker import OnChunk
 from hypergolic.sandbox.manager.provisioning import (
     _cleanup_resolved_config,
     _find_default_service,
-    _parse_config,
     _prepare_run_config,
+    _read_cached_config,
 )
 from hypergolic.sandbox.manager.start import _start_lock
 from hypergolic.sandbox.manager.types import (
+    ComposeConfig,
     ExecResult,
     SandboxError,
     SandboxNotReadyError,
@@ -103,8 +112,11 @@ async def exec_in_sandbox(
     on_chunk: OnChunk | None = None,
     invocation_id: str | None = None,
     tool_use_id: str | None = None,
+    measure_cpu: bool = True,
+    sandbox: DBSandbox | None = None,
 ) -> ExecResult:
-    sandbox = await sandbox_rows.get(session_id, sandbox_id or tool_id)
+    if sandbox is None:
+        sandbox = await sandbox_rows.get(session_id, sandbox_id or tool_id)
 
     if sandbox is None:
         raise SandboxNotReadyError("Sandbox is starting up.")
@@ -128,7 +140,7 @@ async def exec_in_sandbox(
         raise SandboxError("Sandbox has no compose project name. This is a bug.")
 
     try:
-        config = _parse_config(sandbox.config_path)
+        config = _read_cached_config(sandbox.config_path)
     except SandboxError:
         config = None
 
@@ -173,10 +185,13 @@ async def exec_in_sandbox(
             if on_chunk is not None:
                 await on_chunk(name, text)
 
-        meter = ExecMeter(span, sandbox.compose_project, service_name, command)
+        meter = ExecMeter(
+            span, sandbox.compose_project, service_name, command, measure_cpu=measure_cpu
+        )
+        target = _target_container(sandbox.compose_project, service_name, config)
         try:
             result = await _run_exec(
-                sandbox, project_root, session_id, exec_id, service_name, command,
+                sandbox, project_root, session_id, exec_id, target, command,
                 timeout=timeout, workdir=workdir, persist_state=persist_state,
                 restore_cwd=restore_cwd, on_chunk=traced_chunk,
             )
@@ -192,12 +207,24 @@ async def exec_in_sandbox(
         return result
 
 
+def _target_container(
+    compose_project: str, service_name: str, config: ComposeConfig | None
+) -> str:
+    if config is not None:
+        svc = config.get("services", {}).get(service_name)
+        if isinstance(svc, dict):
+            explicit = svc.get("container_name")
+            if isinstance(explicit, str) and explicit:
+                return explicit
+    return container_name(compose_project, service_name)
+
+
 async def _run_exec(
     sandbox: DBSandbox,
     project_root: str | None,
     session_id: str,
     exec_id: str,
-    service_name: str,
+    target_container: str,
     command: str,
     *,
     timeout: int,
@@ -208,17 +235,15 @@ async def _run_exec(
 ) -> ExecResult:
     assert sandbox.compose_project
     try:
-        exec_args = ["exec", "-T", *exec_env(session_id, exec_id)]
+        exec_args = ["exec", *exec_env(session_id, exec_id)]
         if workdir is not None:
             exec_args += ["-w", workdir]
-        exec_args += [service_name, *exec_argv(
+        exec_args += [target_container, *exec_argv(
             command, persist_state=persist_state, restore_cwd=restore_cwd
         )]
 
-        result = await docker._run_compose(
+        result = await docker._run_docker(
             *exec_args,
-            project_name=sandbox.compose_project,
-            config_path=sandbox.config_path,
             timeout=timeout,
             suspend_key=exec_id,
             on_chunk=on_chunk,
@@ -233,15 +258,15 @@ async def _run_exec(
             with tracer.start_as_current_span("sandbox.recover"):
                 recovered = await _recover_container(sandbox, project_root)
             if recovered:
-                result = await docker._run_compose(
+                result = await docker._run_docker(
                     *exec_args,
-                    project_name=sandbox.compose_project,
-                    config_path=sandbox.config_path,
                     timeout=timeout,
                     suspend_key=exec_id,
                     on_chunk=on_chunk,
                 )
 
+        result.images = pop_exec_images(exec_id)
+        result.dropped_images = pop_exec_images_dropped(exec_id)
         return result
     finally:
         release_exec(exec_id)

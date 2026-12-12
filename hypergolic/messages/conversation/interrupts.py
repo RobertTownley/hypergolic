@@ -1,5 +1,3 @@
-import asyncio
-
 from anthropic.types import (
     Message,
     MessageParam,
@@ -24,7 +22,7 @@ def _extract_partial_text(snapshot: Message | None) -> str | None:
 
 
 async def _persist_partial_assistant_message(session_id: str, text: str) -> None:
-    await asyncio.to_thread(message_rows.insert, DBMessage(
+    await message_rows.ainsert(DBMessage(
         session_id=session_id,
         content=[{"type": "text", "text": text + INTERRUPTED_SUFFIX}],
         role="assistant",

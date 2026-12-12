@@ -19,6 +19,10 @@ _PASS_THROUGH = TERMINAL_STATUSES | {SessionStatus.ERROR}
 WAITING_STATUSES = frozenset({SessionStatus.AWAITING_APPROVAL, SessionStatus.AWAITING_INPUT})
 
 
+def has_open_cards(session_id: str) -> bool:
+    return bool(_open_cards.get(session_id))
+
+
 def _shown(session_id: str) -> SessionStatus | None:
     cards = _open_cards.get(session_id)
     if not cards:
@@ -39,9 +43,16 @@ def get_session_status(session_id: str) -> SessionStatus:
     return SessionStatus(session_rows.fetch_one(session_id).status)
 
 
+async def aget_session_status(session_id: str) -> SessionStatus:
+    row = await session_rows.afetch(session_id)
+    if row is None:
+        raise LookupError(f"Session {session_id!r} not found")
+    return SessionStatus(row.status)
+
+
 async def finalize_turn(session_id: str, broadcast: BroadcastFn) -> None:
-    current = await asyncio.to_thread(get_session_status, session_id)
-    if current not in TERMINAL_STATUSES:
+    row = await session_rows.afetch(session_id)
+    if row is not None and SessionStatus(row.status) not in TERMINAL_STATUSES:
         await set_session_status_and_broadcast(session_id, SessionStatus.IDLE, broadcast)
 
 
@@ -93,17 +104,23 @@ async def approval_closed(
     _open_cards.pop(session_id, None)
     status = _underlying.pop(session_id, SessionStatus.TOOL_USE)
     await _write_and_broadcast(session_id, status, broadcast)
+    if status == SessionStatus.IDLE:
+        from hypergolic.watchers.inbox import schedule_inbox_drain
+
+        schedule_inbox_drain(session_id)
 
 
 async def _write_and_broadcast(
     session_id: str, status: SessionStatus, broadcast: BroadcastFn,
 ) -> None:
-    await asyncio.to_thread(set_session_status, session_id, status)
-    await broadcast(
-        BroadcastEvent(
-            type="session_status_change",
-            role="system",
-            content=[{"status": status.value}],
-            session_id=session_id,
-        )
+    await asyncio.gather(
+        session_rows.aupdate(session_id, status=status),
+        broadcast(
+            BroadcastEvent(
+                type="session_status_change",
+                role="system",
+                content=[{"status": status.value}],
+                session_id=session_id,
+            )
+        ),
     )

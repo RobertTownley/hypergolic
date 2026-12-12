@@ -125,18 +125,81 @@
 .inputWrapper {
   position: relative;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
   gap: 8px;
   background: var(--color-bg-container);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
-  padding: 12px 12px 12px 8px;
-  transition: border-color 0.2s;
+  padding: 11px 12px 9px 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  overflow: visible;
+}
+
+.inputStreaming::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 16px;
+  right: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-primary), transparent);
+  animation: composerShimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes composerShimmer {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.9; }
 }
 
 .inputWrapper:focus-within {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px rgb(var(--rgb-primary) / 0.1);
+  box-shadow: 0 0 0 2px rgb(var(--rgb-primary) / 0.12);
+}
+
+.inputRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.composerBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.composerMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.metaChip,
+.roleChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.metaChip {
+  color: var(--color-text-tertiary);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--color-border-secondary);
+}
+
+.roleChip {
+  color: var(--color-success);
+  background: rgb(var(--rgb-success) / 0.1);
+  border: 1px solid rgb(var(--rgb-success) / 0.24);
 }
 
 .attachButton,

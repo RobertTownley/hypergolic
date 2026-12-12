@@ -33,7 +33,7 @@ export async function openHarnessSession(dispatch: AppDispatch): Promise<void> {
     throw new Error("Harness project has no git branch");
   }
 
-  const result = await dispatch(addSession({ projectId: HARNESS_PROJECT_ID, baseBranch }));
+  const result = await dispatch(addSession({ projectId: HARNESS_PROJECT_ID, baseBranch, role: "generalist" }));
   if (addSession.rejected.match(result)) {
     throw new Error(result.error.message ?? "Failed to create harness session");
   }

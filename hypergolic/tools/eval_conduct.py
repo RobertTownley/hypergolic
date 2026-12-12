@@ -19,8 +19,10 @@ def is_conducted(session: Session) -> bool:
 
 
 async def eval_behavior(tool: Tool, parsed: Any, session: Session) -> EvalBehavior:
-    if tool.eval_behavior is None or not is_conducted(session):
+    if not is_conducted(session):
         return EvalBehavior.EXECUTE
+    if tool.eval_behavior is None:
+        return EvalBehavior.CONDUCT
     try:
         return EvalBehavior(await tool.eval_behavior(ApprovalContext(input=parsed, session=session)))
     except Exception:

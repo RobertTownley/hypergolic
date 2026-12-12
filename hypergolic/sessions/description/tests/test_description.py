@@ -5,7 +5,7 @@ import pytest
 from hypergolic.sessions.description.generate import (
     DESCRIPTION_CHAR_THRESHOLD,
     _generate_description,
-    _get_dispatch_prompt,
+    _should_generate_description,
     maybe_generate_description,
 )
 from hypergolic.sessions.description.store import (
@@ -14,7 +14,6 @@ from hypergolic.sessions.description.store import (
 )
 from hypergolic.sessions.description.text import (
     count_user_text_chars,
-    extract_text,
     get_user_text_preview,
 )
 from tests.conftest import make_message, make_session
@@ -29,14 +28,9 @@ def test_count_user_text_chars_counts_only_visible_user_text():
         {"type": "text", "text": "abc"},
         {"type": "tool_result", "tool_use_id": "t1", "content": "big data"},
     ])
-    make_message("s1", "user", content="raw string")
+    make_message("s1", "user", "third text")
 
     assert count_user_text_chars("s1") == 11 + 3 + 10
-
-
-def test_extract_text_returns_empty_for_unexpected_types():
-    assert extract_text(12345) == ""
-    assert extract_text(None) == ""
 
 
 def test_save_and_get_description():
@@ -50,12 +44,12 @@ def test_get_user_text_preview_joins_user_text_and_truncates():
     make_session(sid="s1")
     make_message("s1", "user", "first message")
     make_message("s1", "assistant", "ignored")
-    make_message("s1", "user", content="raw string msg")
+    make_message("s1", "user", "second message")
     make_message("s1", "user", "x" * 3000)
 
     preview = get_user_text_preview("s1")
     assert "first message" in preview
-    assert "raw string msg" in preview
+    assert "second message" in preview
     assert "ignored" not in preview
     assert len(preview) == 2000
 
@@ -147,39 +141,18 @@ async def test_maybe_generate_fires_at_threshold(broadcast):
             mock_create_task.assert_called_once_with(sentinel)
 
 
-def test_get_dispatch_prompt():
+async def test_child_session_is_described_from_its_task_not_dispatch_prompt(broadcast):
     make_session(sid="parent")
-    make_session(sid="child", parent_id="parent", dispatch_prompt="  Research the architecture of the project\n")
-    make_session(sid="child2", parent_id="parent", dispatch_prompt="Do the thing")
-
-    assert _get_dispatch_prompt("parent") is None
-    assert _get_dispatch_prompt("child") == "Research the architecture of the project"
-    assert _get_dispatch_prompt("child2") == "Do the thing"
-
-
-async def test_maybe_generate_fires_immediately_for_child_session(broadcast):
-    make_session(sid="parent")
-    make_session(sid="child", parent_id="parent", dispatch_prompt="Investigate the bug in module X")
-
-    sentinel = object()
-    with patch(
-        "hypergolic.sessions.description.generate._generate_description",
-        new=MagicMock(return_value=sentinel),
-    ):
-        with patch("hypergolic.sessions.description.generate.asyncio.create_task") as mock_create_task:
-            await maybe_generate_description("child", broadcast)
-            mock_create_task.assert_called_once_with(sentinel)
-
-
-async def test_generate_description_uses_dispatch_prompt_for_child(broadcast):
-    make_session(sid="parent")
-    make_session(sid="child", parent_id="parent", dispatch_prompt="Analyze the database schema")
+    make_session(sid="child", parent_id="parent", dispatch_prompt="You are an agent dispatched to complete a task")
+    assert not _should_generate_description("child")
+    make_message("child", "user", "Analyze the database schema " + "x" * DESCRIPTION_CHAR_THRESHOLD)
+    assert _should_generate_description("child")
 
     mock_generate = AsyncMock(return_value="Database schema analysis")
     with patch("hypergolic.sessions.description.generate.generate_text", new=mock_generate):
         await _generate_description("child", broadcast)
 
     assert get_session_description("child") == "Database schema analysis"
-    call_kwargs = mock_generate.call_args[1]
-    assert "Analyze the database schema" in call_kwargs["messages"][0]["content"]
-    assert "<session_messages>" in call_kwargs["messages"][0]["content"]
+    content = mock_generate.call_args[1]["messages"][0]["content"]
+    assert "Analyze the database schema" in content
+    assert "dispatched" not in content

@@ -94,10 +94,3 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
-
-.chartTooltipHint {
-  font-size: var(--font-xs);
-  color: var(--color-text-tertiary);
-  margin-top: var(--space-1);
-  font-style: italic;
-}

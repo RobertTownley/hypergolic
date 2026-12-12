@@ -75,19 +75,31 @@ function shellText(input: Record<string, unknown>): string {
 
 const JSON_ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f" };
 
+export interface PartialCommandPreview {
+  text: string;
+  truncated: boolean;
+  estimatedTokens: number;
+}
+
 /**
  * The `command` string of a shell tool's input while its JSON still streams.
  * The document is incomplete, so this decodes the string prefix by hand and
  * stops at `limit` chars: the card only shows the opening lines, and a
  * full decode per token of a long heredoc would be quadratic.
  */
-export function partialCommand(json: string, limit = 2000): string {
+export function partialCommandPreview(json: string, limit = 2000): PartialCommandPreview {
   const start = /"command"\s*:\s*"/.exec(json);
-  if (!start) return "";
+  if (!start) return { text: "", truncated: false, estimatedTokens: 0 };
+  const bodyStart = start.index + start[0].length;
   let out = "";
-  for (let i = start.index + start[0].length; i < json.length && out.length < limit; i++) {
+  let i = bodyStart;
+  let closed = false;
+  for (; i < json.length && out.length < limit; i++) {
     const c = json[i];
-    if (c === '"') break;
+    if (c === '"') {
+      closed = true;
+      break;
+    }
     if (c !== "\\") {
       out += c;
       continue;
@@ -104,7 +116,22 @@ export function partialCommand(json: string, limit = 2000): string {
     out += JSON_ESCAPES[escape] ?? escape;
     i++;
   }
-  return out;
+  const truncated = !closed && out.length >= limit && i < json.length && json[i] !== '"';
+  const prefixTokens = estimateTokens(out);
+  if (!truncated) {
+    return { text: out, truncated: false, estimatedTokens: prefixTokens };
+  }
+  const consumed = Math.max(1, i - bodyStart);
+  const rawTotal = Math.max(consumed, json.length - bodyStart);
+  return {
+    text: out,
+    truncated: true,
+    estimatedTokens: Math.round(prefixTokens * (rawTotal / consumed)),
+  };
+}
+
+export function partialCommand(json: string, limit = 2000): string {
+  return partialCommandPreview(json, limit).text;
 }
 
 /**

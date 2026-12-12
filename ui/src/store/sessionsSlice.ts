@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
-import type { Session, SessionContext, SessionStatus } from "@/types/api";
+import type { Effort, Session, SessionContext, SessionStatus } from "@/types/api";
 import * as api from "@/api/sessions";
 import { dedupeCondition } from "@/store/dedupeThunk";
 import { setAll } from "@/store/entities";
@@ -13,6 +13,7 @@ interface SessionsState {
   error: string | null;
   contextBySessionId: Record<string, SessionContext>;
   concludeErrorBySessionId: Record<string, string | null>;
+  priorEffortBySessionId?: Record<string, Effort | null>;
 }
 
 const ACTION_REQUIRED_STATUSES: Set<SessionStatus> = new Set([
@@ -36,7 +37,7 @@ const TERMINAL_STATUSES: Set<SessionStatus> = new Set([
 
 function sessionSortKey(session: Session, activeSessionId: string | null): number {
   if (session.id === activeSessionId) return 0;
-  if (ACTION_REQUIRED_STATUSES.has(session.status)) return 1;
+  if (ACTION_REQUIRED_STATUSES.has(session.status) || (session.staged_event_count ?? 0) > 0) return 1;
   if (BUSY_STATUSES.has(session.status)) return 2;
   if (TERMINAL_STATUSES.has(session.status)) return 4;
   return 3;
@@ -81,14 +82,25 @@ export const addSession = createAsyncThunk(
     projectId,
     baseBranch,
     model,
-    role = "generalist",
+    role,
+    effort,
   }: {
     projectId: string;
     baseBranch: string;
     model?: string;
     role?: string;
+    effort?: Effort | null;
   }) => {
-    return api.createSession(projectId, baseBranch, model, role);
+    return effort !== undefined && effort !== null
+      ? api.createSession(projectId, baseBranch, model, role, effort)
+      : api.createSession(projectId, baseBranch, model, role);
+  },
+);
+
+export const setSessionEffort = createAsyncThunk(
+  "sessions/setEffort",
+  async ({ sessionId, effort }: { sessionId: string; effort: Effort | null }) => {
+    return api.updateSessionEffort(sessionId, effort);
   },
 );
 
@@ -156,6 +168,12 @@ const sessionsSlice = createSlice({
         state.entities[sessionId].description = description;
       }
     },
+    updateSessionEffort(state, action: PayloadAction<{ sessionId: string; effort: Effort | null }>) {
+      const { sessionId, effort } = action.payload;
+      if (state.entities[sessionId]) {
+        state.entities[sessionId].effort = effort;
+      }
+    },
     concludeSession(state, action: PayloadAction<{ sessionId: string; rating: number; feedback: string | null; concludedAt: string | null }>) {
       const { sessionId, rating, feedback, concludedAt } = action.payload;
       if (state.entities[sessionId]) {
@@ -170,6 +188,19 @@ const sessionsSlice = createSlice({
     },
     clearConcludeError(state, action: PayloadAction<string>) {
       delete state.concludeErrorBySessionId[action.payload];
+    },
+    updateSessionWatchCounts(
+      state,
+      action: PayloadAction<{ sessionId: string; activeWatches?: number; stagedEvents?: number }>,
+    ) {
+      const { sessionId, activeWatches, stagedEvents } = action.payload;
+      const entity = state.entities[sessionId];
+      if (!entity) return;
+      if (activeWatches !== undefined) entity.active_watch_count = activeWatches;
+      if (stagedEvents !== undefined) {
+        entity.staged_event_count = stagedEvents;
+        state.ids = sortSessionIds(state.ids, state.entities, state.activeSessionId);
+      }
     },
   },
   extraReducers: (builder) => {
@@ -205,6 +236,7 @@ const sessionsSlice = createSlice({
         delete state.entities[id];
         delete state.contextBySessionId[id];
         delete state.concludeErrorBySessionId[id];
+        if (state.priorEffortBySessionId) delete state.priorEffortBySessionId[id];
         state.ids = state.ids.filter((i) => i !== id);
         if (state.activeSessionId === id) {
           // Don't advance here — focusListener watches removeSession.fulfilled
@@ -216,6 +248,34 @@ const sessionsSlice = createSlice({
       .addCase(loadSessionContext.fulfilled, (state, action) => {
         const { sessionId, context } = action.payload;
         state.contextBySessionId[sessionId] = context;
+      })
+      .addCase(setSessionEffort.pending, (state, action) => {
+        const { sessionId, effort } = action.meta.arg;
+        const entity = state.entities[sessionId];
+        if (entity) {
+          const prior = (state.priorEffortBySessionId ??= {});
+          if (!(sessionId in prior)) {
+            prior[sessionId] = entity.effort ?? null;
+          }
+          entity.effort = effort;
+        }
+      })
+      .addCase(setSessionEffort.fulfilled, (state, action) => {
+        const session = action.payload;
+        if (state.priorEffortBySessionId) delete state.priorEffortBySessionId[session.id];
+        if (state.entities[session.id]) {
+          state.entities[session.id].effort = session.effort ?? null;
+        }
+      })
+      .addCase(setSessionEffort.rejected, (state, action) => {
+        const { sessionId } = action.meta.arg;
+        const prior = state.priorEffortBySessionId;
+        if (prior && sessionId in prior) {
+          if (state.entities[sessionId]) {
+            state.entities[sessionId].effort = prior[sessionId];
+          }
+          delete prior[sessionId];
+        }
       });
   },
 });
@@ -223,5 +283,5 @@ const sessionsSlice = createSlice({
 export const selectConcludeError = (state: { sessions: SessionsState }, sessionId: string | null): string | null =>
   sessionId ? state.sessions.concludeErrorBySessionId[sessionId] ?? null : null;
 
-export const { setActiveSession, updateSessionStatus, updateSessionWorkflow, upsertSession, updateSessionDescription, concludeSession, setConcludeError, clearConcludeError } = sessionsSlice.actions;
+export const { setActiveSession, updateSessionStatus, updateSessionWorkflow, upsertSession, updateSessionDescription, updateSessionEffort, concludeSession, setConcludeError, clearConcludeError, updateSessionWatchCounts } = sessionsSlice.actions;
 export default sessionsSlice.reducer;

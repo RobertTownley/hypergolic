@@ -3,8 +3,12 @@ from __future__ import annotations
 import pytest
 
 from hypergolic.enums import SessionStatus
+from hypergolic.schemas import REVIEW_QUESTION_ORIGIN
 from hypergolic.sessions import session_rows
-from hypergolic.sessions.recovery import recover_in_flight_sessions
+from hypergolic.sessions.recovery import (
+    recover_in_flight_sessions,
+    recover_stranded_workspaces,
+)
 from tests.conftest import make_project, make_session
 
 pytestmark = pytest.mark.db
@@ -63,4 +67,32 @@ def test_recover_skips_resume_for_cli_sessions():
     assert recover_in_flight_sessions() == 1
     assert session_rows.fetch_one(cli).status == SessionStatus.IDLE.value
     assert session_rows.fetch_one(cli).resume_pending is False
+
+
+def test_recover_interrupts_idle_and_provisioning_review_question_children():
+    make_project("proj-1")
+    parent = make_session(sid="rq-parent")
+    rq_idle = make_session(
+        sid="rq-idle", parent_id=parent, origin=REVIEW_QUESTION_ORIGIN
+    )
+    rq_seeding = make_session(
+        sid="rq-seed", parent_id=parent, origin=REVIEW_QUESTION_ORIGIN
+    )
+    session_rows.update(
+        rq_idle, status=SessionStatus.IDLE.value, workspace_branch="main-rq-idle"
+    )
+    session_rows.update(
+        rq_seeding,
+        status=SessionStatus.THINKING.value,
+        workspace_status="seeding",
+        workspace_branch="main-rq-seed",
+    )
+
+    assert recover_in_flight_sessions() == 2
+    for sid in (rq_idle, rq_seeding):
+        row = session_rows.fetch_one(sid)
+        assert row.status == SessionStatus.INTERRUPTED.value
+        assert row.workspace_status is None
+        assert row.workspace_branch is None
+    assert recover_stranded_workspaces() == 0
 

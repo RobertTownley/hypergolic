@@ -17,6 +17,8 @@ import uiReducer, {
   loadSystemConfig,
   modelLabel,
   selectDefaultModel,
+  selectDefaultProject,
+  selectDefaultRole,
   selectModelInfo,
 } from "./uiSlice";
 import type { CodeSelection } from "@/types/api";
@@ -24,12 +26,17 @@ import { setActiveSession, concludeSession } from "./sessionsSlice";
 
 const initialState = {
   leftTab: "git" as const,
+  gitView: "history" as const,
   leftPanelCollapsed: false,
   rightPanelCollapsed: false,
+  analyticsExpanded: false,
+  collapsedSubSidebars: {},
   drafts: {},
   concludeDrafts: {},
   mountedTerminalSessions: [] as string[],
   models: [],
+  defaultRole: null,
+  defaultProject: null,
   truncationThreshold: null,
   workingHours: null,
   ledgerMode: "trace" as const,
@@ -60,15 +67,28 @@ describe("uiSlice models", () => {
   it("stores the configured models and resolves the default", () => {
     const state = uiReducer(
       initialState,
-      loadSystemConfig.fulfilled({ models, truncate_token_threshold: 1, working_hours: null }, "req"),
+      loadSystemConfig.fulfilled(
+        {
+          models,
+          default_role: "researcher",
+          default_project: "proj-1",
+          truncate_token_threshold: 1,
+          working_hours: null,
+        },
+        "req",
+      ),
     );
     expect(selectDefaultModel({ ui: state })).toBe("opus");
+    expect(selectDefaultRole({ ui: state })).toBe("researcher");
+    expect(selectDefaultProject({ ui: state })).toBe("proj-1");
     expect(selectModelInfo({ ui: state }, "sonnet")?.provider).toBe("Anthropic");
     expect(selectModelInfo({ ui: state }, "gone")).toBeUndefined();
   });
 
   it("has no default before config loads", () => {
     expect(selectDefaultModel({ ui: initialState })).toBeNull();
+    expect(selectDefaultRole({ ui: initialState })).toBeNull();
+    expect(selectDefaultProject({ ui: initialState })).toBeNull();
   });
 
   it("labels a model, falling back to its key", () => {
@@ -228,7 +248,7 @@ describe("uiSlice", () => {
         expect(state.concludeDrafts[sid]).toEqual({
           rating: 5,
           feedback: "",
-          deleteWorktree: true,
+          deleteWorkspace: true,
           deleteBranch: true,
         });
       });
@@ -239,7 +259,7 @@ describe("uiSlice", () => {
         expect(state.concludeDrafts[sid]).toEqual({
           rating: 1,
           feedback: "notes",
-          deleteWorktree: true,
+          deleteWorkspace: true,
           deleteBranch: false,
         });
       });
@@ -264,7 +284,7 @@ describe("uiSlice", () => {
       it("should return the default draft for unknown or null session", () => {
         for (const sessionId of ["unknown", null]) {
           const draft = selectConcludeDraft({ ui: initialState }, sessionId);
-          expect(draft).toEqual({ rating: 3, feedback: "", deleteWorktree: true, deleteBranch: true });
+          expect(draft).toEqual({ rating: 3, feedback: "", deleteWorkspace: true, deleteBranch: true });
         }
       });
 

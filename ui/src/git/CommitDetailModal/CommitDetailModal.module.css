@@ -97,19 +97,13 @@
 }
 
 .add {
-  background: rgb(var(--rgb-success) / 0.08);
-}
-
-.add .lineContent {
-  color: var(--color-success);
+  background: rgb(var(--rgb-success) / 0.09);
+  box-shadow: inset 2px 0 0 var(--color-success);
 }
 
 .del {
-  background: rgb(var(--rgb-error) / 0.08);
-}
-
-.del .lineContent {
-  color: var(--color-error);
+  background: rgb(var(--rgb-error) / 0.09);
+  box-shadow: inset 2px 0 0 var(--color-error);
 }
 
 .hunk {

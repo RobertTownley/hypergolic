@@ -1,8 +1,8 @@
 """Browse files inside a session's running sandbox containers.
 
-Unlike the host file browser (which walks the worktree on the local
+Unlike the host file browser (which walks the workspace on the local
 filesystem and annotates git status), this reads files *inside* a chosen
-sandbox container via ``docker compose exec``. Every location — the worktree
+sandbox container via ``docker compose exec``. Every location — the workspace
 at ``/app`` and any user-declared volume — is just a path inside a container,
 so browsing is one uniform
 "exec ``ls``/``cat`` at a path" operation.
@@ -37,7 +37,7 @@ MAX_FILE_BYTES = 1_000_000
 class SandboxRoot(BaseModel):
     """A browsable root within a container."""
 
-    id: str  # stable key the UI sends back (e.g. "worktree", volume id)
+    id: str  # stable key the UI sends back (e.g. "workspace", volume id)
     label: str
     path: str  # absolute path inside the container
 
@@ -66,7 +66,7 @@ def list_containers(session_id: str, sandbox: ProjectSandbox | None) -> SandboxC
     for container in sandbox.containers:
         roots: list[SandboxRoot] = []
         if not container.skip_workspace_mount:
-            roots.append(SandboxRoot(id="worktree", label="Project worktree", path=WORKSPACE_MOUNT))
+            roots.append(SandboxRoot(id="workspace", label="Project workspace", path=WORKSPACE_MOUNT))
         for volume in sandbox.volumes:
             mount = volume.mounts.get(container.id)
             if mount is not None:

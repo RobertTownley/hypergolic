@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSessions } from "@/hooks/useSession";
-import { useActiveProject } from "@/hooks/useProject";
 import { useAppSelector } from "@/store";
 import { selectJumpToSessionId } from "@/store/selectors";
 import { selectWorkingHours } from "@/store/uiSlice";
 import { isWithinWorkingHours } from "@/utils/workingHours";
 import { NEW_SESSION_EVENT, JUMP_TO_SESSION_EVENT, FOCUS_CHAT_EVENT } from "@/hooks/useKeyboardShortcuts";
-import type { Session } from "@/types/api";
+import type { Effort, Session } from "@/types/api";
 
 export function useSessionList() {
-  const { projectId: activeProjectId } = useActiveProject();
+  const hasProjects = useAppSelector((s) => s.projects.ids.length > 0);
   const {
     ids,
     entities,
@@ -33,13 +32,13 @@ export function useSessionList() {
   const workingHours = useAppSelector(selectWorkingHours);
 
   const triggerNewSession = useCallback(() => {
-    if (!activeProjectId) return;
+    if (!hasProjects) return;
     if (workingHours && !isWithinWorkingHours(workingHours, new Date())) {
       setWorkingHoursMessage(workingHours.message);
       return;
     }
     setShowModal(true);
-  }, [activeProjectId, workingHours]);
+  }, [hasProjects, workingHours]);
 
   const overrideWorkingHours = useCallback(() => {
     setWorkingHoursMessage(null);
@@ -71,6 +70,7 @@ export function useSessionList() {
     baseBranch: string,
     model: string,
     role: string,
+    effort?: Effort | null,
   ) => {
     if (activeSessionId && activeMessageCount === 0) {
       const active = entities[activeSessionId];
@@ -79,6 +79,7 @@ export function useSessionList() {
         active.project_id === projectId &&
         active.model === model &&
         active.role === role &&
+        (active.effort ?? null) === (effort ?? null) &&
         (active.base_branch ?? null) === baseBranch
       ) {
         setShowModal(false);
@@ -88,7 +89,7 @@ export function useSessionList() {
       }
     }
     setShowModal(false);
-    await createSession(projectId, baseBranch, model, role);
+    await createSession(projectId, baseBranch, model, role, effort);
   };
 
   const handleSelectSession = (id: string) => {
@@ -108,7 +109,7 @@ export function useSessionList() {
     showModal,
     setShowModal,
     pulseSessionId,
-    activeProjectId,
+    hasProjects,
     triggerNewSession,
     workingHoursMessage,
     overrideWorkingHours,

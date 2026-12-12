@@ -48,7 +48,7 @@ async def resync_tools(ctx: ToolContext, server_name: str) -> None:
     except Exception:
         logger.warning("mcp refresh_tools '%s' failed", server_name, exc_info=True)
         return
-    refresh_tools(ctx)
+    await asyncio.to_thread(refresh_tools, ctx)
 
 
 def _switch_name(server: ConnectedServer) -> str:

@@ -77,13 +77,14 @@ async def async_run_git_command(
     *args: str, cwd: Path | None = None, check: bool = False,
 ) -> GitResult:
     from hypergolic.git.container_git import (
+        aroute_for_sandbox,
         async_run_container_git,
-        routes_to_sandbox,
     )
 
     repo = cwd or await asyncio.to_thread(git_repo_root)
-    if routes_to_sandbox(cwd):
-        result = await async_run_container_git(repo, *args)
+    routed, route = await aroute_for_sandbox(cwd)
+    if routed:
+        result = await async_run_container_git(repo, *args, route=route)
         returncode, stdout, stderr = result.returncode, result.stdout, result.stderr
     else:
         proc = await asyncio.create_subprocess_exec(

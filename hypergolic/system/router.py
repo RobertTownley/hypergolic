@@ -8,7 +8,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from hypergolic.config.models import Pricing, WorkingHours
+from hypergolic.config.settings import DEFAULT_ROLE_ID
+from hypergolic.enums import Effort
 from hypergolic.harness.app.state import get_app
+from hypergolic.sessions.usage import get_session_usage, order_by_default_and_usage
 
 router = APIRouter(prefix="/api/system", tags=["system"])
 
@@ -32,10 +35,14 @@ class ModelInfo(BaseModel):
     provider: str
     pricing: Pricing
     is_default: bool
+    default_effort: Effort | None = None
+    supported_efforts: list[Effort] = []
 
 
 class SystemConfig(BaseModel):
     models: list[ModelInfo]
+    default_role: str = DEFAULT_ROLE_ID
+    default_project: str | None = None
     truncate_token_threshold: int
     working_hours: WorkingHoursConfig | None = None
 
@@ -44,6 +51,13 @@ class SystemConfig(BaseModel):
 def get_system_config() -> SystemConfig:
     """Return app-level configuration the UI needs at startup."""
     app = get_app()
+    usage = get_session_usage()
+    ordered_models = order_by_default_and_usage(
+        app.models,
+        lambda m: m.key,
+        app.default_model,
+        usage.models,
+    )
     return SystemConfig(
         models=[
             ModelInfo(
@@ -52,9 +66,13 @@ def get_system_config() -> SystemConfig:
                 provider=m.provider.name,
                 pricing=m.pricing,
                 is_default=m.key == app.default_model,
+                default_effort=m.effort,
+                supported_efforts=list(m.supported_efforts()),
             )
-            for m in app.models
+            for m in ordered_models
         ],
+        default_role=getattr(app, "default_role", DEFAULT_ROLE_ID),
+        default_project=getattr(app, "default_project", None),
         truncate_token_threshold=app.truncate_token_threshold,
         working_hours=(
             None

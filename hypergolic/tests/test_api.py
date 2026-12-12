@@ -1,10 +1,7 @@
-from unittest.mock import patch
-
 import hypergolic.auth as auth_module
 
 
-@patch("hypergolic.projects.operations.latest_session_times", return_value={})
-def test_readonly_token_allows_get_denies_mutation(_, unauth_client):
+def test_readonly_token_allows_get_denies_mutation(unauth_client):
     from hypergolic.auth import mint_readonly_token
 
 

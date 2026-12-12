@@ -29,6 +29,7 @@ Outcome = Literal["approve", "deny", "escalate", "mock", "answer"]
 
 _LAND = "land"
 _APP_REPO = "app"
+_HARNESS_REPO = "harness"
 _MAX_INPUT_CHARS = 4_000
 
 NO_PARENT = (
@@ -55,6 +56,7 @@ class PendingApproval:
 class _Parent:
     base_branch: str
     inbox: asyncio.Queue[PendingApproval]
+    harness_branch: str | None = None
     via: str | None = None
     conductor: str | None = None
 
@@ -63,13 +65,15 @@ _PARENTS: dict[str, _Parent] = {}
 _PENDING: dict[str, PendingApproval] = {}
 
 
-def open_inbox(child_id: str, base_branch: str) -> asyncio.Queue[PendingApproval]:
+def open_inbox(
+    child_id: str, base_branch: str, harness_branch: str | None = None,
+) -> asyncio.Queue[PendingApproval]:
     """Route *child_id*'s approvals to its waiting agent parent."""
     existing = _PARENTS.get(child_id)
     if existing is not None:
         return existing.inbox
     inbox: asyncio.Queue[PendingApproval] = asyncio.Queue()
-    _PARENTS[child_id] = _Parent(base_branch=base_branch, inbox=inbox)
+    _PARENTS[child_id] = _Parent(base_branch=base_branch, inbox=inbox, harness_branch=harness_branch)
     return inbox
 
 
@@ -116,13 +120,16 @@ def can_delegate(session_id: str) -> bool:
     return session_id in _PARENTS
 
 
-def parent_may_approve(req: ApprovalRequest, base_branch: str) -> bool:
+def parent_may_approve(
+    req: ApprovalRequest, base_branch: str, harness_branch: str | None = None,
+) -> bool:
     if req.tool_name != _LAND:
         return False
     args = req.tool_input.get("arguments")
     if not isinstance(args, dict):
         return False
-    return args.get("repo") == _APP_REPO and args.get("branch") == base_branch
+    target = {_APP_REPO: base_branch, _HARNESS_REPO: harness_branch}.get(args.get("repo"))
+    return target is not None and args.get("branch") == target
 
 
 async def ask(req: ApprovalRequest, ask_human: AskHuman) -> ApprovalResponse:
@@ -130,7 +137,7 @@ async def ask(req: ApprovalRequest, ask_human: AskHuman) -> ApprovalResponse:
     parent = _PARENTS.get(req.session_id or "")
     if parent is None:
         return ApprovalResponse(approved=False, denial_reason=NO_PARENT)
-    may_approve = parent_may_approve(req, parent.base_branch)
+    may_approve = parent_may_approve(req, parent.base_branch, parent.harness_branch)
     future: asyncio.Future[ApprovalResponse | None] = asyncio.get_running_loop().create_future()
     pending = PendingApproval(
         request=req, child_id=req.session_id or "", parent_may_approve=may_approve, future=future,
@@ -243,7 +250,7 @@ def describe(pending: PendingApproval) -> str:
     ]
     if not pending.parent_may_approve:
         lines.append("Only the user can approve this (escalate).")
-    if req.conducted:
+    if req.conducted and "mock" in choices:
         lines.append(
             "This tool reaches a system outside the sim, so the call does not run: "
             "answer with mock and the result the real system would give "

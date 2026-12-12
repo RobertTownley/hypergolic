@@ -31,7 +31,7 @@ export function ToolRow({ tool, expanded, onToggle }: {
         </span>
         <span className={styles.toolMeta}>
           {tool.requires_approval && (
-            <Badge variant="error" uppercase>approval</Badge>
+            <Badge variant="error">approval</Badge>
           )}
         </span>
       </div>

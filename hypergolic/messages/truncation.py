@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from typing import Any
 
 from anthropic.types import MessageParam, TextBlockParam
 
@@ -24,6 +25,8 @@ from hypergolic.messages.types import (
 )
 from hypergolic.schemas import Session
 from hypergolic.sessions.status import set_session_status_and_broadcast
+from hypergolic.skills import activation_rows
+from hypergolic.skills.deactivation import deactivation_note, with_note
 
 logger = logging.getLogger(__name__)
 
@@ -59,16 +62,29 @@ def _get_threshold() -> int:
         return DEFAULT_TRUNCATE_TOKEN_THRESHOLD
 
 
+def usage_exceeds_threshold(usage: Any) -> bool:
+    if usage is None:
+        return False
+    if isinstance(usage, dict):
+        input_tokens = (
+            (usage.get("input_tokens") or 0)
+            + (usage.get("cache_read_input_tokens") or 0)
+            + (usage.get("cache_creation_input_tokens") or 0)
+        )
+    else:
+        input_tokens = (
+            (usage.input_tokens or 0)
+            + (usage.cache_read_input_tokens or 0)
+            + (usage.cache_creation_input_tokens or 0)
+        )
+    return input_tokens > _get_threshold()
+
+
 def should_truncate(session_id: str) -> bool:
     row = message_rows.last(session_id, role="assistant")
-    if row is None or row.usage is None:
+    if row is None:
         return False
-    input_tokens = (
-        row.usage.get("input_tokens", 0)
-        + row.usage.get("cache_read_input_tokens", 0)
-        + row.usage.get("cache_creation_input_tokens", 0)
-    )
-    return input_tokens > _get_threshold()
+    return usage_exceeds_threshold(row.usage)
 
 
 def mark_messages_truncated(session_id: str) -> None:
@@ -102,7 +118,11 @@ async def truncate_with_summary(
         summary_body = extract_summary_text(response)
     summary_text = f"{CONVERSATION_SUMMARY_PREFIX}\n\n{summary_body}"
 
+    loaded = await activation_rows.askill_ids(session.id)
     await asyncio.to_thread(mark_messages_truncated, session.id)
+    kept = set(await activation_rows.askill_ids(session.id))
+    unloaded = [s for s in loaded if s not in kept]
+    summary_text = with_note(summary_text, deactivation_note(session, unloaded))
 
     summary_message: MessageParam = {
         "role": "user",

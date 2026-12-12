@@ -17,7 +17,7 @@ const BASE = "/api";
 // The only scope
 // primitive passed to workspace endpoints is the session id. The backend
 // resolves the on-disk repo from the session row (falling back to the
-// session's project if the worktree isn't ready). ``sessionId`` is
+// session's project if the workspace isn't ready). ``sessionId`` is
 // required — calling these APIs without a focused session is a bug in
 // the caller, not a case we silently swallow.
 export interface SessionScope {

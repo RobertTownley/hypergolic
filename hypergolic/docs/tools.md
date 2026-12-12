@@ -32,8 +32,9 @@ The system prompt carries only a pointer to `apropos` and `/tools` — no per-co
 | `git_sync` | Fast-forward a host branch to `origin/<branch>`; refuses non-fast-forward moves and dirty checked-out worktrees | No |
 | `server_logs` / `server_doctor` | Tail the server's `server.log` / `errors.log`; report whether the running server and UI bundle predate the code on disk | No |
 | `pull_request` | `list` / `view` GitHub PRs; `publish <branch>` pushes a host branch as it is and opens or updates its draft PR; it fails before approval unless the sandbox HEAD matches that branch (it fast-forwards the sandbox when the host is only ahead) | `publish`: Yes; `list`/`view`: No |
+| `watch` | `list` / `start` / `cancel` active background host watchers on the current session (materialized only when watchers are registered in scope) | No |
 | `dispatch` | Run a child session under another role | No |
-| `history` | Read-only SQL over past sessions, messages, and related tables | No |
+| `history` | Browse, search, and query past sessions, messages, and tool calls on a read-only login | No |
 | `mcp` | List, enable, or disable MCP servers, and call their tools | Varies by policy |
 | `host_cmd` | Run a command on the host, outside the sandbox | Yes |
 | `activate_skill` | Load a skill's context, tools, and subskills | No |
@@ -105,6 +106,41 @@ A skill does not gate its tools behind an activation step: if a session can reac
 ## Custom Tools
 
 You can define your own tools as Python functions with typed inputs, structured outputs, and approval policies. See [Advanced Usage](advanced-usage.md#custom-tools) for the full pattern.
+
+## Command Groups
+
+A `ToolGroup` puts related tools under one command, such as `gh pr view`. The agent gets one shim and one index line. Each leaf keeps its own approval policy, parser, and history entry.
+
+```python
+from typing import Annotated
+
+from hypergolic import Flag, InputSchema, Positional, Tool, ToolGroup
+from hypergolic.harness.primitives import always
+
+
+class PrView(InputSchema):
+    number: Annotated[int, Positional()]
+    repo: Annotated[str | None, Flag("-R")] = None
+    comments: bool = False
+
+
+async def view(input: PrView, ctx): ...
+
+
+gh = ToolGroup(id="gh", description="GitHub on the host")
+pr = gh.add_group(ToolGroup(id="pr", description="Pull requests", approval="ALLOW"))
+pr.add_tool(Tool(id="view", name="View PR", description="Read one PR", input_schema=PrView, run=view))
+pr.add_tool(Tool(id="create", name="Create PR", description="Open a PR",
+                 approval=always("DENY", "Open PRs with `pull_request`")))
+app.register_tool(gh)
+```
+
+- Pass `children=[...]` to the constructor, call `add_group` and `add_tool`, or both. Child ids are single segments, and each leaf is recorded under its dotted path, such as `gh.pr.view`.
+- A group's `approval`, `eval_behavior`, and `approval_view` apply to children that don't set their own. With no `approval` anywhere, a leaf requires approval.
+- Fields marked `Positional()` fill from bare words in order, and a list field takes the rest. Every other field is a long flag named after the field. A `bool` is a `--flag`/`--no-flag` switch, and a list flag repeats.
+- `Flag("-R")` adds a short alias and `Flag("--json")` renames the long form. Short flags never combine or join their values, and unknown flags fail.
+- `gh --help`, `gh pr --help`, and `gh pr view --help` each print that level, including every leaf's approval.
+- A leaf with no `run` must be `always("DENY", reason)`, so the reason tells the agent what to use instead.
 
 ## MCP Tools
 

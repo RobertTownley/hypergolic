@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from hypergolic.messages.content_blocks import (
+    extract_text,
     serialize_anthropic_content_block,
     serialize_content_blocks,
     serialize_image_block,
@@ -148,3 +149,12 @@ def test_serialize_content_blocks():
     result = serialize_content_blocks(blocks, tool_display_names={"cat": "Read Files"})
     assert result[0] == {"type": "text", "text": "a"}
     assert result[1]["display_name"] == "Read Files"
+
+
+def test_extract_text_reads_only_text_blocks():
+    content = [
+        {"type": "text", "text": "a"},
+        {"type": "tool_use", "name": "cmd"},
+        {"type": "text", "text": "b"},
+    ]
+    assert extract_text(content) == "a\nb"

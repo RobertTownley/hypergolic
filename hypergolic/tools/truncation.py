@@ -41,11 +41,7 @@ def truncate_tool_output(
     remaining = limit
 
     for block in output.content:
-        if (
-            isinstance(block, dict)
-            and block.get("type") == "text"
-            and isinstance(text := block.get("text", ""), str)
-        ):
+        if block.get("type") == "text" and isinstance(text := block.get("text", ""), str):
             if len(text) <= remaining:
                 truncated_content.append(block)
                 remaining -= len(text)

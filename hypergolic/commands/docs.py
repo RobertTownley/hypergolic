@@ -15,14 +15,16 @@ from __future__ import annotations
 from types import UnionType
 from typing import Any, Union, get_args, get_origin
 
-from pydantic import BaseModel
+from pydantic import BaseModel, RootModel
 
+from hypergolic.commands.tree import leaves
 from hypergolic.harness.primitives.approval import (
     ApprovalContext,
     ToolApprovalDecision,
     TotalPolicy,
 )
-from hypergolic.harness.primitives.tool import HOST, SANDBOX, Tool, domain_container
+from hypergolic.harness.primitives.tool import Tool
+from hypergolic.harness.primitives.tool_group import ToolGroup
 
 
 def _type_name(annotation: Any) -> str:
@@ -44,7 +46,7 @@ def _type_name(annotation: Any) -> str:
 def _field_lines(model: type[BaseModel] | None) -> list[str]:
     """Describe inputs from the model, not from a JSON schema dump: ``usage``
     already says how to *pass* them, so all that is left is what each means."""
-    if model is None:
+    if model is None or issubclass(model, RootModel):
         return []
     lines = []
     for name, field in model.model_fields.items():
@@ -57,12 +59,20 @@ def _field_lines(model: type[BaseModel] | None) -> list[str]:
     return lines
 
 
-def domain_label(command: Tool) -> str:
-    if command.domain == HOST:
-        return "host (outside the sandbox)"
-    if command.domain == SANDBOX:
-        return "sandbox (default container)"
-    return f"container `{domain_container(command.domain)}`"
+_DECISION_TEXT = {
+    "ALLOW": "auto-approved",
+    "DENY": "always denied",
+    "REQUIRE_APPROVAL": "requires human approval",
+}
+
+
+def _total_decision(command: Tool) -> ToolApprovalDecision | None:
+    if not isinstance(command.approval_policy, TotalPolicy):
+        return None
+    try:
+        return command.approval_policy(ApprovalContext(input=None, session=None))
+    except Exception:
+        return None
 
 
 def resolved_decision(command: Tool) -> ToolApprovalDecision | None:
@@ -74,36 +84,78 @@ def resolved_decision(command: Tool) -> ToolApprovalDecision | None:
     ``--force`` ends up documented as auto-approved. ``None`` means the policy
     classifies per argument, which is a real answer rather than a failure.
     """
-    if not command.invocable or not isinstance(command.approval_policy, TotalPolicy):
-        return None
-    try:
-        return command.approval_policy(ApprovalContext(input=None, session=None))
-    except Exception:
-        return None
+    return _total_decision(command) if command.invocable else None
 
 
-def approval_label(command: Tool) -> str:
-    if not command.invocable:
+def approval_label(command: Tool, routable: bool | None = None) -> str:
+    if isinstance(command, ToolGroup):
+        return f"per subcommand \u2014 `{command.id} --help` lists each"
+    if not (command.invocable if routable is None else routable):
         return "n/a \u2014 documentation only"
-    decision = resolved_decision(command)
+    decision = _total_decision(command)
     if decision is None:
         return "depends on the arguments \u2014 read `source` for the policy"
-    text = {
-        "ALLOW": "auto-approved (no human in the loop)",
-        "DENY": "always denied",
-        "REQUIRE_APPROVAL": "requires human approval",
-    }.get(decision.decision, decision.decision)
+    text = _DECISION_TEXT.get(decision.decision, decision.decision)
+    if decision.decision == "ALLOW":
+        text += " (no human in the loop)"
     if decision.reason:
         text = f"{text} \u2014 {decision.reason}"
     return text
 
 
-def readme(command: Tool) -> str:
+def approval_tag(command: Tool) -> str:
+    decision = _total_decision(command)
+    if decision is None:
+        return "approval depends on arguments"
+    text = _DECISION_TEXT.get(decision.decision, decision.decision.lower())
+    return f"{text}: {decision.reason}" if decision.reason else text
+
+
+def _entries(children: list[Tool], path: tuple[str, ...], table: dict[tuple[str, ...], Tool]) -> list[str]:
+    lines: list[str] = []
+    for child in children:
+        child_path = (*path, child.id)
+        if isinstance(child, ToolGroup):
+            lines += _entries(child.children, child_path, table)
+        else:
+            leaf = table[child_path]
+            lines.append(f"- `{leaf.usage}` \u2014 {leaf.description} ({approval_tag(leaf)})")
+    return lines
+
+
+def group_readme(
+    group: ToolGroup,
+    path: tuple[str, ...] | None = None,
+    table: dict[tuple[str, ...], Tool] | None = None,
+) -> str:
+    path = path or (group.id,)
+    table = table if table is not None else leaves(group)
+    title = " ".join(path)
+    lines = [f"# {title}", "", group.description, ""]
+    if group.tags:
+        lines += [f"Tags: {', '.join(group.tags)}", ""]
+    direct = [c for c in group.children if not isinstance(c, ToolGroup)]
+    if direct:
+        lines += ["## Commands", "", *_entries(direct, path, table), ""]
+    for sub in (c for c in group.children if isinstance(c, ToolGroup)):
+        sub_path = (*path, sub.id)
+        lines += [f"## {' '.join(sub_path)}", "", sub.description, ""]
+        lines += [*_entries(sub.children, sub_path, table), ""]
+    lines += [f"`{title} <command> --help` shows a command's arguments.", ""]
+    if group.guidance:
+        lines += ["## Guidance", "", group.guidance.strip(), ""]
+    return "\n".join(lines)
+
+
+def readme(command: Tool, title: str | None = None, routable: bool | None = None) -> str:
     """The generated ``/tools/<id>/README.md``, also what ``--help`` prints."""
-    lines = [f"# {command.id}", "", command.description, ""]
+    if isinstance(command, ToolGroup):
+        return group_readme(command)
+    routable = command.invocable if routable is None else routable
+    lines = [f"# {title or command.id}", "", command.description, ""]
     if command.tags:
         lines += [f"Tags: {', '.join(command.tags)}", ""]
-    if command.invocable:
+    if routable:
         lines += ["## Usage", "", "```", command.usage or command.id, "```", ""]
     else:
         lines += [
@@ -128,12 +180,11 @@ def readme(command: Tool) -> str:
             else:
                 lines.append("")
 
-    if command.invocable:
+    if routable:
         lines += [
             "## Execution",
             "",
-            f"- runs on: {domain_label(command)}",
-            f"- approval: {approval_label(command)}",
+            f"- approval: {approval_label(command, routable)}",
             "",
         ]
 

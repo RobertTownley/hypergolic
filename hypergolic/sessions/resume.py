@@ -19,7 +19,7 @@ def _has_work_to_continue(session_id: str) -> bool:
     if last is None:
         return False
     return last.role != "assistant" or any(
-        isinstance(block, dict) and block.get("type") == "tool_use" for block in last.content
+        block.get("type") == "tool_use" for block in last.content
     )
 
 

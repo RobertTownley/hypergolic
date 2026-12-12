@@ -396,7 +396,7 @@ describe("workspaceSlice", () => {
         {
           id: "app",
           roots: [
-            { id: "worktree", label: "Project worktree", path: "/app" },
+            { id: "workspace", label: "Project workspace", path: "/app" },
             { id: "uv-cache", label: "uv-cache", path: "/root/.cache/uv" },
           ],
         },
@@ -421,12 +421,12 @@ describe("workspaceSlice", () => {
       const slot = withContainers().bySession["s1"];
       expect(slot.sandboxContainersLoaded).toBe(true);
       expect(slot.sandboxContainer).toBe("app");
-      expect(slot.sandboxRoot).toBe("worktree");
+      expect(slot.sandboxRoot).toBe("workspace");
     });
 
     it("setSandboxContainer defaults the root and clears the browse state", () => {
       let state = withContainers();
-      state = workspaceReducer(state, dirListing("app", "worktree", "/app", [{ name: "a", path: "/app/a", is_dir: false }]));
+      state = workspaceReducer(state, dirListing("app", "workspace", "/app", [{ name: "a", path: "/app/a", is_dir: false }]));
       state = workspaceReducer(state, setSandboxContainer("db"));
       const slot = state.bySession["s1"];
       expect(slot.sandboxContainer).toBe("db");
@@ -445,7 +445,7 @@ describe("workspaceSlice", () => {
     });
 
     it("loadSandboxDir.fulfilled caches nodes by path", () => {
-      const state = workspaceReducer(withContainers(), dirListing("app", "worktree", "/app", [{ name: "x", path: "/app/x", is_dir: true }]));
+      const state = workspaceReducer(withContainers(), dirListing("app", "workspace", "/app", [{ name: "x", path: "/app/x", is_dir: true }]));
       expect(state.bySession["s1"].sandboxDirCache["/app"]).toHaveLength(1);
     });
 
@@ -464,7 +464,7 @@ describe("workspaceSlice", () => {
     });
 
     it("refreshSandbox clears the dir cache and content", () => {
-      let state = workspaceReducer(withContainers(), dirListing("app", "worktree", "/app", [{ name: "a", path: "/app/a", is_dir: false }]));
+      let state = workspaceReducer(withContainers(), dirListing("app", "workspace", "/app", [{ name: "a", path: "/app/a", is_dir: false }]));
       state = workspaceReducer(
         state,
         fulfilled(loadSandboxContent, { container: "app", path: "/app/a", content: "hi", language: "text", truncated: false }),

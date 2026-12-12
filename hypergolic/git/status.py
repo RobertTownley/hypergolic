@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from hypergolic.git.changes import untracked_additions, untracked_paths
+from hypergolic.git.changes import untracked_paths, worktree_line_counts
 from hypergolic.git.commands import git_repo_root, merge_base, run_git_command
 from hypergolic.git.schemas import ChangedFile, GitStatusResponse
 
@@ -28,7 +28,7 @@ def _numstat_from_output(stdout: str) -> dict[str, tuple[int, int]]:
 
 
 def _all_changes_against_base(repo: Path, base_branch: str) -> list[ChangedFile]:
-    """Return every file that differs between the worktree and *base_branch*.
+    """Return every file that differs between the workspace and *base_branch*.
 
     Combines committed work on the branch with uncommitted edits in the
     working tree (``git diff <merge-base>`` covers both), plus untracked
@@ -62,12 +62,12 @@ def _all_changes_against_base(repo: Path, base_branch: str) -> list[ChangedFile]
         ))
         seen.add(filepath)
 
-    for filepath in untracked_paths(repo):
-        if filepath not in seen:
-            changes.append(ChangedFile(
-                path=filepath, status="A", staged=False,
-                additions=untracked_additions(repo, filepath), deletions=0,
-            ))
+    untracked = [p for p in untracked_paths(repo) if p not in seen]
+    adds = worktree_line_counts(repo) if untracked else {}
+    changes += [
+        ChangedFile(path=p, status="A", staged=False, additions=adds.get(p, 0), deletions=0)
+        for p in untracked
+    ]
 
     changes.sort(key=lambda c: c.path)
     return changes
@@ -85,7 +85,7 @@ def get_git_status(
     omit it and get an empty string.
 
     When ``base_branch`` is provided, ``all_changes`` is populated with
-    every file that differs between the worktree and that branch's
+    every file that differs between the workspace and that branch's
     merge-base — i.e. committed branch work plus uncommitted edits. The
     frontend's "All changes" toggle reads this list; the staged/unstaged
     /untracked fields are always populated regardless so the

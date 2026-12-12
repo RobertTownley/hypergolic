@@ -70,7 +70,6 @@ git_fetch_tool = Tool(
     approval=always("ALLOW"),
     eval_behavior=always_conduct,
     timeout=300,
-    requires_worktree=True,
 )
 
 
@@ -137,7 +136,6 @@ git_sync_tool = Tool(
     approval=always("ALLOW"),
     eval_behavior=always_conduct,
     timeout=300,
-    requires_worktree=True,
 )
 
 

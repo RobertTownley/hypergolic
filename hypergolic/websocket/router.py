@@ -12,6 +12,7 @@ from hypergolic.dispatch.state import register_turn_runner
 from hypergolic.messages.types import BroadcastEvent
 from hypergolic.sessions.turn import run_session_turn
 from hypergolic.telemetry.tracing import tracer
+from hypergolic.watchers.inbox import reset_auto_turns
 from hypergolic.websocket.approval import (
     build_approval_callback,
     record_approval_displayed,
@@ -72,7 +73,11 @@ class _SessionScopedSender:
 
 async def _handle_message(msg: WsClientMessage, ws: WebSocket, tm: TurnManager) -> None:
     if isinstance(msg, ApprovalResponseMessage):
+        entry = tm.pending_approvals.get(msg.tool_use_id)
+        sid = entry[0] if entry else None
         resolve_approval_response(msg, tm)
+        if sid:
+            await reset_auto_turns(sid)
         return
 
     if isinstance(msg, ApprovalDisplayedMessage):

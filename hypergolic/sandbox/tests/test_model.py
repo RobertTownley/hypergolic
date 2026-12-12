@@ -4,6 +4,12 @@ import pytest
 
 from hypergolic.sandbox.compose import compile_compose, render_squid_conf
 from hypergolic.sandbox.exec_env import server_port
+from hypergolic.sandbox.model import (
+    BROWSER_STEPS,
+    PLAYWRIGHT_BROWSERS_PATH,
+    PLAYWRIGHT_VERSION,
+    browser_steps,
+)
 from hypergolic.sandbox.model.containers import (
     Container,
     Healthcheck,
@@ -237,6 +243,19 @@ def test_restricted_egress_compiles_proxy_and_env():
     assert compose["networks"]["hypergolic_egress"] == {}
 
 
+def test_proxy_label_tracks_squid_conf(monkeypatch):
+    def label(egress):
+        sb = ProjectSandbox(id="s", containers=[Container(id="a", image="x")], egress=egress)
+        return compile_compose(sb)["services"]["hypergolic-egress"]["labels"]["hypergolic.squid-conf-hash"]
+
+    old = label(Egress.Allow(["https://pypi.org"]))
+    assert old == label(Egress.Allow(["https://pypi.org"]))
+    assert old != label(Egress.Allow(["https://pypi.org", "https://registry.npmjs.org"]))
+    assert old != label(Egress.DenyAll())
+    monkeypatch.setattr("hypergolic.sandbox.compose.server_port", lambda: server_port() + 1)
+    assert old != label(Egress.Allow(["https://pypi.org"]))
+
+
 def test_squid_conf_allowlist():
     conf = render_squid_conf(Egress.Allow(["https://pypi.org", "https://files.pythonhosted.org:443"]))
     assert conf is not None
@@ -401,3 +420,39 @@ def test_authored_hg_cpus_wins():
 def test_resource_limits_reject_bad_values(bad):
     with pytest.raises(ValueError):
         Container(id="dev", image="ubuntu", **bad)
+
+
+def test_optional_host_mount_skips_when_missing(tmp_path):
+    existing = tmp_path / "shared"
+    existing.mkdir()
+    missing = tmp_path / "absent"
+
+    dev = Container(id="dev", image="ubuntu")
+    dev.add_host_mount(str(existing), "/SHARED", optional=True)
+    dev.add_host_mount(str(missing), "/MISSING", optional=True)
+    dev.set_env(FOO="bar")
+
+    sb = ProjectSandbox(id="demo-sb", containers=[dev])
+    sb.allow_egress("a.example.com", "b.example.com")
+    sb.allow_egress("b.example.com", "c.example.com")
+    assert sb.egress.hosts == ["a.example.com", "b.example.com", "c.example.com"]
+    assert sb.get_container("dev") is dev
+
+    services = compile_compose(sb)["services"]
+    bind_targets = [
+        v["target"] for v in services["dev"]["volumes"] if isinstance(v, dict)
+    ]
+    assert "/SHARED" in bind_targets
+    assert "/MISSING" not in bind_targets
+    assert services["dev"]["environment"]["FOO"] == "bar"
+
+
+def test_browser_steps_pin_playwright_and_install_cli():
+    assert any(f"PLAYWRIGHT_BROWSERS_PATH={PLAYWRIGHT_BROWSERS_PATH}" in s for s in BROWSER_STEPS)
+    assert any(f"playwright=={PLAYWRIGHT_VERSION}" in s for s in BROWSER_STEPS)
+    assert any("/usr/local/bin/hg-browser" in s for s in BROWSER_STEPS)
+
+    without_cli = browser_steps(version="1.62.0", browser="chromium", install_cli=False)
+    assert any("playwright==1.62.0" in s for s in without_cli)
+    assert any("playwright install --with-deps chromium" in s for s in without_cli)
+    assert not any("/usr/local/bin/hg-browser" in s for s in without_cli)

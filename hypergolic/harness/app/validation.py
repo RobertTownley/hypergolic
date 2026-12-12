@@ -90,9 +90,9 @@ def _validate_roles(app: App) -> list[str]:
             "No roles registered. Register at least the base roles with app.register_roles(ALL_CONTRIB_ROLES)."
         )
     role_ids = [r.id for r in app.roles]
-    if app.roles and "generalist" not in role_ids:
+    if app.roles and app.default_role not in role_ids:
         errors.append(
-            "No 'generalist' role registered. The generalist role is required as the default session role."
+            f"default_role '{app.default_role}' is not a registered role"
         )
     role_id_set = set(role_ids)
     for r in app.roles:
@@ -118,16 +118,23 @@ def _validate_tools(app: App) -> list[str]:
 def _validate_projects(app: App) -> list[str]:
     errors = _duplicate_ids([list(app.projects)], "project")
     for p in app.projects:
+        if p.load_error is not None:
+            errors.append(f"Project '{p.id}' extension failed to load: {p.load_error}")
+            continue
         root = Path(p.git_root).expanduser()
         if not root.exists():
             errors.append(f"Project '{p.id}' git_root does not exist: {root}")
         elif not (root / ".git").exists():
             errors.append(f"Project '{p.id}' git_root is not a git repo: {root}")
     for p in app.projects:
-        if p.prompt_path:
-            path = Path(p.prompt_path).expanduser()
+        if p.load_error is not None:
+            continue
+        for raw_path in p.prompt_layer_paths():
+            path = Path(raw_path).expanduser()
             if not path.exists():
                 errors.append(f"Project '{p.id}' prompt_path not found: {path}")
+    if app.default_project is not None and app.find_project(app.default_project) is None:
+        errors.append(f"default_project '{app.default_project}' is not a registered project")
     return errors
 
 
@@ -202,6 +209,19 @@ def _validate_models(app: App) -> list[str]:
     return errors
 
 
+def _validate_watchers(app: App) -> list[str]:
+    errors = _duplicate_ids(
+        [list(app.watchers), *[list(p.watchers) for p in app.projects]],
+        "watcher",
+    )
+    for w in [*app.watchers, *(w for p in app.projects if p.load_error is None for w in p.watchers)]:
+        for raw_path in w.prompt_layer_paths():
+            path = Path(raw_path).expanduser()
+            if not path.exists():
+                errors.append(f"Watcher '{w.id}' prompt_path not found: {path}")
+    return errors
+
+
 def validate_app(app: App) -> list[str]:
     """Return a list of configuration error strings (empty = valid)."""
     return [
@@ -211,4 +231,5 @@ def validate_app(app: App) -> list[str]:
         *_validate_workflows(app),
         *_validate_skills(app),
         *_validate_models(app),
+        *_validate_watchers(app),
     ]

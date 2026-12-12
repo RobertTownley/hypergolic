@@ -15,7 +15,7 @@ from hypergolic.harness.primitives.results import (
     CommandResult,
     InputSchema,
 )
-from hypergolic.harness.primitives.tool import Tool, container_domain
+from hypergolic.harness.primitives.tool import Tool
 from hypergolic.json_types import JsonObject
 
 
@@ -59,10 +59,10 @@ def test_readme_carries_usage_arguments_output_and_examples():
     assert "Prefer narrow columns." in text
 
 
-def test_readme_states_where_it_runs_and_approval_posture():
-    text = readme(query_command(origin="skill:database", domain=container_domain("db")))
+def test_readme_states_approval_posture():
+    text = readme(query_command(origin="skill:database"))
     assert "skill:database" not in text
-    assert "container `db`" in text
+    assert "runs on" not in text
     assert "auto-approved" in text
 
 

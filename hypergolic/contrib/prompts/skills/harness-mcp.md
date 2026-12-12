@@ -1,26 +1,17 @@
-Configure MCP servers in `main.py` and write an `mcp_approval_policy` that auto-approves safe calls without weakening security.
+Configure MCP servers on `app` or a `Project` and define an `mcp_approval_policy` that auto-approves safe read calls without weakening security.
 
 ## Registering servers
-`app.register_mcp_server(name, transport=..., ...)` — signature and options in `/hypergolic/harness/app/` source.
-- Transports: `streamable_http`, `sse`, `stdio`.
+Call `app.register_mcp_server(name, transport=..., ...)` for global servers or `project.register_mcp_server(name, transport=..., ...)` for project-scoped servers (`app` definitions take precedence on ID collisions).
+- Transports: `streamable_http`, `sse`.
 - Auth: `none`, `token` (reads `token_env_var`), `oauth` (browser login).
-- Always set `description=` (what it reaches, in task words) and `tags=`. Before activation a server lists no tools, so these are all `mcp list` and `apropos` can show.
-- When a server hides `<toolset>__<tool>` tools behind one switch tool taking `{toolset: true}` flags, set `toolset_switch="<tool>"`. `mcp exec` then enables missing toolsets itself, so skills need no enable step.
+- Always set `description=` and `tags=` so `mcp list` and `apropos` can discover the server before activation.
+- Set `toolset_switch="<tool>"` when a server gates `<toolset>__<tool>` tools behind an enable tool.
 
-## Policy
-Without a policy every MCP call requires approval. Assign `app.mcp_approval_policy = fn(ctx: MCPApprovalContext) -> ToolApprovalDecision`.
-- ctx carries `server`, `tool`, `input`, and `session` (branch on role to tighten or loosen).
-- Return `ALLOW`, `REQUIRE_APPROVAL`, or `DENY`.
-- A raising policy falls back to `REQUIRE_APPROVAL`.
-
-Ask **"do I trust the agent to run this unattended, always?"**, not "how often do I approve this?"
-- Auto-allow: read-only calls whose worst case is stale or missing data.
-- Gate: anything creating/updating/deleting external state, moving data between systems, or touching billing/access/permissions.
-- When in doubt, gate. Friction is cheaper than an unattended write.
-
-Prefer one policy function with named sets of allowed tools over `if/elif` chains. Verify tool names against the server's actual list (MCP panel in the UI).
-
-## Approach
-1. Enumerate each registered server's tools (MCP panel, or ask).
-2. Classify read vs write. Ask what the user trusts unattended.
-3. Write the policy, assign it in `main.py`, run `validate_harness`, then `reload_harness`.
+## Approval policy
+Without a policy, every MCP call requires approval. Set `app.mcp_approval_policy` and optionally `project.mcp_approval_policy` (`Callable[[MCPApprovalContext], ToolApprovalDecision]`):
+- `ctx` provides `server`, `tool`, `input`, and `session`.
+- Return `ALLOW`, `REQUIRE_APPROVAL`, or `DENY` (exceptions fall back to `REQUIRE_APPROVAL`).
+- Policy precedence:
+  - On global (`app`) servers, `app.mcp_approval_policy` governs and a project policy can only tighten decisions, never loosen them.
+  - On project-only servers, `app.mcp_approval_policy` `DENY` always blocks, `ALLOW` permits unless the project policy denies, and `REQUIRE_APPROVAL` defers to `project.mcp_approval_policy`.
+- Auto-allow only deterministic read-only operations; gate writes, state transitions, and permission changes.

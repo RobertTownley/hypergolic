@@ -20,7 +20,7 @@ interface ConcludeSessionModalProps {
   onConclude: (
     rating: number,
     feedback: string,
-    deleteWorktree: boolean,
+    deleteWorkspace: boolean,
     deleteBranch: boolean,
   ) => void;
   sessionId: string;
@@ -38,7 +38,7 @@ export function ConcludeSessionModal({
   // unmounts before the server can reject a conclude; on re-open it must
   // restore the rating/feedback/flags the user already picked. Cleared
   // only on a server-confirmed conclude (see uiSlice).
-  const { rating, feedback, deleteWorktree, deleteBranch } = useAppSelector(
+  const { rating, feedback, deleteWorkspace, deleteBranch } = useAppSelector(
     (s) => selectConcludeDraft(s, sessionId),
   );
   const [preview, setPreview] = useState<ConcludePreview | null>(null);
@@ -57,8 +57,8 @@ export function ConcludeSessionModal({
   }, [sessionId]);
 
   const submit = useCallback(() => {
-    onConclude(rating, feedback, deleteWorktree, deleteBranch);
-  }, [onConclude, rating, feedback, deleteWorktree, deleteBranch]);
+    onConclude(rating, feedback, deleteWorkspace, deleteBranch);
+  }, [onConclude, rating, feedback, deleteWorkspace, deleteBranch]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -92,7 +92,6 @@ export function ConcludeSessionModal({
     [],
   );
 
-  const isWorktree = preview?.is_worktree_session ?? false;
   const hasUnmerged = preview?.branch_has_unmerged_commits ?? false;
   const unmergedCount = preview?.unmerged_count ?? 0;
 
@@ -149,13 +148,13 @@ export function ConcludeSessionModal({
           />
         </div>
 
-        {isWorktree && (
+        {preview && (
           <div className={styles.section}>
-            <label className={styles.label}>Worktree</label>
+            <label className={styles.label}>Workspace</label>
             <div className={styles.checkboxList}>
               <label className={styles.checkboxRow}>
-                <input type="checkbox" checked={deleteWorktree} onChange={(e) => dispatch(setConcludeDraft({ sessionId, deleteWorktree: e.target.checked }))} data-testid="delete-worktree-checkbox" />
-                <span className={styles.checkboxLabel}>Delete worktree directory</span>
+                <input type="checkbox" checked={deleteWorkspace} onChange={(e) => dispatch(setConcludeDraft({ sessionId, deleteWorkspace: e.target.checked }))} data-testid="delete-workspace-checkbox" />
+                <span className={styles.checkboxLabel}>Delete workspace directory</span>
               </label>
               <label className={styles.checkboxRow}>
                 <input type="checkbox" checked={deleteBranch} onChange={(e) => dispatch(setConcludeDraft({ sessionId, deleteBranch: e.target.checked }))} data-testid="delete-branch-checkbox" />

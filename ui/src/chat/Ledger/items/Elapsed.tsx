@@ -12,13 +12,14 @@ export function formatElapsed(ms: number): string {
 }
 
 /** Time since `since` (epoch ms), ticking each second, hidden for the first few. */
-export function Elapsed({ since }: { since: number }) {
-  const [now, setNow] = useState(() => Date.now());
+export function Elapsed({ since, until }: { since: number; until?: number }) {
+  const [now, setNow] = useState(() => until ?? Date.now());
   useEffect(() => {
+    if (until !== undefined) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, []);
-  const ms = now - since;
+  }, [until]);
+  const ms = (until ?? now) - since;
   if (ms < ELAPSED_AFTER_MS) return null;
   return <span>{` · ${formatElapsed(ms)}`}</span>;
 }

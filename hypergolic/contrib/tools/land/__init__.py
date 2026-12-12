@@ -13,7 +13,8 @@ else a new branch rooted where the pushed work forked from the session's
 base. Nothing is created until the gates pass.
 
 A dispatched child's push to its base (the parent's session branch, or the
-parent's own base name the child sees) lands in the parent's sandbox instead
+parent's own base name the child sees) lands in the parent's sandbox instead,
+in /app or /harness alike
 (:mod:`hypergolic.git.parent_land`): fresh parent checkpoint as the target,
 the same gates, then a fast-forward inside the parent's container.
 """
@@ -30,14 +31,21 @@ from hypergolic.contrib.tools.land.pipeline import land
 from hypergolic.gates.candidate import CandidateError
 from hypergolic.gates.model import SandboxRepo
 from hypergolic.git.commands import async_run_git_command
-from hypergolic.git.parent_land import land_parent
+from hypergolic.git.parent_land import (
+    conducted_pin_base,
+    harness_land_parent,
+    land_parent,
+)
 from hypergolic.git.sandbox_integrate import SandboxGitError, slot_for
 from hypergolic.harness.app.state import get_app
 from hypergolic.harness.primitives.approval import always
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.results import CommandResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
+from hypergolic.schemas import REVIEW_QUESTION_ORIGIN
 from hypergolic.telemetry.events import emit
 from hypergolic.tools import guaranteed_output
+from hypergolic.tools.eval_conduct import is_conducted
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +54,12 @@ _SHA = re.compile(r"^[0-9a-f]{40}$")
 
 async def _handle_land(inp: LandInput, ctx: ToolContext) -> CommandResult:
     session = ctx.session
+    if getattr(session, "origin", None) == REVIEW_QUESTION_ORIGIN:
+        return CommandResult.fail(
+            "rejected: merge-review Q&A sessions cannot land commits; "
+            "describe any needed change in your reply so the reviewer can "
+            "request changes on the parent session"
+        )
     project = get_app().find_project(session.project_id)
     if project is None:
         return CommandResult.fail(f"unknown project {session.project_id!r}")
@@ -55,12 +69,16 @@ async def _handle_land(inp: LandInput, ctx: ToolContext) -> CommandResult:
     if valid.returncode != 0:
         return CommandResult.fail(f"rejected: not a valid branch name: {inp.branch!r}")
     repo = SandboxRepo(inp.repo)
-    parent = None
-    if repo is SandboxRepo.APP:
-        parent = await asyncio.to_thread(land_parent, session, inp.branch)
+    find_parent = land_parent if repo is SandboxRepo.APP else harness_land_parent
+    parent = await asyncio.to_thread(find_parent, session, inp.branch)
     # A child's push to its base lands in the parent's sandbox branch; the
     # slot then names that real branch, which is what the parent approves.
-    branch = session.base_branch if parent is not None else inp.branch
+    branch = parent.branch if parent is not None else inp.branch
+    if repo is SandboxRepo.APP and parent is None and is_conducted(session):
+        pin = conducted_pin_base(session)
+        if pin is None:
+            return CommandResult.fail(f"rejected: cannot land onto `{inp.branch}` from this session")
+        branch = pin
     try:
         slot = replace(await asyncio.to_thread(slot_for, session, project, repo.value), base_branch=branch)
     except SandboxGitError as exc:
@@ -104,8 +122,8 @@ LandTool = Tool(
     argv=positional(values={"repo", "branch", "sha", "message", "description", "mode"}),
     usage="land --branch <branch> --sha <sha> [--repo app|harness] [--message '...'] [--description '...'] [--mode squash|fast-forward]",
     run=_handle_land,
+    eval_behavior=always_execute,
     approval=always("ALLOW"),
-    requires_worktree=True,
 )
 
 

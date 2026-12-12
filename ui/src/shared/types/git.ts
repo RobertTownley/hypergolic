@@ -41,12 +41,12 @@ export interface GitStatusResponse {
   all_changes: ChangedFile[];
 }
 
-// "all": everything between the worktree branch and its base branch
+// "all": everything between the workspace branch and its base branch
 // (committed + uncommitted). "uncommitted": only working-tree changes.
 export type DiffMode = "all" | "uncommitted";
 
 // Which of the sandbox's host-backed repos the Source Control panel shows:
-// the project worktree (/app), the session's harness worktree (/harness),
+// the project workspace (/app), the session's harness workspace (/harness),
 // or the project's persistent shared repo (/shared).
 export type RepoScope = "app" | "harness";
 

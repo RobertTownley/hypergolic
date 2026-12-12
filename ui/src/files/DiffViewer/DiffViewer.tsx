@@ -3,6 +3,7 @@ import { SelectionBar } from "@/layout/SelectionBar";
 import type { CodeSelection } from "@/types/api";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { IconButton, Spinner } from "@/shared/components";
+import { DiffCode, useDiffMarks } from "@/shared/components/DiffCode";
 import { useDiffViewer } from "./useDiffViewer";
 import styles from "./DiffViewer.module.css";
 
@@ -26,6 +27,7 @@ export function DiffViewer({ onAttachSelection }: DiffViewerProps) {
     handleCloseDiff,
     handleAttach,
   } = useDiffViewer(onAttachSelection);
+  const marks = useDiffMarks(diffLines, selectedDiff?.path);
 
   if (!selectedDiff && !diffLoading) return null;
 
@@ -86,7 +88,9 @@ export function DiffViewer({ onAttachSelection }: DiffViewerProps) {
             >
               <span className={styles.lineNumber}>{line.oldNum ?? ""}</span>
               <span className={styles.lineNumber}>{line.newNum ?? ""}</span>
-              <span className={styles.lineContent}>{line.content}</span>
+              <span className={styles.lineContent}>
+                <DiffCode row={line} marks={marks} />
+              </span>
             </div>
           );
         })}

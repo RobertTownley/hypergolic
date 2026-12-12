@@ -7,7 +7,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 import hypergolic.config.settings as config
-from hypergolic.db.engine import get_db
+from hypergolic.db.engine import get_db, run_db
 from hypergolic.db.models import DBSandbox
 from hypergolic.git.commands import GitResult
 from hypergolic.git.sandbox_repo import container_name
@@ -33,15 +33,32 @@ class SandboxRepoUnavailable(Exception):
 
 
 def _session_for_workspace(workspace: Path) -> tuple[str, str] | None:
-    found = session_rows.find(worktree_path=str(workspace))
+    found = session_rows.find(workspace_path=str(workspace))
     return (found[0].id, found[0].project_id) if found else None
 
 
+async def _asession_for_workspace(workspace: Path) -> tuple[str, str] | None:
+    found = await session_rows.afind(workspace_path=str(workspace))
+    return (found[0].id, found[0].project_id) if found else None
+
+
+def _is_harness_dir(cwd: Path) -> bool:
+    return cwd.name == "harness" and cwd.parent.parent == config.sessions_internals_root()
+
+
 def _harness_session_for(cwd: Path) -> tuple[str, str] | None:
-    if cwd.name != "harness" or cwd.parent.parent != config.sessions_internals_root():
+    if not _is_harness_dir(cwd):
         return None
     session_id = cwd.parent.name
     row = session_rows.fetch(session_id)
+    return None if row is None else (session_id, row.project_id)
+
+
+async def _aharness_session_for(cwd: Path) -> tuple[str, str] | None:
+    if not _is_harness_dir(cwd):
+        return None
+    session_id = cwd.parent.name
+    row = await session_rows.afetch(session_id)
     return None if row is None else (session_id, row.project_id)
 
 
@@ -55,19 +72,37 @@ def _classify(cwd: Path) -> tuple[str, str, str] | None:
     return None
 
 
-def _running_sandbox_row(session_id: str, project_id: str):
-    stmt = (
+async def _aclassify(cwd: Path) -> tuple[str, str, str] | None:
+    ids = await _asession_for_workspace(cwd)
+    if ids is not None:
+        return WORKSPACE_MOUNT, ids[0], ids[1]
+    ids = await _aharness_session_for(cwd)
+    if ids is not None:
+        return HARNESS_MOUNT, ids[0], ids[1]
+    return None
+
+
+def _running_sandbox_stmt(session_id: str):
+    return (
         select(DBSandbox)
         .where(DBSandbox.tool_id == SANDBOX_TOOL_ID)
         .where(DBSandbox.status == "running")
         .where(DBSandbox.session_id == session_id)
     )
+
+
+def _running_sandbox_row(session_id: str) -> DBSandbox | None:
     with get_db() as db:
-        return db.execute(stmt).scalars().first()
+        return db.execute(_running_sandbox_stmt(session_id)).scalars().first()
 
 
-def _container_for(session_id: str, project_id: str) -> str | None:
-    sandbox = _running_sandbox_row(session_id, project_id)
+async def _arunning_sandbox_row(session_id: str) -> DBSandbox | None:
+    return await run_db(
+        lambda db: db.execute(_running_sandbox_stmt(session_id)).scalars().first()
+    )
+
+
+def _container_for_sandbox(sandbox: DBSandbox | None, project_id: str) -> str | None:
     if sandbox is None or not sandbox.compose_project:
         return None
     try:
@@ -86,6 +121,14 @@ def _container_for(session_id: str, project_id: str) -> str | None:
     return container_name(sandbox.compose_project, service)
 
 
+def _container_for(session_id: str, project_id: str) -> str | None:
+    return _container_for_sandbox(_running_sandbox_row(session_id), project_id)
+
+
+async def _acontainer_for(session_id: str, project_id: str) -> str | None:
+    return _container_for_sandbox(await _arunning_sandbox_row(session_id), project_id)
+
+
 def routes_to_sandbox(cwd: Path | None) -> bool:
     if cwd is None or not cwd.is_dir():
         return False
@@ -95,6 +138,27 @@ def routes_to_sandbox(cwd: Path | None) -> bool:
     if not dotgit.exists():
         return _session_for_workspace(cwd) is not None
     return not _gitdir_pointer_resolves(dotgit)
+
+
+async def aroute_for_sandbox(
+    cwd: Path | None,
+) -> tuple[bool, tuple[str, str, str] | None]:
+    if cwd is None or not cwd.is_dir():
+        return False, None
+    dotgit = cwd / ".git"
+    if dotgit.is_dir():
+        return False, None
+    if not dotgit.exists():
+        ids = await _asession_for_workspace(cwd)
+        if ids is None:
+            return False, None
+        return True, (WORKSPACE_MOUNT, ids[0], ids[1])
+    return (not _gitdir_pointer_resolves(dotgit)), None
+
+
+async def aroutes_to_sandbox(cwd: Path | None) -> bool:
+    routed, _ = await aroute_for_sandbox(cwd)
+    return routed
 
 
 def _gitdir_pointer_resolves(dotgit: Path) -> bool:
@@ -119,6 +183,21 @@ def _argv(workspace: Path, args: tuple[str, ...]) -> list[str]:
     return ["docker", "exec", "-i", container, "git", "-C", mount, *args]
 
 
+async def _aargv(
+    workspace: Path,
+    args: tuple[str, ...],
+    route: tuple[str, str, str] | None = None,
+) -> list[str]:
+    resolved = route if route is not None else await _aclassify(workspace)
+    if resolved is None:
+        raise SandboxRepoUnavailable(workspace)
+    mount, session_id, project_id = resolved
+    container = await _acontainer_for(session_id, project_id)
+    if container is None:
+        raise SandboxRepoUnavailable(workspace)
+    return ["docker", "exec", "-i", container, "git", "-C", mount, *args]
+
+
 def run_container_git(
     workspace: Path, *args: str,
 ) -> subprocess.CompletedProcess[str]:
@@ -131,9 +210,13 @@ def run_container_git(
         raise SandboxRepoUnavailable(workspace) from None
 
 
-async def async_run_container_git(workspace: Path, *args: str):
+async def async_run_container_git(
+    workspace: Path,
+    *args: str,
+    route: tuple[str, str, str] | None = None,
+):
     proc = await asyncio.create_subprocess_exec(
-        *_argv(workspace, args),
+        *(await _aargv(workspace, args, route=route)),
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )

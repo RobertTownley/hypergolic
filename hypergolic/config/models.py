@@ -6,10 +6,13 @@ from pathlib import Path
 from anthropic.types import ThinkingConfigParam
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from hypergolic.enums import EFFORT_LEVELS, Effort
 from hypergolic.harness.app.state import get_app
-from hypergolic.providers import Anthropic, Provider
+from hypergolic.providers import Anthropic, BedrockConverse, Gemini, Provider
 
 logger = logging.getLogger(__name__)
+
+GEMINI_EFFORT_LEVELS: tuple[Effort, ...] = ("low", "medium", "high")
 
 
 class Pricing(BaseModel):
@@ -31,6 +34,8 @@ class Model(BaseModel):
     pricing: Pricing
     max_tokens: int = 64_000
     adaptive_thinking: bool = True
+    effort: Effort | None = None
+    efforts: tuple[Effort, ...] | None = None
     prompt: str | None = None
     prompt_path: str | Path | None = None
 
@@ -38,12 +43,45 @@ class Model(BaseModel):
     def _validate(self) -> Model:
         if self.prompt is not None and self.prompt_path is not None:
             raise ValueError(f"Model '{self.key}': set prompt or prompt_path, not both")
+        if self.efforts is not None and self.effort is not None and self.effort not in self.efforts:
+            raise ValueError(
+                f"Model '{self.key}': effort '{self.effort}' is not in efforts {self.efforts}"
+            )
         return self
+
+    def supported_efforts(self) -> tuple[Effort, ...]:
+        if self.efforts is not None:
+            return self.efforts
+        if not self.adaptive_thinking or isinstance(self.provider, BedrockConverse):
+            return ()
+        if isinstance(self.provider, Gemini) or "gemini" in self.id.lower():
+            return GEMINI_EFFORT_LEVELS
+        return EFFORT_LEVELS
+
+    def adapt_effort(self, effort: Effort | None) -> Effort | None:
+        if effort is None:
+            return None
+        supported = self.supported_efforts()
+        if not supported:
+            return None
+        if effort in supported:
+            return effort
+        target_idx = EFFORT_LEVELS.index(effort)
+        lower = [e for e in supported if EFFORT_LEVELS.index(e) <= target_idx]
+        return lower[-1] if lower else supported[0]
+
+    def effective_effort(self, override: Effort | None = None) -> Effort | None:
+        chosen = override if override is not None else self.effort
+        return self.adapt_effort(chosen)
 
     def thinking_config(self) -> ThinkingConfigParam:
         if not self.adaptive_thinking:
             return {"type": "disabled"}
         return {"type": "adaptive", "display": "summarized"}
+
+    def output_config(self, effort: Effort | None = None) -> dict[str, str] | None:
+        resolved = self.effective_effort(effort)
+        return {"effort": resolved} if resolved else None
 
 
 class SsoConfig(BaseModel):

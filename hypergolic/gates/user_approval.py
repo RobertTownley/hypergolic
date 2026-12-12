@@ -5,10 +5,12 @@ import time
 
 from hypergolic.commands import approval_bus
 from hypergolic.gates.request import GateVerdict, LandRequest, passed
+from hypergolic.gates.review_questions import finish_review_questions
 from hypergolic.harness.primitives.approval import ToolApprovalDecision
 from hypergolic.ids import new_id
 from hypergolic.tools.approval import ApprovalRequest, session_decision
 from hypergolic.tools.approval_outcome import format_denial, record_approval
+from hypergolic.websocket.turn_manager import get_turn_manager
 
 
 async def run_user_approval(req: LandRequest) -> GateVerdict:
@@ -55,7 +57,14 @@ async def run_user_approval(req: LandRequest) -> GateVerdict:
         conducted=req.session.conducted_by is not None,
     )
     started = time.monotonic()
-    response = await channel.callback(request)
+    try:
+        response = await channel.callback(request)
+    finally:
+        ledger_lines = await finish_review_questions(
+            request_id=request_id,
+            broadcast=getattr(channel, "broadcast", req.broadcast),
+            cancel_turn=get_turn_manager().cancel_existing_turn,
+        )
     await asyncio.to_thread(
         record_approval,
         session_id=req.session.id,
@@ -65,9 +74,13 @@ async def run_user_approval(req: LandRequest) -> GateVerdict:
         response=response,
     )
     if not response.approved:
-        return GateVerdict(ok=False, lines=[f"✗ {label}", format_denial(response)])
+        return GateVerdict(
+            ok=False,
+            lines=[f"✗ {label}", format_denial(response), *ledger_lines],
+        )
     lines = [passed(f"{label}: approved", started)]
     for ann in response.annotations or []:
         where = f" on “{ann.highlighted_text[:60]}”" if ann.highlighted_text else ""
         lines.append(f"note{where}: {ann.comment}")
+    lines.extend(ledger_lines)
     return GateVerdict(ok=True, lines=lines)

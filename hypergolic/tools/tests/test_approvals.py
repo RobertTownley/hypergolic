@@ -22,8 +22,8 @@ from tests._factories import build_session
 
 
 def _session(scope: str = "/tmp/myproject") -> Session:
-    """Session whose worktree (= working scope) is *scope*."""
-    return build_session("sess-1", project_id="proj-1", project_path=scope, worktree_path=scope)
+    """Session whose workspace (= working scope) is *scope*."""
+    return build_session("sess-1", project_id="proj-1", project_path=scope, workspace_path=scope)
 
 
 # ── constants ──────────────────────────

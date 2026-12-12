@@ -3,11 +3,15 @@ from typing import Any, cast
 
 from hypergolic.contrib.tools.git_sync import git_fetch_tool
 from hypergolic.contrib.tools.history import history_tool
-from hypergolic.contrib.tools.mcp_command.actions import mcp_eval_behavior
+from hypergolic.contrib.tools.mcp_command.command import mcp_command
 from hypergolic.contrib.tools.mcp_command.parse import McpInput
 from hypergolic.contrib.tools.pull_request import pull_request_tool
 from hypergolic.harness.primitives.approval import ApprovalContext, ToolApprovalDecision
-from hypergolic.harness.primitives.eval_behavior import EvalBehavior, always_conduct
+from hypergolic.harness.primitives.eval_behavior import (
+    EvalBehavior,
+    always_conduct,
+    always_execute,
+)
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.schemas import Session
 from hypergolic.tools import approval_delegate
@@ -26,7 +30,7 @@ async def _run(*_: Any) -> None:
 
 
 def _tool(eval_behavior: Any = None) -> Tool:
-    return Tool(id="t", name="T", description="d", run=_run, eval_behavior=eval_behavior)
+    return Tool(approval="ALLOW", id="t", name="T", description="d", run=_run, eval_behavior=eval_behavior)
 
 
 async def test_conduct_only_in_a_conducted_session():
@@ -35,8 +39,12 @@ async def test_conduct_only_in_a_conducted_session():
     assert await is_conducted_call(tool, None, _session("parent"))
 
 
-async def test_unset_means_execute():
-    assert not await is_conducted_call(_tool(), None, _session("parent"))
+async def test_unset_means_conduct():
+    assert await is_conducted_call(_tool(), None, _session("parent"))
+
+
+async def test_always_execute_runs_in_a_conducted_session():
+    assert not await is_conducted_call(_tool(always_execute), None, _session("parent"))
 
 
 async def test_a_raising_callback_conducts():
@@ -54,12 +62,9 @@ def test_conduct_turns_allow_into_delegate_but_deny_stands():
     assert conduct_decision(deny, True) == deny
 
 
-async def test_mcp_exec_is_conducted_but_listing_is_not():
-    session = _session()
-    exec_ctx = ApprovalContext(input=McpInput(action="exec", server="docs", tool="search"), session=session)
-    list_ctx = ApprovalContext(input=McpInput(action="list"), session=session)
-    assert await mcp_eval_behavior(exec_ctx) == EvalBehavior.CONDUCT
-    assert await mcp_eval_behavior(list_ctx) == EvalBehavior.EXECUTE
+async def test_every_mcp_action_is_conducted():
+    for inp in (McpInput(action="exec", server="docs", tool="search"), McpInput(action="list")):
+        assert await is_conducted_call(mcp_command, inp, _session("parent"))
 
 
 def test_history_pull_request_and_git_fetch_are_conducted():
@@ -77,3 +82,11 @@ def test_describe_asks_the_conductor_for_a_mock():
         request=req, child_id=CHILD, parent_may_approve=False, future=cast(Any, None),
     )
     assert "made-up IDs" in approval_delegate.describe(pending)
+
+
+async def test_conclude_runs_in_a_conducted_session():
+    from hypergolic.dispatch.conclude import build_conclude_tool
+    from hypergolic.harness.primitives.conclusion import DEFAULT_CONCLUSION
+
+    tool = build_conclude_tool(DEFAULT_CONCLUSION)
+    assert not await is_conducted_call(tool, None, _session("parent"))

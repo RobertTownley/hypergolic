@@ -3,7 +3,9 @@ from typing import Any
 
 from anthropic.types.tool_result_block_param import Content
 from sqlalchemy import (
+    DDL,
     JSON,
+    Computed,
     DateTime,
     ForeignKey,
     Index,
@@ -13,9 +15,12 @@ from sqlalchemy import (
     event,
     func,
     select,
+    text,
 )
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from hypergolic.db.history_text import FUNCTIONS
 from hypergolic.enums import (
     SessionStatus,
     WorkflowOutcome,
@@ -35,7 +40,6 @@ class Base(DeclarativeBase):
         DateTime(timezone=True),
         default=func.now(),
         nullable=False,
-        index=True,
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), onupdate=func.now(), nullable=False
@@ -44,8 +48,12 @@ class Base(DeclarativeBase):
 
 class DBSession(Base):
     __tablename__ = "sessions"
+    __table_args__ = (
+        Index("ix_sessions_created_at", "created_at"),
+    )
 
     model: Mapped[str] = mapped_column(String, nullable=False)
+    effort: Mapped[str | None] = mapped_column(String, nullable=True, default=None)
     role: Mapped[str] = mapped_column(String, nullable=False, default="generalist")
     status: Mapped[SessionStatus] = mapped_column(
         String, nullable=False, default=SessionStatus.IDLE
@@ -67,14 +75,17 @@ class DBSession(Base):
     concluded_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None
     )
-    worktree_path: Mapped[str] = mapped_column(String, nullable=False)
+    workspace_path: Mapped[str] = mapped_column(String, nullable=False, index=True)
     base_branch: Mapped[str] = mapped_column(String, nullable=False)
     # Nulled at conclusion: branch when merged/discarded, status when the
-    # worktree is torn down. See clear_session_worktree_fields.
-    worktree_branch: Mapped[str | None] = mapped_column(String, nullable=True)
-    worktree_status: Mapped[str | None] = mapped_column(String, nullable=True)
+    # workspace is torn down. See clear_session_workspace_fields.
+    workspace_branch: Mapped[str | None] = mapped_column(String, nullable=True)
+    workspace_status: Mapped[str | None] = mapped_column(String, nullable=True)
     resume_pending: Mapped[bool] = mapped_column(
         default=False, nullable=False, server_default="0"
+    )
+    consecutive_auto_turns: Mapped[int] = mapped_column(
+        Integer, default=0, nullable=False, server_default="0"
     )
     # 'cli' for headless `hypergolic run` sessions; NULL for UI-driven ones.
     origin: Mapped[str | None] = mapped_column(String, nullable=True, default=None)
@@ -85,12 +96,15 @@ class DBSession(Base):
     app_overrides: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True, default=None)
     # Frozen at the first turn ([{source, text}]): any byte of system-prompt
     # drift invalidates the whole cached prefix.
-    prompt_blocks: Mapped[list[dict[str, str]] | None] = mapped_column(JSON, nullable=True, default=None)
+    prompt_blocks: Mapped[list[dict[str, str]] | None] = mapped_column(
+        JSON, nullable=True, default=None, deferred=True
+    )
 
 
 class DBMessage(Base):
     __tablename__ = "messages"
     __table_args__ = (
+        Index("ix_messages_created_at", "created_at"),
         Index("ix_messages_session_sequence", "session_id", "sequence"),
     )
 
@@ -102,7 +116,6 @@ class DBMessage(Base):
         String,
         ForeignKey("sessions.id", name="fk_messages_sessions", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
     model: Mapped[str] = mapped_column(String, nullable=True)
     provider_message_id: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -111,7 +124,13 @@ class DBMessage(Base):
     stop_sequence: Mapped[str | None] = mapped_column(String, nullable=True)
     usage: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     truncated: Mapped[bool] = mapped_column(default=False, nullable=False)
+    search_tsv: Mapped[str | None] = mapped_column(
+        TSVECTOR, Computed("history_tsv_v2(content)", persisted=True), deferred=True
+    )
+    __mapper_args__ = {"eager_defaults": False}
 
+
+event.listen(DBMessage.__table__, "before_create", DDL(FUNCTIONS.replace("%", "%%")))
 
 MESSAGE_ORDER = (DBMessage.sequence, DBMessage.id)
 MESSAGE_ORDER_DESC = (DBMessage.sequence.desc(), DBMessage.id.desc())
@@ -138,10 +157,10 @@ class DBSessionWorkflow(Base):
 class DBSkillActivation(Base):
     """A skill the agent has `activate_skill`ed in this session.
 
-    The activation's text lives in a tool_result that turn compaction will
-    summarize away; this row is what survives, so the prompt can keep naming
-    the skill and the agent knows to reload it. One row per (session, skill):
-    re-activation after compaction is expected and not worth a history.
+    The activation's text lives in the tool_result for ``tool_use_id``. The
+    skill counts as loaded until that tool_result is truncated, so compaction
+    and truncation unload it in the same write that drops its text. One row
+    per (session, skill): reactivation points the row at the new tool_use.
     """
 
     __tablename__ = "skill_activations"
@@ -155,9 +174,12 @@ class DBSkillActivation(Base):
             "sessions.id", name="fk_skill_activations_sessions", ondelete="CASCADE"
         ),
         nullable=False,
-        index=True,
     )
     skill_id: Mapped[str] = mapped_column(String, nullable=False)
+    tool_use_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    deactivated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
 
 
 class DBArtifact(Base):
@@ -172,12 +194,15 @@ class DBArtifact(Base):
     workflow_id: Mapped[str] = mapped_column(String, nullable=False)
     state_id: Mapped[str] = mapped_column(String, nullable=False)
     outcome: Mapped[WorkflowOutcome] = mapped_column(String, nullable=False)
-    artifact_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    artifact_id: Mapped[str] = mapped_column(String, nullable=False)
     content: Mapped[JsonObject] = mapped_column(JSON, nullable=False)
 
 
 class DBError(Base):
     __tablename__ = "errors"
+    __table_args__ = (
+        Index("ix_errors_created_at", "created_at"),
+    )
 
     session_id: Mapped[str] = mapped_column(
         String,
@@ -192,6 +217,14 @@ class DBError(Base):
 
 class DBSandbox(Base):
     __tablename__ = "sandboxes"
+    __table_args__ = (
+        Index(
+            "ix_sandboxes_active_status",
+            "status",
+            "tool_id",
+            postgresql_where=text("status <> 'stopped'"),
+        ),
+    )
 
     session_id: Mapped[str] = mapped_column(
         String,
@@ -209,6 +242,9 @@ class DBSandbox(Base):
 
 class DBToolApproval(Base):
     __tablename__ = "tool_approvals"
+    __table_args__ = (
+        Index("ix_tool_approvals_created_at", "created_at"),
+    )
 
     session_id: Mapped[str] = mapped_column(
         String,
@@ -222,7 +258,7 @@ class DBToolApproval(Base):
         nullable=True,
         index=True,
     )
-    request_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    request_id: Mapped[str] = mapped_column(String, nullable=False)
     decided_by: Mapped[str | None] = mapped_column(String, nullable=True)
     approved: Mapped[bool] = mapped_column(nullable=False)
     denial_reason: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -272,10 +308,72 @@ class DBApprovalEvent(Base):
         nullable=False,
         index=True,
     )
-    request_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    request_id: Mapped[str] = mapped_column(String, nullable=False)
     tool_name: Mapped[str | None] = mapped_column(String, nullable=True)
     kind: Mapped[str] = mapped_column(String, nullable=False)
     detail: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+
+
+class DBSessionWatch(Base):
+    __tablename__ = "session_watches"
+    __table_args__ = (
+        UniqueConstraint("session_id", "watcher_id", "watch_key", name="uq_session_watches_target"),
+        Index(
+            "ix_session_watches_due",
+            "status",
+            "next_check_at",
+            postgresql_where=text("status = 'active'"),
+        ),
+    )
+
+    session_id: Mapped[str] = mapped_column(
+        String,
+        ForeignKey("sessions.id", name="fk_session_watches_sessions", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    watcher_id: Mapped[str] = mapped_column(String, nullable=False)
+    watch_key: Mapped[str] = mapped_column(String, nullable=False)
+    params: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    state: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True, default=None)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="active")
+    next_check_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=func.now()
+    )
+    last_checked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+    consecutive_errors: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    last_error: Mapped[str | None] = mapped_column(String, nullable=True, default=None)
+
+
+class DBSessionEvent(Base):
+    __tablename__ = "session_events"
+    __table_args__ = (
+        Index("ix_session_events_session_status", "session_id", "status"),
+    )
+
+    session_id: Mapped[str] = mapped_column(
+        String,
+        ForeignKey("sessions.id", name="fk_session_events_sessions", ondelete="CASCADE"),
+        nullable=False,
+    )
+    watch_id: Mapped[str | None] = mapped_column(
+        String,
+        ForeignKey("session_watches.id", name="fk_session_events_watches", ondelete="SET NULL"),
+        nullable=True,
+    )
+    watcher_id: Mapped[str] = mapped_column(String, nullable=False)
+    watcher_name: Mapped[str] = mapped_column(String, nullable=False)
+    watch_key: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    body: Mapped[str] = mapped_column(String, nullable=False)
+    data: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True, default=None)
+    prompt: Mapped[str | None] = mapped_column(String, nullable=True, default=None)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="queued")
 
 
 @event.listens_for(DBMessage, "before_insert")

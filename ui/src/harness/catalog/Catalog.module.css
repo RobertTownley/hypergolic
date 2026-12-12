@@ -212,8 +212,6 @@
   padding: 0 5px;
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
   border-radius: var(--radius-sm);
   color: var(--color-text-tertiary);
   border: 1px solid var(--color-border);
@@ -462,12 +460,16 @@
 
 .tabBar {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 4px;
   padding: 0 12px;
   border-bottom: 1px solid var(--color-border-secondary);
   background: var(--color-bg-sider);
   flex-shrink: 0;
+}
+
+.tabBarSpacer {
+  flex: 1;
 }
 
 .tab {

@@ -17,6 +17,7 @@ import yaml
 
 from hypergolic.config.settings import INTERNALS_DIR
 from hypergolic.harness.primitives.approval import always
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.sandbox.compose import (
@@ -125,5 +126,6 @@ def make_project_sandbox_tool(sandbox: ProjectSandbox) -> Tool:
         description=description,
         input_schema=ProjectSandboxInput,
         run=run,
+        eval_behavior=always_execute,
         approval=always("ALLOW"),
     )

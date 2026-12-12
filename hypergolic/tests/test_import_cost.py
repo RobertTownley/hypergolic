@@ -20,6 +20,7 @@ CASES = [
     ("hypergolic", HEAVY),
     ("hypergolic.enums", HEAVY),
     ("hypergolic.harness.primitives.tool", LIBRARIES),
+    ("hypergolic.harness.primitives.watcher", LIBRARIES),
     ("hypergolic.contrib.tools.activate_skill", LIBRARIES),
     ("hypergolic.contrib.tools.dispatch", LIBRARIES),
     ("hypergolic.contrib.tools.evaluate", LIBRARIES),
@@ -52,3 +53,12 @@ def test_public_api_resolves_on_access():
     assert set(hypergolic.__all__) <= set(dir(hypergolic))
     with pytest.raises(AttributeError):
         _ = hypergolic.NotAName
+
+
+def test_from_hypergolic_import_app_fresh_interpreter():
+    result = subprocess.run(
+        [sys.executable, "-c", "from hypergolic import App"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr

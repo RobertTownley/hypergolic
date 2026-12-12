@@ -27,7 +27,7 @@ def _make_input(tool: Tool, **kwargs: Any) -> InputSchema:
 
 
 def _session(tmp_path, role: str = "generalist"):
-    return build_session(project_path=str(tmp_path), worktree_path=str(tmp_path), role=role)
+    return build_session(project_path=str(tmp_path), workspace_path=str(tmp_path), role=role)
 
 
 def _ctx(tmp_path, broadcast: AsyncMock | None = None) -> ToolContext:
@@ -79,6 +79,40 @@ def test_dispatch_model_enum_lists_configured_models():
     assert isinstance(inp, StartInput) and inp.model_key == "deep"
     with pytest.raises(ValidationError):
         _make_input(tool, prompt="x", model="sonnet")
+
+
+async def test_dispatch_effort_enum_and_validation(tmp_path):
+    pricing = Pricing(input=2.0, output=8.5, cache_write=2.0, cache_read=0.2)
+    models = [
+        Model(key="gem", label="Gem", id="gemini-4-neon", pricing=pricing),
+        Model(key="fast", label="Fast", id="f-1", pricing=pricing, adaptive_thinking=False),
+    ]
+    app = App(models=models, default_model="gem", utility_model="fast")
+    with app_context(app):
+        tool = build_dispatch_tool(["researcher"])
+        assert tool is not None
+        schema = _input_schema(tool).model_json_schema()
+        effort_prop = schema["properties"]["effort"]
+        ref = next(item["$ref"] for item in effort_prop["anyOf"] if "$ref" in item)
+        assert schema["$defs"][ref.split("/")[-1]]["enum"] == ["low", "medium", "high"]
+        with pytest.raises(ValidationError):
+            _make_input(tool, prompt="x", effort="max")
+
+        bad = _make_input(tool, prompt="x", model="fast", effort="low")
+        res = await _get_run(tool)(bad, _ctx(tmp_path))
+        assert res.is_error and "does not support --effort" in res.content[0]["text"]
+
+        good = _make_input(tool, prompt="x", model="gem", effort="high")
+        from hypergolic.dispatch.state import DispatchResult
+
+        with patch(
+            "hypergolic.dispatch.runner.dispatch",
+            new=AsyncMock(return_value=DispatchResult(outcome="success", conclusion="done")),
+        ) as mock_dispatch:
+            ok = await _get_run(tool)(good, _ctx(tmp_path))
+        assert not ok.is_error
+        assert mock_dispatch.await_args is not None
+        assert mock_dispatch.await_args.kwargs["effort"] == "high"
 
 
 # ── _render_file_reference ────────────────────────────────────────────────────

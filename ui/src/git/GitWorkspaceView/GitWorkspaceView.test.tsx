@@ -13,6 +13,15 @@ vi.mock("@/git/GitLog", () => ({
 vi.mock("./InlineChanges", () => ({
   InlineChanges: () => <div data-testid="inline-changes" />,
 }));
+vi.mock("@/files/DiffViewer", () => ({
+  DiffViewer: () => <div data-testid="diff-viewer" />,
+}));
+vi.mock("@/hooks/useFileWatcher", () => ({
+  useFileWatcher: () => {},
+}));
+vi.mock("@/api/git", () => ({
+  fetchGitRepos: vi.fn().mockResolvedValue({ app: true, harness: false }),
+}));
 
 function makeStatus(overrides: Partial<GitStatusResponse> = {}): GitStatusResponse {
   return {

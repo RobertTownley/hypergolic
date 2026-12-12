@@ -1,6 +1,6 @@
 """Build the user's harness config at an arbitrary git sha as an isolated App.
 
-A harness snapshot is a materialized worktree of ~/.hypergolic at a specific
+A harness snapshot is a materialized workspace of ~/.hypergolic at a specific
 commit: a shared clone under INTERNALS_DIR/harness_snapshots/<sha>. Building
 an App needs real files on disk — main.py is exec'd, prompts and skills are
 read by path — and the App keeps reading from its snapshot while it serves

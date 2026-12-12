@@ -210,7 +210,7 @@ async def deactivate_workflow(session_id: str) -> None:
 async def apply_pending_context_actions(
     session: Session,
     broadcast: BroadcastFn,
-) -> None:
+) -> bool:
     pending = _pending_context_actions.pop(session.id, [])
     for action in pending:
         await _apply_state_entry_context(
@@ -219,6 +219,7 @@ async def apply_pending_context_actions(
             action.include_artifacts,
             broadcast,
         )
+    return bool(pending)
 
 
 def discard_pending_context_actions(session_id: str) -> None:

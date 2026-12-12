@@ -80,11 +80,11 @@ def run_static_probes(project: Project) -> list[ProbeResult]:
             )
         )
 
-    missing = [
-        p
-        for p in [project.prompt_path, *(s.prompt_path for s in project.skills)]
-        if p and not Path(p).expanduser().is_file()
+    prompt_paths = [
+        *project.prompt_layer_paths(),
+        *(p for s in project.skills for p in s.prompt_layer_paths()),
     ]
+    missing = [p for p in prompt_paths if not Path(p).expanduser().is_file()]
     if missing:
         results.append(
             ProbeResult(

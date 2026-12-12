@@ -8,6 +8,7 @@ when the host is simply ahead), so what the agent has is what gets published.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
@@ -21,6 +22,7 @@ from hypergolic.harness.primitives.approval import ApprovalContext, ToolApproval
 from hypergolic.harness.primitives.eval_behavior import always_conduct
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
+from hypergolic.json_types import JsonObject
 from hypergolic.tools.approval_view import (
     ApprovalView,
     BadgeBlock,
@@ -118,8 +120,20 @@ async def _view(inp: PullRequestInput, cwd: Path) -> ToolResult:
     pr: GhPullRequest = json.loads(result.stdout)
     return ToolResult.text(
         f"{_row(pr)}\nstate:{pr['state']}  base:{pr['baseRefName']}  "
-        f"review:{pr.get('reviewDecision') or '–'}"
+        f"review:{pr.get('reviewDecision') or '–'}",
+        meta={
+            "action": "view",
+            "pr_number": pr["number"],
+            "url": pr["url"],
+            "branch": pr["headRefName"],
+            "state": pr["state"],
+        },
     )
+
+
+def _pr_number_from_url(url: str) -> int | None:
+    match = re.search(r"/(?:pull|pr)/(\d+)(?:$|[/?#])", url)
+    return int(match.group(1)) if match else None
 
 
 async def _open_pr(inp: PullRequestInput, cwd: Path, branch: str) -> ToolResult:
@@ -140,7 +154,12 @@ async def _open_pr(inp: PullRequestInput, cwd: Path, branch: str) -> ToolResult:
             f"Pushed `{branch}` but `gh pr create` failed:\n"
             f"{result.stderr.strip() or result.stdout.strip()}"
         )
-    return ToolResult.text(f"PR created: {result.stdout.strip()}")
+    url = result.stdout.strip()
+    pr_number = _pr_number_from_url(url)
+    meta: JsonObject = {"action": "publish", "created": True, "branch": branch, "url": url}
+    if pr_number is not None:
+        meta["pr_number"] = pr_number
+    return ToolResult.text(f"PR created: {url}", meta=meta)
 
 
 async def _publish(inp: PullRequestInput, cwd: Path) -> ToolResult:
@@ -158,14 +177,27 @@ async def _publish(inp: PullRequestInput, cwd: Path) -> ToolResult:
     open_prs = json.loads(existing.stdout or "[]") if existing.returncode == 0 else []
     if open_prs:
         pr = open_prs[0]
-        result = ToolResult.text(f"Pushed `{branch}`; updated PR #{pr['number']}: {pr['url']}")
+        result = ToolResult.text(
+            f"Pushed `{branch}`; updated PR #{pr['number']}: {pr['url']}",
+            meta={
+                "action": "publish",
+                "created": False,
+                "branch": branch,
+                "pr_number": pr["number"],
+                "url": pr["url"],
+            },
+        )
     else:
         result = await _open_pr(inp, cwd, branch)
     if result.is_error:
         return result
     base = inp.base or (open_prs[0].get("baseRefName") if open_prs else None) or await _default_base(cwd)
     note = await base_behind_note(cwd, branch, base)
-    return ToolResult.text(f"{result.content[0]['text']}\n{note}") if note else result
+    if not note:
+        return result
+    return result.model_copy(
+        update={"content": [{"type": "text", "text": f"{result.content[0]['text']}\n{note}"}]},
+    )
 
 
 async def _default_base(cwd: Path) -> str:
@@ -216,7 +248,6 @@ pull_request_tool = Tool(
     validate_tool_call=align,
     approval=_approval,
     eval_behavior=always_conduct,
-    requires_worktree=True,
     approval_view=ApprovalView(
         blocks=[
             TextBlock(field="action", label="Action", mono=True),

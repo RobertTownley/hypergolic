@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 from hypergolic.attachments.processing import process_image, process_pdf
 from hypergolic.contrib.tools.approvals.paths import decide_read
+from hypergolic.enums import EFFORT_LEVELS, Effort
 from hypergolic.harness.app.state import get_app
 from hypergolic.harness.primitives.results import InputSchema, ToolResult
 from hypergolic.harness.primitives.tool import ToolContext
@@ -104,10 +105,20 @@ def _build_child_session_view(parent_session: Session, role: str) -> Session:
     )
 
 
-def _attach_references(prompt: str, refs: list[str], child_view: Session, can_read: bool) -> list[PromptBlock]:
+def _attach_references(
+    prompt: str | None,
+    refs: list[str],
+    child_view: Session,
+    can_read: bool,
+    *,
+    initial_blocks: list[PromptBlock] | None = None,
+) -> list[PromptBlock]:
     rendered = [_render_file_reference(r, child_view, can_read) for r in refs]
     blocks: list[PromptBlock] = [r for r in rendered if not isinstance(r, str)]
-    blocks.append({"type": "text", "text": prompt})
+    if initial_blocks is not None:
+        blocks.extend(initial_blocks)
+    elif prompt is not None:
+        blocks.append({"type": "text", "text": prompt})
     texts = [r for r in rendered if isinstance(r, str)]
     if texts:
         blocks.append({"type": "text", "text": "## Attached file references\n\n" + "\n\n".join(texts)})
@@ -197,7 +208,7 @@ async def _dispatch_limit_error(role_id: str, parent_id: str) -> str | None:
     limit = role.max_dispatches_per_session if role else None
     if limit is None:
         return None
-    used = len(await asyncio.to_thread(session_rows.find, parent_id=parent_id, role=role_id))
+    used = len(await session_rows.afind(parent_id=parent_id, role=role_id))
     if used < limit:
         return None
     return (
@@ -213,31 +224,32 @@ def _result(result) -> ToolResult:
     tool = approval_delegate.tool_for(result.conducted)
     if result.outcome == "ended_turn":
         body = result.conclusion or result.reply_text or ""
-        outcome_name = (result.output or {}).get("outcome")
         if result.conducted:
-            tag = f" ({outcome_name})" if outcome_name else ""
             return ToolResult.text(
-                f"Child session {child_id} ended its turn{tag}.\n\n{body}\n\n"
+                f"Child session {child_id} ended its turn.\n\n{body}\n\n"
                 f"Reply as the user with `{tool} --reply {child_id} <text>`, or end it with `{tool} --conclude {child_id}`."
             )
-        tag = f" with outcome `{outcome_name}`" if outcome_name else ""
         return ToolResult.text(
-            f"Child session {child_id} paused{tag}.\n\n{body}\n\n"
+            f"Child session {child_id} is awaiting your reply.\n\n{body}\n\n"
             f"Reply with `{tool} --reply {child_id} <text>`, or end it with "
             f"`{tool} --conclude {child_id} [--keep-branch]`."
         )
-    if result.outcome == "failure" and result.conducted:
+    if result.outcome in ("failure", "error") and result.conducted:
         return ToolResult.text(
             f"Child session failed: {result.conclusion}\n\n{child_id} is still live. Reply as the user "
             f"(for example `{tool} --reply {child_id} continue`), or end it with `{tool} --conclude {child_id}`.",
             is_error=True,
         )
     if result.outcome == "started":
-        return ToolResult.text(f"Started session {result.child_session_id} on branch {result.worktree_branch}")
+        return ToolResult.text(f"Started session {result.child_session_id} on branch {result.workspace_branch}")
     if result.outcome == "success":
         return ToolResult.text(result.conclusion)
     if result.outcome == "failure":
-        return ToolResult.text(f"Child session failed: {result.conclusion}", is_error=True)
+        return ToolResult.text(f"Child session failed:\n{result.conclusion}", is_error=True)
+    if result.outcome == "suppressed" and result.output is not None:
+        return ToolResult.text(f"Child session suppressed its task:\n{result.conclusion}")
+    if result.outcome in ("error", "interrupted"):
+        return ToolResult.text(result.conclusion, is_error=True)
     return ToolResult.text(f"Child session was interrupted: {result.conclusion}", is_error=True)
 
 
@@ -261,6 +273,7 @@ class StartInput(InputSchema, AppOverrides):
         description="Repo slot -> git ref: app, harness, shared. Roots that slot at the ref instead of its tip",
     )
     model: Enum | None = None
+    effort: Enum | None = None
     file_references: list[str] = Field(default_factory=list)
     resume: str | None = Field(
         default=None,
@@ -291,6 +304,54 @@ class StartInput(InputSchema, AppOverrides):
     def model_key(self) -> str | None:
         return self.model.value if self.model is not None else None
 
+    @property
+    def effort_level(self) -> Effort | None:
+        return cast(Effort, self.effort.value) if self.effort is not None else None
+
+
+def effort_choices() -> dict[str, str]:
+    from hypergolic.config.models import available_models
+
+    configured = {e for m in available_models() for e in m.supported_efforts()}
+    levels = [e for e in EFFORT_LEVELS if e in configured] or list(EFFORT_LEVELS)
+    return {e: e for e in levels}
+
+
+def effort_description(*, replayable: bool = False) -> str:
+    if replayable:
+        return (
+            "Reasoning effort; defaults to the replayed session's effort with --replay, "
+            "otherwise your session's current effort (adapted to target model)"
+        )
+    return "Reasoning effort; defaults to your session's current effort (adapted to target model)"
+
+
+def adapt_replay_effort(
+    effort_raw: str | None, model_key: str, effort_enum: type[Enum],
+) -> Enum | None:
+    if effort_raw is None or effort_raw not in EFFORT_LEVELS:
+        return None
+    spec = get_app().find_model(model_key)
+    adapted = spec.adapt_effort(effort_raw) if spec is not None else None
+    if adapted is None or adapted not in effort_enum._value2member_map_:
+        return None
+    return effort_enum(adapted)
+
+
+def _effort_error(app, session_model: str, model_key: str | None, effort: Effort | None) -> str | None:
+    if effort is None:
+        return None
+    target_key = model_key or (
+        session_model if app.find_model(session_model) else app.default_model
+    )
+    spec = app.find_model(target_key)
+    supported = spec.supported_efforts() if spec is not None else ()
+    if not supported:
+        return f"model '{target_key}' does not support --effort"
+    if effort not in supported:
+        return f"model '{target_key}' does not support --effort {effort}; supported: {', '.join(supported)}"
+    return None
+
 
 def model_choices() -> dict[str, str]:
     from hypergolic.config.models import available_models
@@ -318,6 +379,8 @@ async def start_session(
     dispatch_prompt: str | None,
     overrides: dict[str, object],
     receiver_can_read_files: bool,
+    initial_blocks: list[PromptBlock] | None = None,
+    inherit_effort: bool = True,
 ) -> ToolResult:
     """Start the session *inp* describes."""
     from hypergolic.dispatch.runner import dispatch
@@ -337,14 +400,25 @@ async def start_session(
         pins = _resolve_pins(inp.pins, project_id)
     except ValueError as exc:
         return ToolResult.text(str(exc), is_error=True)
-    if not inp.prompt:
+    if not initial_blocks and not inp.prompt:
         return ToolResult.text("prompt is required", is_error=True)
 
     pinned_app = await asyncio.to_thread(snapshot_app_for, pins, ctx.session.id)
     if overrides:
         pinned_app = overridden_app(pinned_app or get_app(), overrides)
+    effort_err = _effort_error(
+        pinned_app or get_app(), ctx.session.model, inp.model_key, inp.effort_level,
+    )
+    if effort_err is not None:
+        return ToolResult.text(effort_err, is_error=True)
     child_view = _build_child_session_view(ctx.session, inp.role_id)
-    content_blocks = _attach_references(inp.prompt, inp.file_references, child_view, receiver_can_read_files)
+    content_blocks = _attach_references(
+        inp.prompt,
+        inp.file_references,
+        child_view,
+        receiver_can_read_files,
+        initial_blocks=initial_blocks,
+    )
 
     result = await dispatch(
         parent_session_id=ctx.session.id,
@@ -353,6 +427,8 @@ async def start_session(
         broadcast=ctx.broadcast,
         role=inp.role_id,
         model=inp.model_key,
+        effort=inp.effort_level,
+        inherit_effort=inherit_effort,
         child=child,
         project_id=project_id,
         base=inp.base,

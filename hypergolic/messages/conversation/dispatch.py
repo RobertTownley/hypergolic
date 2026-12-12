@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import Callable
 
-from anthropic.types import Message, StopReason
+from anthropic.types import Message, MessageParam, StopReason
 
 from hypergolic.enums import SessionStatus
 from hypergolic.harness.primitives.tool import Tool
@@ -9,7 +9,7 @@ from hypergolic.invocations import recorder
 from hypergolic.messages.content_blocks import serialize_content_blocks
 from hypergolic.messages.conversation.interrupts import persist_interrupt_tool_results
 from hypergolic.messages.conversation.stop_reasons import handle_continue
-from hypergolic.messages.persistence import persist_messages
+from hypergolic.messages.persistence import persist_messages, wire_user_message
 from hypergolic.messages.types import (
     BroadcastEvent,
     BroadcastFn,
@@ -50,12 +50,16 @@ async def handle_tool_use_stop(
     )
     check_cancelled()
 
-    await persist_messages(
-        session_id=session.id, messages=[tool_use_result.message]
-    )
     content = serialize_content_blocks(tool_use_result.message.get("content", []))
     tool_use_ids = [b["tool_use_id"] for b in content if b.get("type") == "tool_result"]
-    nested = await asyncio.to_thread(recorder.nested_by_tool_use, session.id, tool_use_ids)
+    if tool_use_ids:
+        _, nested = await asyncio.gather(
+            persist_messages(session_id=session.id, messages=[tool_use_result.message]),
+            asyncio.to_thread(recorder.nested_by_tool_use, session.id, tool_use_ids),
+        )
+    else:
+        await persist_messages(session_id=session.id, messages=[tool_use_result.message])
+        nested = {}
     await broadcast(
         BroadcastEvent(
             type="tool_result",
@@ -64,7 +68,9 @@ async def handle_tool_use_stop(
             session_id=session.id,
         )
     )
-    await apply_pending_context_actions(session, broadcast)
+    tool_use_result.context_mutated = bool(
+        await apply_pending_context_actions(session, broadcast)
+    )
     return tool_use_result
 
 
@@ -116,23 +122,27 @@ async def dispatch_stop_reason(
     approval_callback: ApprovalCallback | None,
     check_cancelled: Callable[[], None],
     tool_display_names: dict[str, str] | None = None,
-) -> None:
+) -> list[MessageParam] | None:
     try:
         await broadcast_response(response, message_id, session.id, broadcast, tool_display_names)
 
         match stop_reason:
             case "end_turn":
-                pass
+                return []
             case "tool_use":
-                await handle_tool_use_stop(
+                res = await handle_tool_use_stop(
                     response, tools, session, broadcast,
                     approval_callback, check_cancelled,
                 )
+                if getattr(res, "context_mutated", False) is True:
+                    return None
+                return [wire_user_message(res.message)]
             case "max_tokens" | "pause_turn":
-                await handle_continue(
+                continuation = await handle_continue(
                     stop_reason, session, broadcast, check_cancelled,
                     response=response,
                 )
+                return [wire_user_message(continuation)] if isinstance(continuation, dict) else None
             case "refusal":
                 raise ModelRefusal(format_refusal_detail(response))
             case _:

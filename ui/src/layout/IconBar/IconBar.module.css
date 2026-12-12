@@ -66,6 +66,17 @@
   background: var(--color-accent);
 }
 
+.dirtyDot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 1.5px var(--color-bg-sider);
+}
+
 .spacer {
   flex: 1;
 }

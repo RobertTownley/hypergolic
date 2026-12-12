@@ -1,28 +1,80 @@
-import { ZapIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, ZapIcon } from "lucide-react";
+import type { Effort } from "@/types/api";
 import { Modal } from "@/shared/components/Modal";
-import { BranchSelect } from "@/shared/components";
-import { useNewSessionModal, PROJECT_SHORTCUTS, ROLE_SHORTCUTS } from "./useNewSessionModal";
+import { BranchSelect, EffortSelect } from "@/shared/components";
+import {
+  useNewSessionModal,
+  type ColumnPager,
+  type OptionItem,
+} from "./useNewSessionModal";
 import styles from "./NewSessionModal.module.css";
-
-interface OptionItem {
-  value: string;
-  label: string;
-}
 
 interface NewSessionModalProps {
   onClose: () => void;
-  onCreate: (projectId: string, baseBranch: string, model: string, role: string) => void;
+  onCreate: (
+    projectId: string,
+    baseBranch: string,
+    model: string,
+    role: string,
+    effort?: Effort | null,
+  ) => void;
+}
+
+function ColumnHeader({ label, pager }: { label: string; pager: ColumnPager }) {
+  return (
+    <div className={styles.columnHeader}>
+      <label className={styles.label}>{label}</label>
+      {pager.totalPages > 1 && (
+        <div className={styles.pager}>
+          <button
+            type="button"
+            className={styles.pageBtn}
+            onClick={pager.prevPage}
+            disabled={pager.page === 0}
+            aria-label={`Previous ${label.toLowerCase()} page`}
+          >
+            <ChevronLeftIcon />
+          </button>
+          <span className={styles.pageIndicator}>
+            {pager.page + 1} / {pager.totalPages}
+          </span>
+          <button
+            type="button"
+            className={styles.pageBtn}
+            onClick={pager.nextPage}
+            disabled={pager.page >= pager.totalPages - 1}
+            aria-label={`Next ${label.toLowerCase()} page`}
+          >
+            <ChevronRightIcon />
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function NewSessionModal({ onClose, onCreate }: NewSessionModalProps) {
   const {
-    selectedProjectId, setSelectedProjectId,
-    model, setModel,
+    selectedProjectId,
+    setSelectedProjectId,
+    model,
+    setModel,
     modelOptions,
-    role, setRole,
-    baseBranch, setBaseBranch,
-    branches, branchesLoading,
-    projectOptions, roleOptions,
+    modelPager,
+    effort,
+    setEffort,
+    supportedEfforts,
+    defaultEffort,
+    role,
+    setRole,
+    roleOptions,
+    rolePager,
+    baseBranch,
+    setBaseBranch,
+    branches,
+    branchesLoading,
+    projectOptions,
+    projectPager,
     canSubmit,
     handleKeyDown,
   } = useNewSessionModal(onCreate);
@@ -36,23 +88,37 @@ export function NewSessionModal({ onClose, onCreate }: NewSessionModalProps) {
       width={720}
       footer={
         <div className={styles.footerRow}>
-          <span className={styles.hint}>
-            Base branch:{" "}
-            <BranchSelect
-              branches={branches}
-              value={baseBranch || null}
-              onSelect={setBaseBranch}
-              loading={branchesLoading}
-              placeholder="Select branch"
-            />
-          </span>
+          <div className={styles.footerControls}>
+            <span className={styles.hint}>
+              Base branch:{" "}
+              <BranchSelect
+                branches={branches}
+                value={baseBranch || null}
+                onSelect={setBaseBranch}
+                loading={branchesLoading}
+                placeholder="Select branch"
+              />
+            </span>
+            {supportedEfforts.length > 0 && (
+              <span className={styles.hint}>
+                Effort:{" "}
+                <EffortSelect
+                  value={effort}
+                  supportedEfforts={supportedEfforts}
+                  defaultEffort={defaultEffort}
+                  onChange={setEffort}
+                  variant="inline"
+                />
+              </span>
+            )}
+          </div>
           <span className={styles.hint}>
             Press <kbd className={styles.kbd}>Enter</kbd> to create
           </span>
           <button
             className={styles.createBtn}
             disabled={!canSubmit}
-            onClick={() => onCreate(selectedProjectId, baseBranch, model, role)}
+            onClick={() => onCreate(selectedProjectId, baseBranch, model, role, effort)}
           >
             Create Session
           </button>
@@ -61,16 +127,16 @@ export function NewSessionModal({ onClose, onCreate }: NewSessionModalProps) {
     >
       <div className={styles.columns}>
         <div className={styles.column}>
-          <label className={styles.label}>Project</label>
-          <div className={styles.optionList}>
-            {projectOptions.map((opt: OptionItem, i: number) => (
+          <ColumnHeader label="Project" pager={projectPager} />
+          <div className={`${styles.optionList} ${projectPager.totalPages > 1 ? styles.paginatedSingleLine : ""}`}>
+            {projectOptions.map((opt: OptionItem) => (
               <button
                 key={opt.value}
                 className={`${styles.optionBtn} ${opt.value === selectedProjectId ? styles.active : ""}`}
                 onClick={() => setSelectedProjectId(opt.value)}
               >
-                {i < PROJECT_SHORTCUTS.length && (
-                  <kbd className={styles.kbd}>{PROJECT_SHORTCUTS[i].toUpperCase()}</kbd>
+                {opt.shortcut && (
+                  <kbd className={styles.kbd}>{opt.shortcut.toUpperCase()}</kbd>
                 )}
                 <span className={styles.optionLabel}>{opt.label}</span>
               </button>
@@ -79,8 +145,8 @@ export function NewSessionModal({ onClose, onCreate }: NewSessionModalProps) {
         </div>
 
         <div className={styles.column}>
-          <label className={styles.label}>Model</label>
-          <div className={`${styles.optionList} ${styles.scrollList}`}>
+          <ColumnHeader label="Model" pager={modelPager} />
+          <div className={`${styles.optionList} ${modelPager.totalPages > 1 ? styles.paginatedTwoLine : ""}`}>
             {modelOptions.map((opt) => (
               <button
                 key={opt.value}
@@ -99,16 +165,16 @@ export function NewSessionModal({ onClose, onCreate }: NewSessionModalProps) {
         </div>
 
         <div className={styles.column}>
-          <label className={styles.label}>Role</label>
-          <div className={styles.optionList}>
-            {roleOptions.map((opt: OptionItem, i: number) => (
+          <ColumnHeader label="Role" pager={rolePager} />
+          <div className={`${styles.optionList} ${rolePager.totalPages > 1 ? styles.paginatedSingleLine : ""}`}>
+            {roleOptions.map((opt: OptionItem) => (
               <button
                 key={opt.value}
                 className={`${styles.optionBtn} ${opt.value === role ? styles.active : ""}`}
                 onClick={() => setRole(opt.value)}
               >
-                {i < ROLE_SHORTCUTS.length && (
-                  <kbd className={styles.kbd}>{ROLE_SHORTCUTS[i].toUpperCase()}</kbd>
+                {opt.shortcut && (
+                  <kbd className={styles.kbd}>{opt.shortcut.toUpperCase()}</kbd>
                 )}
                 <span className={styles.optionLabel}>{opt.label}</span>
               </button>

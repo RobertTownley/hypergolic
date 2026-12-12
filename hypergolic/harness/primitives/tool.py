@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import inspect
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -44,6 +44,26 @@ class ToolContext:
             return f"{self.tool_id}_{qualifier}"
         return self.tool_id
 
+    async def watch(
+        self,
+        watcher_id: str,
+        params: BaseModel | Mapping[str, Any] | None = None,
+    ) -> str:
+        from hypergolic.watchers.service import attach_watch
+
+        row = await attach_watch(self.session, watcher_id, params)
+        return row.watch_key
+
+    async def unwatch(
+        self,
+        watcher_id: str | None = None,
+        *,
+        key: str | None = None,
+    ) -> int:
+        from hypergolic.watchers.service import cancel_watch
+
+        return await cancel_watch(self.session.id, watcher_id=watcher_id, watch_key=key)
+
 
 # --- Tool: one declarative primitive ----------------------------------------
 #
@@ -53,22 +73,6 @@ class ToolContext:
 # README, and one line in the system prompt's relevance index.
 #
 # ``Skill``, ``Role``, ``Workflow`` and friends declare *bundles* of tools.
-
-HOST = "host"
-SANDBOX = "sandbox"
-_CONTAINER_PREFIX = "container:"
-
-
-def container_domain(container_id: str) -> str:
-    return f"{_CONTAINER_PREFIX}{container_id}"
-
-
-def domain_container(domain: str) -> str | None:
-    """The container a ``container:<id>`` domain names, else ``None``."""
-    if domain.startswith(_CONTAINER_PREFIX):
-        return domain[len(_CONTAINER_PREFIX):] or None
-    return None
-
 
 def _normalize_tags(tags: Iterable[Any]) -> list[str]:
     """Lowercase, hyphenate, dedupe — a tag is matched, never displayed as typed."""
@@ -103,10 +107,9 @@ class Tool(BaseModel):
     input_schema: type[BaseModel] | None = None
     output_schema: type[BaseModel] | None = None
     examples: list[CommandExample] = Field(default_factory=list)
-    domain: str = HOST
     #: Read this back through `approval_policy`, which resolves the string form.
     approval: ApprovalPolicy | ApprovalDecision = Field(
-        default_factory=lambda: always("ALLOW")
+        default_factory=lambda: always("REQUIRE_APPROVAL")
     )
     run: Callable[..., Awaitable[ToolResult]] | None = None
     eval_behavior: EvalBehaviorFn | None = None
@@ -118,7 +121,6 @@ class Tool(BaseModel):
     #: schema (dispatch targets, child ids) keeps the declared argv shape.
     argv: Callable[[type[BaseModel] | None], Callable[[list[str]], BaseModel | None]] | None = None
     timeout: int = 120
-    requires_worktree: bool = False
     #: Which skill / role / workflow / project / MCP server contributed this.
     origin: str = "app"
     approval_view: ApprovalView | None = None
@@ -162,11 +164,6 @@ class Tool(BaseModel):
             )
         if self.validate_tool_call is not None and not inspect.iscoroutinefunction(self.validate_tool_call):
             raise ValueError(f"Tool '{self.id}' validate_tool_call function must be async.")
-        if self.domain not in (HOST, SANDBOX) and domain_container(self.domain) is None:
-            raise ValueError(
-                f"Tool '{self.id}' has invalid domain {self.domain!r}; "
-                f"expected 'host', 'sandbox', or 'container:<id>'."
-            )
         return self
 
     @property

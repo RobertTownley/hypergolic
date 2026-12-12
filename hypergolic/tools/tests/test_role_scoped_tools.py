@@ -25,7 +25,6 @@ from hypergolic.harness.app.validation import validate_app
 from hypergolic.harness.primitives.bundles import Role
 from hypergolic.harness.primitives.tool import ToolContext
 from hypergolic.harness.project import Project
-from hypergolic.output import CHAT_OUTPUT
 from hypergolic.schemas import Session
 from tests._factories import build_session, commands_for
 
@@ -122,7 +121,7 @@ def test_dispatch_stops_at_the_nesting_limit():
 
 async def test_modify_role_extends_dispatch_targets():
     app = _make_app()
-    app.register_role(Role(id="custom", name="Custom", prompt="p", output_format=CHAT_OUTPUT))
+    app.register_role(Role(id="custom", name="Custom", prompt="p"))
     app.modify_role("generalist", add_dispatch_targets=["custom"])
     assert await _dispatch_targets(_make_session()) == {
         "generalist", "worker", "researcher", "editor", "custom",
@@ -163,14 +162,12 @@ def test_generalist_reaches_the_git_skills_commands():
     assert {"pull_request", "review"} <= _ids("generalist")
 
 
-def test_every_role_reaches_land():
-    """The quarantine hooks invoke `land` for whichever session pushed; it
-    must resolve everywhere (children get a rejection with guidance, not a
-    missing command)."""
+def test_only_landing_roles_reach_land():
     _make_app()
-    for role in ("generalist", "reviewer", "researcher"):
-        assert "land" in _ids(role), role
+    assert "land" in _ids("generalist")
     assert "land" in _ids("worker", parent_id="parent-1")
+    for role in ("reviewer", "researcher", "editor"):
+        assert "land" not in _ids(role), role
 
 
 def test_the_shell_is_never_a_command():
@@ -193,7 +190,7 @@ def test_no_role_exposes_an_invocable_host_git_command():
     ``git`` id may still appear as the git *skill*'s advisory README — a docs
     entry, not an invocable command."""
     app = _make_app()
-    app.register_role(Role(id="bare", name="Bare", prompt="p", output_format=CHAT_OUTPUT))
+    app.register_role(Role(id="bare", name="Bare", prompt="p"))
     for role in ("bare", "generalist", "worker", "reviewer", "researcher"):
         session = build_session("s1", project_id="p1", role=role)
         commands = commands_for(session)

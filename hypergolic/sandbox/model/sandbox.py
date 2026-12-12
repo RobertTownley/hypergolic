@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from typing import Self
+
 from pydantic import BaseModel, Field, model_validator
 
 from hypergolic.sandbox.model.constants import PACKAGE_MOUNT
 from hypergolic.sandbox.model.containers import Container, Image, Network, Volume
-from hypergolic.sandbox.model.egress import Egress
+from hypergolic.sandbox.model.egress import Egress, EgressMode
 
 
 class ProjectSandbox(BaseModel):
@@ -69,6 +71,22 @@ class ProjectSandbox(BaseModel):
 
     def squid_conf_filename(self) -> str:
         return f"{self.id}.squid.conf"
+
+    def get_container(self, container_id: str) -> Container:
+        for container in self.containers:
+            if container.id == container_id:
+                return container
+        raise KeyError(f"Container '{container_id}' is not in sandbox '{self.id}'")
+
+    def allow_egress(self, *hosts: str) -> Self:
+        if not hosts or self.egress.mode is EgressMode.ALLOW_ALL:
+            return self
+        if self.egress.mode is EgressMode.DENY_ALL:
+            self.egress = Egress.Allow(list(dict.fromkeys(hosts)))
+            return self
+        merged = list(dict.fromkeys([*self.egress.hosts, *hosts]))
+        self.egress = Egress.Allow(merged)
+        return self
 
 
 DEFAULT_SANDBOX_ID = "default"

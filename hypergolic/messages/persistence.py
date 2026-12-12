@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from typing import Any, Literal, cast
 
@@ -8,7 +7,11 @@ from pydantic import BaseModel
 from hypergolic.db.models import DBMessage
 from hypergolic.ids import new_id
 from hypergolic.messages import message_rows
-from hypergolic.messages.repair import repair_message_sequence, sanitize_tool_input
+from hypergolic.messages.repair import (
+    _stub_empty_content,
+    repair_message_sequence,
+    sanitize_tool_input,
+)
 from hypergolic.messages.types import (
     ARTIFACT_MESSAGE_PREFIX,
     CONVERSATION_SUMMARY_PREFIX,
@@ -22,15 +25,12 @@ logger = logging.getLogger(__name__)
 
 
 def strip_excluded_fields(content: list[Any]) -> list[Any]:
-    cleaned = []
-    for block in content:
-        if isinstance(block, dict):
-            cleaned.append(
-                {k: v for k, v in block.items() if k not in EXCLUDED_CONTENT_FIELDS}
-            )
-        else:
-            cleaned.append(block)
-    return cleaned
+    return [
+        {k: v for k, v in block.items() if k not in EXCLUDED_CONTENT_FIELDS}
+        if isinstance(block, dict)
+        else block
+        for block in content
+    ]
 
 
 _SYNTHESIZED_USER_PREFIXES = (
@@ -44,8 +44,6 @@ _SYNTHESIZED_USER_PREFIXES = (
 def is_user_authored(content: list[Any]) -> bool:
     has_content = False
     for block in content:
-        if not isinstance(block, dict):
-            continue
         btype = block.get("type")
         if btype == "tool_result":
             return False
@@ -64,12 +62,22 @@ def _project_survivors(
     messages: list[MessageParam] = []
     message_ids: list[str | None] = []
     dropped_span = False
+    prev_was_event = False
     for row in rows:
         if row.truncated and not (row.role == "user" and is_user_authored(row.content)):
             dropped_span = True
             continue
+        is_event = row.role == "event"
+        wire_role: Literal["user", "assistant", "system"] = (
+            "user" if is_event else cast(Literal["user", "assistant", "system"], row.role)
+        )
         content = strip_excluded_fields(row.content)
-        if dropped_span and messages and messages[-1]["role"] == row.role == "user":
+        if (
+            wire_role == "user"
+            and messages
+            and messages[-1]["role"] == "user"
+            and (dropped_span or is_event or prev_was_event)
+        ):
             merged = [*cast(list[Any], messages[-1]["content"]), *content]
             messages[-1] = cast(MessageParam, {"role": "user", "content": merged})
         else:
@@ -77,13 +85,14 @@ def _project_survivors(
                 cast(
                     MessageParam,
                     {
-                        "role": cast(Literal["user", "assistant", "system"], row.role),
+                        "role": wire_role,
                         "content": content,
                     },
                 )
             )
             message_ids.append(row.id)
         dropped_span = False
+        prev_was_event = is_event
     return messages, message_ids
 
 
@@ -93,22 +102,8 @@ def load_session_messages(session_id: str) -> list[MessageParam]:
 
 
 async def persist_agent_message(session_id: str, message: Message) -> str:
-    return await asyncio.to_thread(_persist_agent_message_sync, session_id, message)
-
-
-def _persist_agent_message_sync(session_id: str, message: Message) -> str:
-    content = []
-    for block in message.content:
-        if isinstance(block, BaseModel):
-            dumped = block.model_dump(mode="json", exclude=EXCLUDED_FIELDS)
-            if dumped.get("type") == "tool_use" and isinstance(dumped.get("input"), dict):
-                dumped["input"] = sanitize_tool_input(dumped["input"])
-            content.append(dumped)
-        else:
-            content.append(block)
-
+    content = _serialize_agent_content(message)
     usage = message.usage.model_dump(mode="json") if message.usage else None
-
     db_message = DBMessage(
         id=new_id(),
         session_id=session_id,
@@ -120,8 +115,43 @@ def _persist_agent_message_sync(session_id: str, message: Message) -> str:
         stop_sequence=message.stop_sequence,
         usage=usage,
     )
-    message_rows.insert(db_message)
+    await message_rows.ainsert(db_message)
     return db_message.id
+
+
+def _serialize_agent_content(message: Message) -> list[Any]:
+    content = []
+    for block in message.content:
+        if isinstance(block, BaseModel):
+            dumped = block.model_dump(mode="json", exclude=EXCLUDED_FIELDS)
+            if dumped.get("type") == "tool_use" and isinstance(dumped.get("input"), dict):
+                dumped["input"] = sanitize_tool_input(dumped["input"])
+            content.append(dumped)
+        else:
+            content.append(block)
+    return content
+
+
+def wire_agent_message(message: Message) -> MessageParam:
+    raw = cast(
+        MessageParam,
+        {
+            "role": message.role,
+            "content": strip_excluded_fields(_serialize_agent_content(message)),
+        },
+    )
+    return _stub_empty_content([raw])[0]
+
+
+def wire_user_message(message: MessageParam) -> MessageParam:
+    raw = cast(
+        MessageParam,
+        {
+            "role": cast(Literal["user", "assistant"], message.get("role", "user")),
+            "content": strip_excluded_fields(_normalize_content(message)),
+        },
+    )
+    return _stub_empty_content([raw])[0]
 
 
 def _normalize_content(message: MessageParam):
@@ -143,14 +173,7 @@ async def persist_messages(
 ):
     if not messages:
         return
-    await asyncio.to_thread(_persist_messages_sync, session_id, messages)
-
-
-def _persist_messages_sync(
-    session_id: str,
-    messages: list[MessageParam],
-) -> None:
-    message_rows.insert(*(
+    await message_rows.ainsert(*(
         DBMessage(
             session_id=session_id,
             content=_normalize_content(message),

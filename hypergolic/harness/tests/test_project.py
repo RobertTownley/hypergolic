@@ -16,7 +16,7 @@ async def _noop(inp, ctx):
 
 
 def _tool(tid: str = "t1") -> Tool:
-    return Tool(id=tid, name=tid, description="d", run=_noop)
+    return Tool(approval="ALLOW", id=tid, name=tid, description="d", run=_noop)
 
 
 def test_project_minimal_construction():
@@ -151,3 +151,76 @@ def test_default_cmd_tool_none_when_opted_out():
     p = Project(id="p1", name="P1", description="d", git_root="/tmp")
     p.configure_sandbox(None)
     assert p.default_cmd_tool() is None
+
+
+def test_project_prompt_layering_and_set_prompt(tmp_path):
+    from hypergolic import App
+    from hypergolic.harness.primitives.bundles import resolve_prompt
+
+    extra_file = tmp_path / "personal.md"
+    extra_file.write_text("Personal rules.")
+    p = Project(id="p1", name="P1", description="d", git_root="/tmp", prompt="Team base.")
+    p.prepend_prompt(prompt="Org header.")
+    p.append_prompt(path=extra_file)
+    assert resolve_prompt(p, App()) == "Org header.\n\nTeam base.\n\nPersonal rules."
+
+    p.set_prompt(prompt="Updated base.")
+    assert resolve_prompt(p, App()) == "Org header.\n\nUpdated base.\n\nPersonal rules."
+
+    p.set_prompt(prompt="Clean base.", clear_layers=True)
+    assert resolve_prompt(p, App()) == "Clean base."
+
+
+def test_project_scoped_skill_overrides_isolate_shared_skills():
+    from hypergolic import App
+    from hypergolic.harness.primitives.bundles import Skill, resolve_prompt
+
+    shared_sub = Skill(id="sub", name="Sub", description="d", prompt="Team sub.")
+    shared_parent = Skill(id="parent", name="Parent", description="d", prompt="Team parent.", skills=[shared_sub])
+
+    p1 = Project(id="p1", name="P1", description="d", git_root="/tmp", skills=[shared_parent])
+    p2 = Project(id="p2", name="P2", description="d", git_root="/tmp", skills=[shared_parent])
+
+    p1.append_skill_prompt("sub", prompt="P1 personal.")
+    p1.modify_skill("sub", add_tools=[_tool("personal_tool")])
+    p1.override_skill("parent", description="Customized parent")
+
+    app = App()
+    p1_sub = p1.get_skill("sub")
+    p2_sub = p2.get_skill("sub")
+    assert p1_sub is not None and p2_sub is not None
+    assert resolve_prompt(p1_sub, app) == "Team sub.\n\nP1 personal."
+    assert resolve_prompt(p2_sub, app) == "Team sub."
+    assert [t.id for t in p1_sub.tools] == ["personal_tool"]
+    assert p2_sub.tools == []
+    assert p1.skills[0].description == "Customized parent"
+    assert p2.skills[0].description == "d"
+
+
+def test_project_replace_and_modify_sandbox():
+    sb = ProjectSandbox(id="team-sb", containers=[Container(id="dev", image="alpine")])
+    p = Project(id="p1", name="P1", description="d", git_root="/tmp")
+    p.configure_sandbox(sb)
+    assert [t.id for t in p.tools] == ["cmd"]
+
+    updated = p.modify_sandbox(
+        lambda s: s.allow_egress("api.example.com")
+    )
+    assert updated is not None
+    assert updated.egress.hosts == ["api.example.com"]
+    assert [t.id for t in p.tools] == ["cmd"]
+    assert sb.egress.hosts == []
+
+    p.replace_sandbox(None)
+    assert p.resolved_sandbox is None
+    assert [t.id for t in p.tools] == []
+
+
+def test_project_mcp_server_registration():
+    p = Project(id="p1", name="P1", description="d", git_root="/tmp")
+    p.register_mcp_server("pganalyze", url="https://pganalyze.example.com/mcp")
+    assert "pganalyze" in p._mcp_servers
+    p.remove_mcp_server("pganalyze")
+    assert "pganalyze" not in p._mcp_servers
+    with pytest.raises(KeyError):
+        p.remove_mcp_server("pganalyze")

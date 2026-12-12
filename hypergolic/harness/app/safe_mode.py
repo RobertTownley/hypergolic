@@ -16,3 +16,7 @@ def enter_safe_mode(app: App) -> None:
     app.workflows = []
     app.tools = list(UNIVERSAL_TOOLS)
     app.skills = list(ALL_CONTRIB_SKILLS)
+    app.watchers = []
+    app._after_tool_hooks = {}
+    app.default_role = "generalist"
+    app.default_project = None

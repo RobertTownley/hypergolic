@@ -183,12 +183,114 @@
   z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-5);
-  background: var(--color-bg-container);
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 40px;
+  padding: 6px var(--space-5);
+  background: var(--color-bg-sider);
   border-bottom: 1px solid var(--color-border-secondary);
   font-size: var(--font-sm);
+}
+
+.sessionBarLeft {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sessionProject {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sessionSlash {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.sessionTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.livePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary-light);
+  background: rgb(var(--rgb-primary) / 0.12);
+  border: 1px solid rgb(var(--rgb-primary) / 0.28);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.livePillWarn {
+  color: var(--color-warning);
+  background: rgb(var(--rgb-warning) / 0.12);
+  border-color: rgb(var(--rgb-warning) / 0.3);
+}
+
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: livePulse 1.4s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+.workflowBadge {
+  border-radius: 10px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.sessionMenuBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: var(--transition-fast);
+}
+
+.sessionMenuBtn:hover {
+  color: var(--color-text);
+  background: var(--color-hover);
+}
+
+.modeControls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
 }
 
 .seg {
@@ -196,7 +298,7 @@
   padding: 2px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--color-bg-base);
 }
 
 .segOption {
@@ -206,11 +308,12 @@
   background: transparent;
   color: var(--color-text-tertiary);
   font: inherit;
+  font-weight: 500;
   cursor: pointer;
 }
 
 .segOn {
-  background: var(--color-selected);
+  background: var(--color-bg-elevated);
   color: var(--color-text);
   box-shadow: inset 0 0 0 1px var(--color-border-hover);
 }

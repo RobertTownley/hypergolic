@@ -6,8 +6,9 @@ from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from pydantic import BaseModel
+
     from hypergolic.harness.app.core import App
-    from hypergolic.output.format import OutputFormat
 
 _current_app: App | None = None
 
@@ -30,24 +31,16 @@ def get_app() -> App:
     return _current_app
 
 
-def role_output_format(
-    role_id: str | None, *, is_child: bool = False
-) -> OutputFormat | None:
-    if role_id is None:
-        return None
-    try:
-        role = get_app().get_role(role_id)
-    except RuntimeError:
-        return None
-    if role is None:
-        return None
-    if role.output_format is not None:
-        return role.output_format
-    if is_child:
-        from hypergolic.output import CHAT_OUTPUT
+def role_conclusion_schema(role_id: str | None) -> type[BaseModel]:
+    from hypergolic.harness.primitives.conclusion import DEFAULT_CONCLUSION
 
-        return CHAT_OUTPUT
-    return None
+    try:
+        role = get_app().get_role(role_id) if role_id else None
+    except RuntimeError:
+        role = None
+    if role is None or role.conclusion_schema is None:
+        return DEFAULT_CONCLUSION
+    return role.conclusion_schema
 
 
 def live_app() -> App | None:

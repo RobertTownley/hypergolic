@@ -13,7 +13,7 @@ from hypergolic.harness.primitives.approval import (
     ToolApprovalDecision,
 )
 from hypergolic.harness.primitives.tool import Tool
-from hypergolic.schemas import Session
+from hypergolic.schemas import REVIEW_QUESTION_ORIGIN, Session
 from hypergolic.tools.approval_view import ResolvedView
 from hypergolic.tools.approval_view_resolver import resolve_approval_view
 
@@ -75,13 +75,18 @@ _CLI_APPROVAL_DENIAL = (
     "your reply."
 )
 
+_REVIEW_QUESTION_APPROVAL_DENIAL = (
+    "This tool requires human approval, which is unavailable in a merge-review "
+    "Q&A session. Inspect files and run read-only or sandbox commands instead."
+)
+
 _CHILD_APPROVAL_DENIAL = (
     "This tool requires human approval, but you are a child session with no "
     "human in the loop \u2014 approval can never be granted, so the call is "
     "denied automatically. Find another way: `/tools/index.md` lists every "
     "command you can reach and each README states its approval posture, or, if the task "
-    "genuinely cannot be done without an approval-gated action, end your turn with a "
-    "failure/blocked outcome reporting the blocker to your parent session."
+    "genuinely cannot be done without an approval-gated action, run `conclude` with "
+    "status `failure` and report the blocker to your parent session."
 )
 
 
@@ -117,11 +122,48 @@ def session_decision(decision: ToolApprovalDecision, session: Session) -> ToolAp
         return ToolApprovalDecision(decision=_ALLOW)
     if can_delegate(session.id):
         return ToolApprovalDecision(decision=_DELEGATE)
+    if getattr(session, "origin", None) == REVIEW_QUESTION_ORIGIN:
+        return ToolApprovalDecision(decision=_DENY, reason=_REVIEW_QUESTION_APPROVAL_DENIAL)
     if session.parent_id:
         return ToolApprovalDecision(decision=_DENY, reason=_CHILD_APPROVAL_DENIAL)
     if session.origin == "cli":
         return ToolApprovalDecision(decision=_DENY, reason=_CLI_APPROVAL_DENIAL)
     return decision
+
+
+_MCP_RANK: dict[str, int] = {
+    "ALLOW": 0,
+    "DELEGATE": 1,
+    "REQUIRE_APPROVAL": 2,
+    "DENY": 3,
+}
+
+
+def _eval_mcp_policy(
+    policy: Any,
+    ctx: MCPApprovalContext,
+    label: str,
+) -> ToolApprovalDecision:
+    try:
+        return policy(ctx)
+    except Exception:
+        logger.warning(
+            "%s raised an exception for '%s %s'; defaulting to REQUIRE_APPROVAL",
+            label,
+            ctx.server,
+            ctx.tool,
+            exc_info=True,
+        )
+        return ToolApprovalDecision(decision=_REQUIRE_APPROVAL)
+
+
+def _stricter_mcp_decision(
+    first: ToolApprovalDecision,
+    second: ToolApprovalDecision,
+) -> ToolApprovalDecision:
+    if _MCP_RANK.get(second.decision, 2) > _MCP_RANK.get(first.decision, 2):
+        return second
+    return first
 
 
 def resolve_mcp_policy(
@@ -130,31 +172,52 @@ def resolve_mcp_policy(
     tool_input: dict[str, Any],
     session: Session,
 ) -> ToolApprovalDecision:
-    """The harness' own `mcp_approval_policy`, whatever route reached the call.
-
-    Keyed on server and tool name rather than a synthesized tool id so the `mcp`
-    command decides the same way the tool bridge does, from the same allowlists.
-    """
-
+    """Resolve app and project `mcp_approval_policy` for an MCP tool call."""
     try:
-        policy = get_app().mcp_approval_policy
+        app = get_app()
     except RuntimeError:
-        policy = None
-
-    if policy is None:
         return ToolApprovalDecision(decision=_REQUIRE_APPROVAL)
 
+    project = app.find_project(session.project_id) if session.project_id else None
+    app_policy = app.mcp_approval_policy
+    project_policy = project.mcp_approval_policy if project is not None else None
+
+    if app_policy is None and project_policy is None:
+        return ToolApprovalDecision(decision=_REQUIRE_APPROVAL)
+
+    is_project_only_server = (
+        project is not None
+        and server in project._mcp_servers
+        and server not in app._mcp_servers
+    )
     ctx = MCPApprovalContext(server=server, tool=tool_name, input=tool_input, session=session)
-    try:
-        return policy(ctx)
-    except Exception:
-        logger.warning(
-            "mcp_approval_policy raised an exception for '%s %s'; defaulting to REQUIRE_APPROVAL",
-            server,
-            tool_name,
-            exc_info=True,
+
+    if is_project_only_server:
+        app_decision = _eval_mcp_policy(app_policy, ctx, "app.mcp_approval_policy") if app_policy else None
+        if app_decision is not None and app_decision.decision == _DENY:
+            return app_decision
+        proj_decision = (
+            _eval_mcp_policy(project_policy, ctx, "project.mcp_approval_policy")
+            if project_policy
+            else None
         )
-        return ToolApprovalDecision(decision=_REQUIRE_APPROVAL)
+        if app_decision is not None and app_decision.decision == "ALLOW":
+            if proj_decision is not None and proj_decision.decision == _DENY:
+                return proj_decision
+            return app_decision
+        if proj_decision is not None:
+            return proj_decision
+        return app_decision or ToolApprovalDecision(decision=_REQUIRE_APPROVAL)
+
+    app_decision = (
+        _eval_mcp_policy(app_policy, ctx, "app.mcp_approval_policy")
+        if app_policy
+        else ToolApprovalDecision(decision=_REQUIRE_APPROVAL)
+    )
+    if project_policy is None:
+        return app_decision
+    proj_decision = _eval_mcp_policy(project_policy, ctx, "project.mcp_approval_policy")
+    return _stricter_mcp_decision(app_decision, proj_decision)
 
 
 def build_resolved_view(

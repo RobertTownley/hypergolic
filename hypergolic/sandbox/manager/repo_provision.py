@@ -20,6 +20,7 @@ from hypergolic.git.sandbox_repo import (
     REPO_HARNESS,
     clone_script,
     heal_script,
+    hypergolic_ref,
     repo_opens,
 )
 from hypergolic.harness.app.state import get_app
@@ -59,7 +60,7 @@ APP_OPENS_PROBE = repo_opens(WORKSPACE_MOUNT)
 
 
 def _load_session(session_id: str) -> Session:
-    # cycle: sessions.operations -> git.worktree_lifecycle -> this module
+    # cycle: sessions.operations -> git.workspace_lifecycle -> this module
     from hypergolic.sessions.operations import load_session
 
     return load_session(session_id)
@@ -137,7 +138,7 @@ async def _run_step(
 
 
 async def _ensure_app_repo(session: Session, project: Project) -> RepoStep:
-    if not session.base_branch or not session.worktree_path:
+    if not session.base_branch or not session.workspace_path:
         return RepoStep(REPO_APP, "skip", None, "session has no workspace")
     host_gitdir = Path(project.path) / ".git"
     src = eval_source_path(session.id) if session.conducted_by else host_gitdir
@@ -216,19 +217,40 @@ async def _ensure_harness_repo(session: Session, project: Project) -> RepoStep:
         )
     return await _ensure_aux_repo(
         session, project, repo=REPO_HARNESS, workdir=HARNESS_MOUNT,
-        gitdir=gitdir, branch=base,
+        gitdir=gitdir, branch=base, base_ref=await _harness_base_ref(session, project, base),
         fix="check the harness gitdir mount; a /harness-less session still works",
     )
 
 
+async def _harness_base_ref(session: Session, project: Project, base: str) -> str:
+    """A dispatched child roots at its parent's /harness checkpoint, so its
+    harness lands go to the parent; else the host harness base."""
+    from hypergolic.git.parent_land import harness_parent, parent_tip  # cycle
+    from hypergolic.git.sandbox_integrate import harness_slot
+
+    pb = await asyncio.to_thread(harness_parent, session)
+    if pb is None:
+        return f"refs/heads/{base}"
+    slot = harness_slot(pb.parent)
+    ref = hypergolic_ref(slot.ref_scope, slot.session_branch)
+    try:
+        await parent_tip(pb, project)
+    except Exception:
+        logger.warning("Could not checkpoint the parent's /harness for %s", session.id, exc_info=True)
+        probe = await async_run_git_command("rev-parse", "--verify", "--quiet", ref, cwd=slot.host_repo)
+        if probe.returncode != 0:
+            logger.warning("Rooting %s's /harness at the host `%s`, not its parent's", session.id, base)
+            return f"refs/heads/{base}"
+    return ref
+
 
 async def _ensure_aux_repo(
     session: Session, project: Project, *,
-    repo: str, workdir: str, gitdir: Path, branch: str, fix: str,
+    repo: str, workdir: str, gitdir: Path, branch: str, base_ref: str, fix: str,
 ) -> RepoStep:
     script = clone_script(
         repo=repo, workdir=workdir, src=str(gitdir),
-        base_ref=f"refs/heads/{branch}", branch=branch,
+        base_ref=base_ref, branch=branch,
         push_url=quarantine_mount(repo), pin=session.repo_pins.get(repo),
         **await _identity(),
     )

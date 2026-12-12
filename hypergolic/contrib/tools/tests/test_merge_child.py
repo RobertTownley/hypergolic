@@ -22,7 +22,7 @@ def _git_free_tool(*, parent_id: str, child_id: str):
         parent_id=parent_id, child_id=child_id, project_path=Path("/tmp/p"),
         branch=branch, project_id="proj-mc",
     )
-    session = build_session(parent_id, project_id="proj-mc", worktree_branch=f"main-{parent_id}")
+    session = build_session(parent_id, project_id="proj-mc", workspace_branch=f"main-{parent_id}")
     tool = build_merge_child_tool(session)
     assert tool is not None
     return session, tool
@@ -47,7 +47,7 @@ def test_find_merge_candidates_returns_concluded_with_branch() -> None:
     candidates = find_merge_candidates("parent-a")
     assert len(candidates) == 1
     assert candidates[0].session_id == "child-a"
-    assert candidates[0].worktree_branch == branch
+    assert candidates[0].workspace_branch == branch
 
 
 def test_find_merge_candidates_skips_a_child_rooted_at_a_host_branch() -> None:

@@ -4,25 +4,29 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
-from hypergolic.dispatch.conclude import set_concluded_at, teardown_worktree_at_conclude
+from hypergolic.dispatch.conclude import (
+    set_concluded_at,
+    teardown_workspace_at_conclude,
+)
 from hypergolic.dispatch.state import (
     _child_to_parent,
     _finalize_on_auto_conclude,
     _pending_dispatches,
 )
 from hypergolic.enums import SessionStatus
-from hypergolic.git.parent_land import PARENT_PIN_PREFIX, drop_parent_pin
+from hypergolic.git.parent_land import PARENT_PIN_PREFIX, drop_host_pin, drop_parent_pin
 from hypergolic.git.sandbox_repo import delete_hypergolic_ref
-from hypergolic.git.worktree_lifecycle import schedule_teardown
+from hypergolic.git.workspace_lifecycle import schedule_teardown
 from hypergolic.harness.app.state import get_app
 from hypergolic.messages.types import BroadcastEvent, BroadcastFn
 from hypergolic.pins.runtime import release_harness_snapshots
 from hypergolic.sandbox.manager.lifecycle import schedule_session_sandbox_cleanup
 from hypergolic.schemas import Session
 from hypergolic.sessions import session_rows
-from hypergolic.sessions.operations import clear_session_worktree_fields, load_session
+from hypergolic.sessions.operations import clear_session_workspace_fields, load_session
 from hypergolic.sessions.status import set_session_status_and_broadcast
 from hypergolic.tools import approval_delegate
+from hypergolic.watchers.service import cleanup_session_watches
 
 logger = logging.getLogger(__name__)
 
@@ -40,8 +44,8 @@ def forget_child(child_id: str) -> None:
 
 def child_ref_branches(child: Session, *, keep_branch: bool) -> list[str]:
     branches: list[str] = []
-    if child.worktree_branch and not keep_branch:
-        branches.append(child.worktree_branch)
+    if child.workspace_branch and not keep_branch:
+        branches.append(child.workspace_branch)
     if child.base_branch and child.base_branch.startswith(PARENT_PIN_PREFIX):
         branches.append(child.base_branch)
     return branches
@@ -64,19 +68,23 @@ async def _drop_unused_pin(child: Session) -> None:
         project = get_app().find_project(child.project_id)
     except Exception:
         return
-    if project is not None:
-        await drop_parent_pin(parent, project, name=child.base_branch, sha=pin_sha)
+    if project is None:
+        return
+    if parent.project_id != child.project_id:
+        await drop_host_pin(project, name=child.base_branch, sha=pin_sha)
+        return
+    await drop_parent_pin(parent, project, name=child.base_branch, sha=pin_sha)
 
 
 async def _teardown(child: Session, *, keep_branch: bool) -> None:
     if keep_branch:
         try:
-            await teardown_worktree_at_conclude(child, delete_worktree=True, delete_branch_flag=False)
+            await teardown_workspace_at_conclude(child, delete_workspace=True, delete_branch_flag=False)
             return
         except Exception:
             logger.warning("Could not preserve the branch of child %s", child.id, exc_info=True)
-    await asyncio.to_thread(clear_session_worktree_fields, child.id, clear_branch=True)
-    schedule_teardown(session_id=child.id, worktree_path=child.worktree_path)
+    await asyncio.to_thread(clear_session_workspace_fields, child.id, clear_branch=True)
+    schedule_teardown(session_id=child.id, workspace_path=child.workspace_path)
 
 
 async def end_child(
@@ -92,11 +100,12 @@ async def end_child(
     try:
         await _teardown(child, keep_branch=keep_branch)
     except Exception:
-        logger.warning("Worktree teardown failed for child %s", child_id, exc_info=True)
+        logger.warning("Workspace teardown failed for child %s", child_id, exc_info=True)
     await asyncio.to_thread(drop_child_refs, child, keep_branch=keep_branch)
     await _drop_unused_pin(child)
     await set_session_status_and_broadcast(child_id, status, broadcast)
     await asyncio.to_thread(set_concluded_at, child_id)
+    await cleanup_session_watches(child_id)
     schedule_session_sandbox_cleanup(child_id)
     await asyncio.to_thread(release_harness_snapshots, child_id)
     if status == SessionStatus.CONCLUDED:

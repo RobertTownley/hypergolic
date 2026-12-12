@@ -8,7 +8,7 @@ At its most basic, an agentic LLM call has a few simple components:
 - **Messages**: The conversation history of your interactions with the LLM
 - **Tool Definitions**: An exhaustive list of what you want the agent to be able to do (e.g. read files, or web search)
 
-As we've learned more about how to work with agents, other somewhat-resilient constructs have emerged as useful ways of structuring agentic interaction. Atop `prompts` and `tools` from the schema above, Hypergolic offers a few other building blocks that are a helpful way to think about your agent's operations. Those other blocks are `projects`, `skills`, `roles`, `sandboxes`, and `workflows` which we'll briefly explore here.
+As we've learned more about how to work with agents, other somewhat-resilient constructs have emerged as useful ways of structuring agentic interaction. Atop `prompts` and `tools` from the schema above, Hypergolic offers a few other building blocks that are a helpful way to think about your agent's operations. Those other blocks are `projects`, `skills`, `roles`, `sandboxes`, `watchers`, and `workflows` which we'll briefly explore here.
 
 Guidance on advanced configuration of each of these can be found in [Advanced Usage](advanced-usage.md).
 
@@ -113,7 +113,6 @@ finance_role = Role(
   name='Finance',
   prompt="""You are an expert in business outcomes, strategy, and profit. Politely decline to provide advice outside of finances, suggesting appropriate alternative roles to bring up other questions to.""",
   skills=[ebitdta_skill, compliance_obligations_skill],
-  output_format=CHAT_OUTPUT,
 )
 project.register_role(finance_role)
 ```
@@ -156,6 +155,24 @@ Proper sandbox construction lets the agent execute your test suite safely, encod
 Sandboxes can also be extensively tuned to try out new forms of agentic interaction. For example: I configure my agentic sandboxes to alias `ls`, such that it appends contents of `AGENTS.md` to the result if one is found in a folder. This saves the agent a turn of listing the directory, and then another turn reading a file it'll almost certainly want to read in my repos.
 
 Developers who customize their shells will respect the inclination to help agents to do the same.
+
+## Watchers
+
+Watchers poll external systems on the host—such as GitHub PR reviews or CI runs—and deliver structured events back to the session that initiated the work, either staging them in an inbox banner or waking an idle session automatically.
+
+```python
+pr_watcher = Watcher(
+  id='pr-reviews',
+  name='PR Reviews',
+  description='Poll a GitHub PR for new review comments',
+  params_schema=PrWatchParams,
+  delivery='wake',
+  poll=poll_pr_comments,
+)
+app.register_watcher(pr_watcher)
+```
+
+See [Advanced Usage](advanced-usage.md#watchers) for state cursors, `after_tool` hooks, and delivery policies.
 
 ## Workflows
 

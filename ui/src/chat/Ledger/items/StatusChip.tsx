@@ -15,13 +15,17 @@ export function StatusChip({ call, dots = false }: { call: LedgerCall; dots?: bo
   const status = STATUS[call.status];
   const { live } = useLedgerContext();
   const pending = call.status === "pending";
+  const queued = pending && !!call.queued;
+  const tone = queued ? "neutral" : status.chip;
+  const label = queued ? "queued" : pending && call.writing ? "writing" : status.label;
   // Outside a live turn a pending call was interrupted; its clock would only grow.
   const since = pending && live && Number.isFinite(call.startedAt) ? call.startedAt : undefined;
+  const until = queued && Number.isFinite(call.stoppedAt) ? call.stoppedAt : undefined;
   return (
-    <Chip tone={status.chip}>
-      {pending && call.writing ? "writing" : status.label}
-      {since !== undefined && <Elapsed since={since} />}
-      {pending && dots && <span className={styles.dots}> ●●●</span>}
+    <Chip tone={tone}>
+      {label}
+      {since !== undefined && <Elapsed since={since} until={until} />}
+      {pending && !queued && dots && <span className={styles.dots}> ●●●</span>}
     </Chip>
   );
 }

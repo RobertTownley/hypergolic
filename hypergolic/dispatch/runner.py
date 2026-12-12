@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from anthropic.types import (
     DocumentBlockParam,
@@ -21,8 +21,9 @@ from hypergolic.dispatch.state import (
     _finalize_on_auto_conclude,
     _pending_dispatches,
 )
-from hypergolic.enums import SessionStatus
+from hypergolic.enums import Effort, SessionStatus
 from hypergolic.git.commands import run_git_command
+from hypergolic.git.parent_land import harness_parent
 from hypergolic.git.sandbox_repo import REPO_APP, REPO_HARNESS
 from hypergolic.harness.app.state import app_context, get_app
 from hypergolic.json_types import JsonObject
@@ -32,6 +33,7 @@ from hypergolic.projects.operations import project_name
 from hypergolic.sandbox.manager.lifecycle import schedule_session_sandbox_cleanup
 from hypergolic.schemas import Session
 from hypergolic.sessions import session_rows
+from hypergolic.sessions.description.store import save_description
 from hypergolic.sessions.operations import (
     create_session,
     load_conducted_by,
@@ -52,6 +54,7 @@ def _build_child_session_payload(child_session_id: str) -> JsonObject:
     return SessionResponse(
         id=child_db.id,
         model=child_db.model,
+        effort=cast(Effort | None, child_db.effort),
         project_id=child_db.project_id,
         project_name=project_name(child_db.project_id),
         role=child_db.role,
@@ -115,6 +118,14 @@ def _pin_branch(project_path: Path, sha: str) -> str:
     return branch
 
 
+def _child_host_pin(project_path: Path, sha: str) -> str:
+    from hypergolic.git.parent_land import parent_pin_name
+
+    branch = parent_pin_name(sha)
+    run_git_command("branch", "--no-track", branch, sha, cwd=project_path, check=True)
+    return branch
+
+
 def _resolve_commit(project_path: Path, ref: str) -> str:
     result = run_git_command("rev-parse", "--verify", f"{ref}^{{commit}}", cwd=project_path, check=True)
     return result.stdout.strip()
@@ -148,6 +159,22 @@ def _host_base(project_path: Path, base: str | None) -> str:
     return result.stdout.strip()
 
 
+def _resolve_target_effort(
+    app: App,
+    model: str,
+    parent_effort: Effort | None,
+    explicit: Effort | None,
+    *,
+    inherit_effort: bool = True,
+) -> Effort | None:
+    if explicit is not None:
+        return explicit
+    if not inherit_effort or parent_effort is None:
+        return None
+    spec = app.find_model(model)
+    return spec.adapt_effort(parent_effort) if spec is not None else None
+
+
 def _create_target(
     parent: Session,
     role: str,
@@ -161,6 +188,8 @@ def _create_target(
     base: str | None = None,
     conducted: bool = False,
     app_overrides: dict[str, object] | None = None,
+    effort: Effort | None = None,
+    inherit_effort: bool = True,
 ) -> Session:
     app = pinned_app or get_app()
     target_project_id = project_id or parent.project_id
@@ -170,16 +199,20 @@ def _create_target(
     app_pin = repo_pins.get(REPO_APP)
     from_parent_tip = child and target_project_id == parent.project_id and base is None
     if from_parent_tip and parent_pin:
-        base_branch, worktree_project_path = parent_pin, Path(parent.worktree_path)
+        base_branch, workspace_project_path = parent_pin, Path(parent.workspace_path)
     elif app_pin:
-        base_branch, worktree_project_path = _pin_branch(Path(project.path), app_pin), None
+        pin = _child_host_pin if child and target_project_id != parent.project_id else _pin_branch
+        base_branch, workspace_project_path = pin(Path(project.path), app_pin), None
     elif from_parent_tip:
-        base_branch, worktree_project_path = parent.live_branch(), Path(parent.worktree_path)
+        base_branch, workspace_project_path = parent.live_branch(), Path(parent.workspace_path)
     else:
-        base_branch, worktree_project_path = _host_base(Path(project.path), base), None
+        base_branch, workspace_project_path = _host_base(Path(project.path), base), None
 
     if model is None:
         model = parent.model if app.find_model(parent.model) else app.default_model
+    resolved_effort = _resolve_target_effort(
+        app, model, parent.effort, effort, inherit_effort=inherit_effort,
+    )
     conducted_by = parent.id if conducted else parent.conducted_by if child else None
 
     def _create() -> Session:
@@ -190,11 +223,12 @@ def _create_target(
             role=role,
             parent_id=parent.id if child else None,
             dispatch_prompt=dispatch_prompt,
-            worktree_project_path=worktree_project_path,
+            workspace_project_path=workspace_project_path,
             origin=None if child else "dispatch",
             repo_pins=repo_pins,
             conducted_by=conducted_by,
             app_overrides=app_overrides,
+            effort=resolved_effort,
         )
 
     if pinned_app is None:
@@ -211,6 +245,8 @@ async def dispatch(
     role: str,
     model: str | None = None,
     *,
+    effort: Effort | None = None,
+    inherit_effort: bool = True,
     child: bool = True,
     project_id: str | None = None,
     base: str | None = None,
@@ -220,8 +256,9 @@ async def dispatch(
     conducted: bool = False,
     app_overrides: dict[str, object] | None = None,
     keep_live: bool = False,
+    description: str | None = None,
 ) -> DispatchResult:
-    """Start a session. A waiting child that ends its turn without conclude
+    """Start a session. A waiting child that concludes ``awaiting_reply``
     returns outcome "ended_turn"; with ``keep_live`` it stays
     live for ``reply_to_child``, otherwise it is concluded and torn down."""
     if not _state._turn_runner:
@@ -238,8 +275,10 @@ async def dispatch(
     target = await asyncio.to_thread(
         _create_target,
         parent_session, role, model, dispatch_prompt, child, project_id, pins, pinned_app,
-        parent_pin, base, conducted, app_overrides,
+        parent_pin, base, conducted, app_overrides, effort, inherit_effort,
     )
+    if description:
+        await asyncio.to_thread(save_description, target.id, description)
     if pinned_app is not None:
         pin_app(target.id, pinned_app)
         if REPO_HARNESS in pins:
@@ -256,7 +295,7 @@ async def dispatch(
         return DispatchResult(
             outcome="started",
             conclusion=f"Session {target.id} started",
-            worktree_branch=target.worktree_branch,
+            workspace_branch=target.workspace_branch,
             child_session_id=target.id,
         )
 
@@ -267,19 +306,20 @@ async def dispatch(
     if not keep_live:
         _finalize_on_auto_conclude.add(target.id)
     if child:
-        _open_inbox(target, parent_session_id)
+        await _open_inbox(target, parent_session_id)
 
     await _announce(target.id, broadcast, parent_session_id)
     _state._turn_runner(target.id, user_message)
     return await wait_on_child(target.id)
 
 
-def _open_inbox(child: Session, parent_id: str) -> None:
+async def _open_inbox(child: Session, parent_id: str) -> None:
     assert child.base_branch
     if child.conducted_by and child.conducted_by != parent_id:
         approval_delegate.open_relay(child.id, child.base_branch, child.conducted_by, parent_id)
     else:
-        approval_delegate.open_inbox(child.id, child.base_branch)
+        pb = await asyncio.to_thread(harness_parent, child)
+        approval_delegate.open_inbox(child.id, child.base_branch, pb.branch if pb else None)
 
 
 async def wait_on_child(child_id: str) -> DispatchResult:
@@ -352,7 +392,7 @@ async def reply_to_child(child_id: str, parent_session_id: str, message: str) ->
     future: asyncio.Future[DispatchResult] = asyncio.get_running_loop().create_future()
     _pending_dispatches[child_id] = future
     _child_to_parent[child_id] = parent_session_id
-    _open_inbox(child, parent_session_id)
+    await _open_inbox(child, parent_session_id)
     _state._turn_runner(child_id, {"role": "user", "content": [TextBlockParam(type="text", text=message)]})
     return await wait_on_child(child_id)
 

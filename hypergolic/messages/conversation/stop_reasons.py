@@ -1,5 +1,6 @@
 """Handlers for non-standard stop reasons that continue the conversation loop."""
 
+import asyncio
 from collections.abc import Callable
 from typing import Any
 
@@ -53,7 +54,7 @@ async def handle_continue(
     broadcast: BroadcastFn,
     check_cancelled: Callable[[], None],
     response: Message | None = None,
-) -> None:
+) -> MessageParam:
     """Inject a continuation prompt so the conversation loop keeps going.
 
     If the truncated response contained tool_use blocks, synthetic error
@@ -72,12 +73,15 @@ async def handle_continue(
         "role": "user",
         "content": content,
     }
-    await persist_messages(session_id=session.id, messages=[continuation])
-    await broadcast(
-        BroadcastEvent(
-            type="tool_result",
-            role="user",
-            content=content,
-            session_id=session.id,
-        )
+    await asyncio.gather(
+        persist_messages(session_id=session.id, messages=[continuation]),
+        broadcast(
+            BroadcastEvent(
+                type="tool_result",
+                role="user",
+                content=content,
+                session_id=session.id,
+            )
+        ),
     )
+    return continuation

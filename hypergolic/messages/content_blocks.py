@@ -3,8 +3,15 @@ from collections.abc import Iterable
 from typing import Any
 
 
-def serialize_text_block(text: str) -> dict[str, Any]:
-    return {"type": "text", "text": text}
+def extract_text(content: list[Any]) -> str:
+    return "\n".join(b.get("text", "") for b in content if b.get("type") == "text")
+
+
+def serialize_text_block(text: str, meta: dict[str, Any] | None = None) -> dict[str, Any]:
+    block: dict[str, Any] = {"type": "text", "text": text}
+    if meta is not None:
+        block["meta"] = meta
+    return block
 
 
 def serialize_image_block(media_type: str, data: str) -> dict[str, Any]:
@@ -60,7 +67,7 @@ def serialize_anthropic_content_block(
     block_type = dumped.get("type", "")
 
     if block_type == "text":
-        return serialize_text_block(dumped.get("text", ""))
+        return serialize_text_block(dumped.get("text", ""), meta=dumped.get("meta"))
 
     if block_type == "tool_use":
         name = dumped.get("name", "")

@@ -7,6 +7,8 @@ export { Text } from "./Text";
 export { Tooltip } from "./Tooltip";
 export { ListItem } from "./ListItem";
 export { BranchSelect } from "./BranchSelect";
+export { EffortSelect, EFFORT_LABELS, formatEffortLabel } from "./EffortSelect";
 export { ScrollBox } from "./ScrollBox";
 export { Chip } from "./Chip";
 export { Base64Image } from "./Base64Image";
+export { ImageGalleryProvider, useGalleryImage } from "./ImageGallery";

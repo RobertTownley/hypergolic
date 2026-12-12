@@ -109,6 +109,7 @@ def test_wire_schema_with_enum_field():
         return ToolResult()
 
     tool = Tool(
+        approval="ALLOW",
         id="test",
         name="Test",
         description="test",

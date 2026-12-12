@@ -4,9 +4,9 @@ from collections.abc import Awaitable, Callable
 
 from hypergolic.harness.primitives.results import ToolResult
 
-LIMIT = 8_000
-_HEAD = 6_000
-_TAIL = 1_500
+LIMIT = 24_000
+_HEAD = 20_000
+_TAIL = 3_500
 _CHUNK = 90_000
 _MAX_SAVED = 4_000_000
 OUT_DIR = "/tmp/hypergolic-out"

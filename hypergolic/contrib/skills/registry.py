@@ -19,6 +19,14 @@ harness_mcp_skill = Skill(
     prompt_path=contrib_path("prompts/skills/harness-mcp.md"),
 )
 
+harness_extensions_skill = Skill(
+    id="harness-extensions",
+    tags=["extension", "extend", "team", "shared-config"],
+    name="Harness Extensions",
+    description="Create, edit, or validate a project extension loaded with app.extend",
+    prompt_path=contrib_path("prompts/skills/harness-extensions.md"),
+)
+
 manage_mcp_skill = Skill(
     id="mcp",
     tags=["mcp", "model-context-protocol", "external-tool", "server", "integration", "vendor"],
@@ -135,9 +143,9 @@ harness_engineering_skill = Skill(
     tools=HARNESS_ENGINEER_TOOLS,
     skills=[
         harness_mcp_skill,
+        harness_extensions_skill,
         harness_sandbox_skill,
         harness_checkup_skill,
-        writing_prompts_skill,
         creating_skills_skill,
     ],
 )
@@ -290,6 +298,7 @@ REVIEWER_SKILLS = [
 ALL_CONTRIB_SKILLS = [
     images_skill,
     troubleshooting_skill,
+    writing_prompts_skill,
     harness_engineering_skill,
     manage_mcp_skill,
     history_skill,

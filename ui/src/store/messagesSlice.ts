@@ -3,6 +3,13 @@ import type { Message, ContentBlock, UsageInfo, ResolvedApprovalView, ToolInvoca
 import * as api from "@/api/sessions";
 import { removeSession } from "@/store/sessionsSlice";
 
+interface JsonScanState {
+  depth: number;
+  inString: boolean;
+  escape: boolean;
+  started: boolean;
+}
+
 export interface StreamingBlock {
   type: string;
   text?: string;
@@ -13,6 +20,8 @@ export interface StreamingBlock {
   partialJson?: string;
   /** Epoch ms the block began streaming; a tool call's "writing" clock. */
   startedAt?: number;
+  stoppedAt?: number;
+  jsonScan?: JsonScanState;
 }
 
 export interface PendingApproval {
@@ -36,6 +45,40 @@ interface MessagesState {
   pendingApprovalBySession: Record<string, PendingApproval[]>;
   liveToolOutputByToolUseId: Record<string, string>;
   liveInvocationsByToolUseId: Record<string, ToolInvocation[]>;
+}
+
+function advanceJsonScan(scan: JsonScanState, chunk: string): boolean {
+  for (let i = 0; i < chunk.length; i++) {
+    const c = chunk[i];
+    if (scan.inString) {
+      if (scan.escape) {
+        scan.escape = false;
+      } else if (c === "\\") {
+        scan.escape = true;
+      } else if (c === '"') {
+        scan.inString = false;
+      }
+      continue;
+    }
+    if (c === '"') {
+      scan.inString = true;
+    } else if (c === "{") {
+      scan.started = true;
+      scan.depth += 1;
+    } else if (c === "}" && scan.started) {
+      scan.depth -= 1;
+    }
+  }
+  return scan.started && !scan.inString && scan.depth === 0;
+}
+
+function isCompleteJsonObject(raw: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+  } catch {
+    return false;
+  }
 }
 
 const initialState: MessagesState = {
@@ -137,6 +180,29 @@ const messagesSlice = createSlice({
         created_at: new Date().toISOString(),
       });
     },
+    addEventMessage(
+      state,
+      action: PayloadAction<{
+        sessionId: string;
+        content: ContentBlock[];
+        messageId?: string;
+      }>,
+    ) {
+      const { sessionId, content, messageId } = action.payload;
+      if (!state.bySessionId[sessionId]) {
+        state.bySessionId[sessionId] = [];
+      }
+      if (messageId && state.bySessionId[sessionId].some((m) => m.id === messageId)) {
+        return;
+      }
+      state.bySessionId[sessionId].push({
+        id: messageId ?? `event-${Date.now()}`,
+        session_id: sessionId,
+        role: "event",
+        content,
+        created_at: new Date().toISOString(),
+      });
+    },
     appendToolOutput(state, action: PayloadAction<{ toolUseId: string; text: string }>) {
       const { toolUseId, text } = action.payload;
       const prev = state.liveToolOutputByToolUseId[toolUseId] ?? "";
@@ -199,7 +265,16 @@ const messagesSlice = createSlice({
       if (!state.streamingBlocksBySessionId[sessionId]) {
         state.streamingBlocksBySessionId[sessionId] = [];
       }
-      state.streamingBlocksBySessionId[sessionId][index] = {
+      const blocks = state.streamingBlocksBySessionId[sessionId];
+      const closedAt = startedAt ?? Date.now();
+      for (let i = 0; i < index; i++) {
+        const prev = blocks[i];
+        if (prev && prev.stoppedAt === undefined) {
+          prev.stoppedAt = closedAt;
+          delete prev.jsonScan;
+        }
+      }
+      blocks[index] = {
         type: blockType,
         text: blockType === "text" ? "" : undefined,
         thinking: blockType === "thinking" ? "" : undefined,
@@ -218,9 +293,10 @@ const messagesSlice = createSlice({
         text?: string;
         thinking?: string;
         partialJson?: string;
+        receivedAt?: number;
       }>
     ) {
-      const { sessionId, index, text, thinking, partialJson } = action.payload;
+      const { sessionId, index, text, thinking, partialJson, receivedAt } = action.payload;
       const blocks = state.streamingBlocksBySessionId[sessionId];
       if (!blocks) return;
       const block = blocks[index];
@@ -233,7 +309,28 @@ const messagesSlice = createSlice({
       }
       if (partialJson !== undefined && block.partialJson !== undefined) {
         block.partialJson += partialJson;
+        if (block.stoppedAt === undefined && partialJson.length > 0) {
+          const scan = (block.jsonScan ??= { depth: 0, inString: false, escape: false, started: false });
+          if (advanceJsonScan(scan, partialJson) && isCompleteJsonObject(block.partialJson)) {
+            block.stoppedAt = receivedAt ?? Date.now();
+            delete block.jsonScan;
+          }
+        }
       }
+    },
+    stopContentBlock(
+      state,
+      action: PayloadAction<{
+        sessionId: string;
+        index: number;
+        stoppedAt?: number;
+      }>
+    ) {
+      const { sessionId, index, stoppedAt } = action.payload;
+      const block = state.streamingBlocksBySessionId[sessionId]?.[index];
+      if (!block || block.stoppedAt !== undefined) return;
+      block.stoppedAt = stoppedAt ?? Date.now();
+      delete block.jsonScan;
     },
     clearStreamingContent(state, action: PayloadAction<string>) {
       delete state.streamingBlocksBySessionId[action.payload];
@@ -310,11 +407,13 @@ export const {
   setSessionError,
   addUserMessage,
   addAssistantMessage,
+  addEventMessage,
   addToolResult,
   appendToolOutput,
   upsertInvocation,
   startContentBlock,
   appendContentDelta,
+  stopContentBlock,
   clearStreamingContent,
   setPendingApproval,
   clearPendingApproval,

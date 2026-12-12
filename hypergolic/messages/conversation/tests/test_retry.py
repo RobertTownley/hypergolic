@@ -73,30 +73,26 @@ async def _run_stream(client, broadcast, messages=None, session=None):
         )
 
 
-def _midstream_error(error_type: str = "api_error") -> APIStatusError:
-    """The exception the SDK builds from a terminal `error` SSE event."""
-    return APIStatusError(
-        message=f"{{'type': 'error', 'error': {{'type': '{error_type}'}}}}",
-        response=MagicMock(status_code=200),
-        body={"type": "error", "error": {"type": error_type, "message": "boom"}},
-    )
+def _status_error(status_code: int, error_type: str | None = None) -> APIStatusError:
+    body = {"type": "error", "error": {"type": error_type, "message": "boom"}} if error_type else None
+    return APIStatusError(message="err", response=MagicMock(status_code=status_code), body=body)
 
 
 def test_retryability_classification():
     for error_type in ("api_error", "overloaded_error", "timeout_error"):
-        assert _is_retryable_status(_midstream_error(error_type))
-    assert not _is_retryable_status(_midstream_error("invalid_request_error"))
-    # No body: classified by status code.
-    assert _is_retryable_status(APIStatusError(message="x", response=MagicMock(status_code=529), body=None))
-    assert _is_retryable_status(APIStatusError(message="x", response=MagicMock(status_code=504), body=None))
-    assert not _is_retryable_status(APIStatusError(message="x", response=MagicMock(status_code=403), body=None))
-    # Mid-stream stalls and connection resets must be retryable (regression guards).
+        assert _is_retryable_status(_status_error(200, error_type))
+    assert not _is_retryable_status(_status_error(200, "invalid_request_error"))
+    assert _is_retryable_status(_status_error(529))
+    assert _is_retryable_status(_status_error(504))
+    assert _is_retryable_status(_status_error(403))
+    assert not _is_retryable_status(_status_error(403, "permission_error"))
+    assert not _is_retryable_status(_status_error(401))
     assert issubclass(httpx2.ReadTimeout, tuple(RETRYABLE_EXCEPTIONS))
     assert issubclass(httpx2.RemoteProtocolError, tuple(RETRYABLE_EXCEPTIONS))
 
 
 @pytest.mark.parametrize("exc", [
-    _midstream_error(),
+    _status_error(200, "api_error"),
     httpx2.RemoteProtocolError("peer closed connection without sending complete message body"),
     httpx2.ReadTimeout("stalled"),
 ], ids=["midstream-provider-error", "remote-protocol-error", "read-timeout"])
@@ -174,12 +170,7 @@ async def test_sleep_with_cancellation_aborts_on_interrupt():
 
 
 async def test_stream_response_pins_cache_control_on_last_message(broadcast):
-    """The ephemeral breakpoint must be stamped onto the last message block.
-
-    Proxies like LiteLLM drop the top-level `cache_control` request kwarg, so
-    the message-layer breakpoint is our only prompt-cache anchor (skills mutate
-    the tools/system prefix mid-session). Guard it against silent removal.
-    """
+    """The ephemeral breakpoint is stamped onto the last block without mutating input."""
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
     messages: list[MessageParam] = [
         {"role": "user", "content": "first"},
@@ -190,37 +181,42 @@ async def test_stream_response_pins_cache_control_on_last_message(broadcast):
     kwargs = client.messages.stream.call_args.kwargs
     assert "cache_control" not in kwargs
     sent = kwargs["messages"]
-    last_blocks = sent[-1]["content"]
-    assert last_blocks[-1]["cache_control"] == {"type": "ephemeral"}
-    assert "cache_control" not in last_blocks[0]
-    breakpoints = [
-        b for msg in sent
-        for b in (msg["content"] if isinstance(msg["content"], list) else [])
-        if "cache_control" in b
+    assert sent[-1]["content"] == [
+        {"type": "text", "text": "a"},
+        {"type": "text", "text": "b", "cache_control": {"type": "ephemeral"}},
     ]
-    assert len(breakpoints) == 1
-
-
-async def test_request_adds_no_text_after_the_breakpoint(broadcast):
-    client = _client_with_streams(_FakeStream(final=build_assistant_message()))
-    messages: list[MessageParam] = [{"role": "user", "content": [{"type": "text", "text": "a"}]}]
-    await _run_stream(client, broadcast, messages)
-
-    last_blocks = client.messages.stream.call_args.kwargs["messages"][-1]["content"]
-    assert last_blocks == [{"type": "text", "text": "a", "cache_control": {"type": "ephemeral"}}]
-    assert messages[0]["content"] == [{"type": "text", "text": "a"}]
+    assert messages[-1]["content"] == [{"type": "text", "text": "a"}, {"type": "text", "text": "b"}]
 
 
 @contextmanager
-def _bedrock_env(client=None, **overrides):
-    """Patch retry's provider resolution to simulate a Bedrock provider."""
-    provider = MagicMock(uses_aws_auth=True, sso_profile="rr-nonprod")
+def _provider_env(client=None, *, uses_aws_auth: bool = False, **overrides):
+    provider = MagicMock(
+        uses_aws_auth=uses_aws_auth,
+        sso_profile="rr-nonprod" if uses_aws_auth else None,
+    )
     provider.client.return_value = client
     with ExitStack() as stack:
         stack.enter_context(patch(f"{RETRY}._provider", lambda session: provider))
         for name, value in overrides.items():
             stack.enter_context(patch(f"{RETRY}.{name}", value))
         yield
+
+
+async def test_stream_response_retries_gateway_403_with_fresh_client(broadcast):
+    final = build_assistant_message()
+    stale_client = _client_with_streams(_FakeStream(raise_on_iter=_status_error(403)))
+    fresh_client = _client_with_streams(_FakeStream(final=final))
+    reset = MagicMock()
+
+    with _provider_env(
+        client=fresh_client,
+        reset_client_cache=reset,
+        _sleep_with_cancellation=AsyncMock(),
+    ):
+        assert await _run_stream(stale_client, broadcast) is final
+    reset.assert_called_once()
+    assert stale_client.messages.stream.call_count == 1
+    assert fresh_client.messages.stream.call_count == 1
 
 
 def _sso_error():
@@ -237,7 +233,8 @@ async def test_stream_response_recovers_from_expired_sso(broadcast):
     login = AsyncMock(return_value=True)
     reset = MagicMock()
 
-    with _bedrock_env(
+    with _provider_env(
+        uses_aws_auth=True,
         attempt_sso_login=login,
         reset_client_cache=reset,
         client=fresh_client,
@@ -250,7 +247,7 @@ async def test_stream_response_recovers_from_expired_sso(broadcast):
 async def test_stream_response_raises_actionable_error_when_login_fails(broadcast):
     dead_client = _client_with_streams()
     dead_client.messages.stream = MagicMock(side_effect=_sso_error())
-    with _bedrock_env(attempt_sso_login=AsyncMock(return_value=False)):
+    with _provider_env(uses_aws_auth=True, attempt_sso_login=AsyncMock(return_value=False)):
         with pytest.raises(RuntimeError, match="aws sso login --profile rr-nonprod"):
             await _run_stream(dead_client, broadcast)
 
@@ -280,27 +277,24 @@ async def test_thinking_config_reaches_the_request(broadcast):
     }
 
 
-async def test_role_output_format_constrains_the_final_message(broadcast):
-    from hypergolic.output import REVIEW_OUTPUT
+async def test_effort_sent_as_output_config(broadcast):
+    from hypergolic.config.models import DEFAULT_MODELS
 
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
-    with patch(f"{RETRY}.role_output_format", return_value=None):
-        await _run_stream(client, broadcast)
+    await _run_stream(client, broadcast)
     assert "output_config" not in client.messages.stream.call_args.kwargs
 
+    medium = DEFAULT_MODELS[1].model_copy(update={"effort": "medium"})
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
-    with patch(f"{RETRY}.role_output_format", return_value=REVIEW_OUTPUT) as mock_fmt:
+    with patch(f"{RETRY}.resolve_model", return_value=medium):
         await _run_stream(client, broadcast)
-    mock_fmt.assert_called_once_with("generalist", is_child=False)
-    assert client.messages.stream.call_args.kwargs["output_config"] == {
-        "format": {"type": "json_schema", "schema": REVIEW_OUTPUT.to_json_schema()},
-    }
+    assert client.messages.stream.call_args.kwargs["output_config"] == {"effort": "medium"}
 
-    child = build_session(sid="c1", project_id="p1", project_path="/tmp/p", parent_id="p-parent")
+    override = build_session(effort="low")
     client = _client_with_streams(_FakeStream(final=build_assistant_message()))
-    with patch(f"{RETRY}.role_output_format", return_value=REVIEW_OUTPUT) as mock_fmt:
-        await _run_stream(client, broadcast, session=child)
-    mock_fmt.assert_called_once_with("generalist", is_child=True)
+    with patch(f"{RETRY}.resolve_model", return_value=medium):
+        await _run_stream(client, broadcast, session=override)
+    assert client.messages.stream.call_args.kwargs["output_config"] == {"effort": "low"}
 
 
 async def test_stream_response_retries_without_thinking_on_rejection(broadcast):

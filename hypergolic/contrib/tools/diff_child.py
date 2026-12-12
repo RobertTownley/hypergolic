@@ -1,7 +1,7 @@
 """Dynamic diff_child tool.
 
 Injected into a parent session when one or more of its concluded children
-has a surviving worktree branch. Lets the parent see what a child's
+has a surviving workspace branch. Lets the parent see what a child's
 branch changed (relative to the parent's branch) *before* deciding
 whether to merge or discard via ``merge_child``.
 
@@ -18,7 +18,6 @@ from hypergolic.commands.argv import positional
 from hypergolic.contrib.tools.diff_format import (
     EXCLUDED_NOTE,
     EXCLUDED_PATHSPECS,
-    MAX_INLINE_DIFF_CHARS,
     fetch_diff_instruction,
 )
 from hypergolic.contrib.tools.merge_child import (
@@ -30,6 +29,7 @@ from hypergolic.contrib.tools.merge_child import (
 from hypergolic.git.commands import async_run_git_command
 from hypergolic.git.sandbox_integrate import fetch_child_ref
 from hypergolic.harness.primitives.approval import always
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.schemas import Session
@@ -38,16 +38,16 @@ logger = logging.getLogger(__name__)
 
 
 def _parent_workspace(parent_session: Session) -> Path:
-    assert parent_session.worktree_path, "diff_child requires the parent's workspace"
-    return Path(parent_session.worktree_path)
+    assert parent_session.workspace_path, "diff_child requires the parent's workspace"
+    return Path(parent_session.workspace_path)
 
 
 def build_diff_child_tool(parent_session: Session) -> Tool | None:
-    candidates = find_merge_candidates(parent_session.id, parent_session.worktree_branch)
+    candidates = find_merge_candidates(parent_session.id, parent_session.workspace_branch)
     if not candidates:
         return None
 
-    parent_branch = parent_session.worktree_branch or parent_session.base_branch
+    parent_branch = parent_session.workspace_branch or parent_session.base_branch
     DiffChildInput = child_input_schema(candidates)
 
     async def run(inp: Any, ctx: ToolContext) -> ToolResult:
@@ -64,10 +64,10 @@ def build_diff_child_tool(parent_session: Session) -> Tool | None:
             )
 
         project_path = _parent_workspace(ctx.session)
-        child = await fetch_child_ref(ctx.session, candidate.worktree_branch, project_path)
+        child = await fetch_child_ref(ctx.session, candidate.workspace_branch, project_path)
         if child is None:
             return ToolResult.text(
-                f"Child branch `{candidate.worktree_branch}` was not "
+                f"Child branch `{candidate.workspace_branch}` was not "
                 "preserved on the host; nothing to diff.",
                 is_error=True,
             )
@@ -84,7 +84,7 @@ def build_diff_child_tool(parent_session: Session) -> Tool | None:
             )
         if not stat_result.stdout.strip():
             return ToolResult.text(
-                f"No diff: `{candidate.worktree_branch}` has no commits "
+                f"No diff: `{candidate.workspace_branch}` has no commits "
                 f"beyond `{parent_branch}`.",
             )
 
@@ -94,13 +94,13 @@ def build_diff_child_tool(parent_session: Session) -> Tool | None:
         diff = diff_result.stdout if diff_result.returncode == 0 else ""
 
         header = (
-            f"Diff of `{candidate.worktree_branch}` against `{parent_branch}`:"
+            f"Diff of `{candidate.workspace_branch}` against `{parent_branch}`:"
             f"\n\n```\n{stat_result.stdout.strip()}\n```"
         )
-        if diff.strip() and len(diff) <= MAX_INLINE_DIFF_CHARS:
+        if diff.strip():
             body = f"{EXCLUDED_NOTE}\n\n```diff\n{diff}\n```"
         else:
-            body = fetch_diff_instruction(span, diff_is_empty=not diff.strip())
+            body = fetch_diff_instruction(span)
         return ToolResult.text(f"{header}\n\n{body}")
 
     return Tool(
@@ -115,8 +115,8 @@ def build_diff_child_tool(parent_session: Session) -> Tool | None:
         argv=positional("child_session_id"),
         usage="diff_child <child_session_id>",
         run=run,
+        eval_behavior=always_execute,
         approval=always("ALLOW"),
-        requires_worktree=True,
     )
 
 

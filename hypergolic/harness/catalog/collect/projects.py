@@ -6,6 +6,7 @@ import yaml
 
 from hypergolic.harness.catalog.collect.skills import add_skills
 from hypergolic.harness.catalog.collect.tools import add_tools
+from hypergolic.harness.catalog.collect.watchers import add_watchers
 from hypergolic.harness.catalog.collect.workflows import add_workflows
 from hypergolic.harness.catalog.content import generated_body, prompt_body
 from hypergolic.harness.catalog.graph import Graph
@@ -40,9 +41,16 @@ def add_project(graph: Graph, project: Project) -> None:
     relations = [
         *graph.link(ref, "skill", "skill", add_skills(graph, project.skills, scope)),
         *graph.link(ref, "tool", "tool", add_tools(graph, project.tools, scope)),
+        *graph.link(ref, "watcher", "watcher", add_watchers(graph, project.watchers, scope)),
         *graph.link(ref, "workflow", "workflow", add_workflows(graph, project.workflows, scope)),
     ]
     details = {"git root": project.git_root, "land mode": project.land_mode}
+    if project.extension_dir is not None:
+        details["extension"] = project.extension_dir or "."
+    if project.extension_sha is not None:
+        details["extension sha"] = project.extension_sha[:12]
+    if project.load_error is not None:
+        details["load error"] = project.load_error
     try:
         sandbox = project.resolved_sandbox
     except Exception:

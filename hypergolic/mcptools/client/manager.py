@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 from contextlib import AsyncExitStack
+from pathlib import Path
 from typing import Any
 
 from mcp import types as mcp_types
@@ -44,11 +45,18 @@ class MCPManager:
         self._lock = asyncio.Lock()
 
     def get_available_servers(self, project_path: str | None = None) -> dict[str, tuple[MCPServerConfig, str]]:
-        raw_servers = get_app()._mcp_servers
-        return {
-            name: (MCPServerConfig.model_validate(config), "user")
-            for name, config in raw_servers.items()
-        }
+        app = get_app()
+        servers: dict[str, tuple[MCPServerConfig, str]] = {}
+        if project_path:
+            resolved_target = Path(project_path).expanduser().resolve()
+            for project in app.projects:
+                if Path(project.path).expanduser().resolve() == resolved_target:
+                    for name, cfg in project._mcp_servers.items():
+                        servers[name] = (MCPServerConfig.model_validate(cfg), "project")
+                    break
+        for name, cfg in app._mcp_servers.items():
+            servers[name] = (MCPServerConfig.model_validate(cfg), "user")
+        return servers
 
     def is_connected(self, server_name: str) -> bool:
         return server_name in self._servers

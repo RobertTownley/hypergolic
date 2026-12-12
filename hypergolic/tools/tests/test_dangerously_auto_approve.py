@@ -53,7 +53,7 @@ async def _noop(inp, ctx):
 
 def _tool(**kwargs: Any) -> Tool:
     defaults: dict[str, Any] = dict(
-        id="t1", name="Test", description="d", input_schema=_DummyInput, run=_noop,
+        id="t1", name="Test", description="d", input_schema=_DummyInput, run=_noop, approval="ALLOW",
     )
     defaults.update(kwargs)
     return Tool(**defaults)

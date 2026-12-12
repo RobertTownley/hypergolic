@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeftIcon, BanIcon, CheckIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeftIcon, BanIcon, CheckIcon, MessageSquareIcon } from "lucide-react";
 import { Spinner } from "@/shared/components";
 import { DiffTotals, FileItemRow, TreeSection } from "@/git/FileTree";
 import type { PendingApproval } from "@/store/messagesSlice";
 import { useMergeReview } from "./useMergeReview";
 import { ReviewDiff } from "./ReviewDiff";
+import { ReviewThreadCard } from "./ReviewThreadCard";
 import { MergeCandidateBar } from "./MergeCandidateBar";
 import { MergeDescription } from "./MergeDescription";
 import { useApprovalDisplayed } from "@/hooks/useApprovalDisplayed";
@@ -58,6 +59,7 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
     viewed,
     viewedCount,
     comments,
+    threads,
     diffMode,
     overallNote,
     setOverallNote,
@@ -67,6 +69,10 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
     handleSetDiffMode,
     handleAddComment,
     handleRemoveComment,
+    handleAskQuestion,
+    handleAskFollowup,
+    handleAddThreadComment,
+    handleRemoveThreadComment,
     handleClose,
     handleApprove,
     handleRequestChanges,
@@ -110,6 +116,59 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
   const [msgSubject, msgBody] = splitMessage(commitMessage);
   const description = ((approval?.toolInput?.description as string) ?? "").trim();
   const [msgExpanded, setMsgExpanded] = useState(!description);
+  const [generalAskOpen, setGeneralAskOpen] = useState(false);
+  const [generalQuestion, setGeneralQuestion] = useState("");
+  const [askingGeneral, setAskingGeneral] = useState(false);
+  const [generalAskError, setGeneralAskError] = useState<string | null>(null);
+
+  const generalThreads = useMemo(
+    () => threads.filter((t) => !t.path),
+    [threads],
+  );
+  const threadCommentCount = useMemo(
+    () =>
+      threads.reduce(
+        (sum, t) => sum + t.items.filter((i) => i.kind === "comment").length,
+        0,
+      ),
+    [threads],
+  );
+  const totalComments = comments.length + threadCommentCount;
+
+  const submitGeneralQuestion = useCallback(
+    async (raw: string): Promise<boolean> => {
+      const trimmed = raw.trim();
+      if (!trimmed || askingGeneral) return false;
+      setAskingGeneral(true);
+      setGeneralAskError(null);
+      try {
+        await handleAskQuestion({ question: trimmed });
+        setGeneralQuestion("");
+        setGeneralAskOpen(false);
+        diffAreaRef.current?.scrollTo?.({ top: 0, behavior: "smooth" });
+        return true;
+      } catch (err) {
+        setGeneralAskError(err instanceof Error ? err.message : "Failed to ask question");
+        return false;
+      } finally {
+        setAskingGeneral(false);
+      }
+    },
+    [askingGeneral, handleAskQuestion],
+  );
+
+  const handleBarAsk = useCallback(async () => {
+    if (overallNote.trim()) {
+      const text = overallNote.trim();
+      const ok = await submitGeneralQuestion(text);
+      if (ok) {
+        setOverallNote("");
+      }
+      return;
+    }
+    setGeneralAskOpen(true);
+    diffAreaRef.current?.scrollTo?.({ top: 0, behavior: "smooth" });
+  }, [overallNote, setOverallNote, submitGeneralQuestion]);
 
   return (
     <div className={styles.root} aria-label="Merge review">
@@ -200,6 +259,9 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
               renderFile={(node, depth) => {
                 const f = node.file;
                 if (!f) return null;
+                const fileNoteCount =
+                  comments.filter((c) => c.path === f.path).length +
+                  threads.filter((t) => t.path === f.path).length;
                 return (
                   <FileItemRow
                     key={f.path}
@@ -209,14 +271,19 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
                     onSelect={() => selectFile(f.path)}
                     actions={null}
                     leading={
-                      <span
-                        className={`${styles.viewedDot} ${viewed[f.path] ? styles.viewedDotOn : ""}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleToggleViewed(f.path);
-                        }}
-                        title="Toggle viewed"
-                      />
+                      <span className={styles.fileLeading}>
+                        <span
+                          className={`${styles.viewedDot} ${viewed[f.path] ? styles.viewedDotOn : ""}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleViewed(f.path);
+                          }}
+                          title="Toggle viewed"
+                        />
+                        {fileNoteCount > 0 && (
+                          <span className={styles.fileNoteBadge}>{fileNoteCount}</span>
+                        )}
+                      </span>
                     }
                   />
                 );
@@ -232,6 +299,61 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
         </div>
 
         <div className={styles.diffArea} ref={diffAreaRef} tabIndex={-1}>
+          {(generalThreads.length > 0 || generalAskOpen || generalAskError) && (
+            <div className={styles.generalThreadsSection}>
+              {generalAskError && (
+                <div className={styles.threadError}>{generalAskError}</div>
+              )}
+              {generalThreads.map((t) => (
+                <ReviewThreadCard
+                  key={t.id}
+                  thread={t}
+                  onAskFollowup={handleAskFollowup}
+                  onAddComment={handleAddThreadComment}
+                  onRemoveComment={handleRemoveThreadComment}
+                />
+              ))}
+              {generalAskOpen && (
+                <div className={styles.commentEditor}>
+                  <textarea
+                    className={styles.commentTextarea}
+                    value={generalQuestion}
+                    onChange={(e) => setGeneralQuestion(e.target.value)}
+                    placeholder="Ask a question about this merge…"
+                    autoFocus
+                    rows={2}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && generalQuestion.trim()) {
+                        e.preventDefault();
+                        void submitGeneralQuestion(generalQuestion);
+                      }
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        setGeneralAskOpen(false);
+                      }
+                    }}
+                  />
+                  <div className={styles.commentEditorActions}>
+                    <button
+                      type="button"
+                      className={styles.smallBtn}
+                      onClick={() => setGeneralAskOpen(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.smallBtn} ${styles.smallBtnAsk}`}
+                      disabled={!generalQuestion.trim() || askingGeneral}
+                      onClick={() => void submitGeneralQuestion(generalQuestion)}
+                    >
+                      Ask
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {loading && (
             <div className={styles.centered}><Spinner size="large" /></div>
           )}
@@ -267,8 +389,13 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
                 file={selectedFile}
                 mode={diffMode}
                 comments={comments}
+                threads={threads}
                 onAddComment={handleAddComment}
                 onRemoveComment={handleRemoveComment}
+                onAskQuestion={approval ? handleAskQuestion : undefined}
+                onAskFollowup={handleAskFollowup}
+                onAddThreadComment={handleAddThreadComment}
+                onRemoveThreadComment={handleRemoveThreadComment}
               />
             </>
           )}
@@ -277,16 +404,36 @@ export function MergeReviewTakeover({ sessionId, approval }: MergeReviewTakeover
 
       {approval && (
         <div className={styles.actionBar}>
-          <span className={styles.commentCount}>
-            {comments.length > 0 &&
-              `${comments.length} inline comment${comments.length === 1 ? "" : "s"} queued`}
-          </span>
+          {totalComments > 0 && (
+            <span className={styles.commentCount}>
+              {totalComments} inline comment{totalComments === 1 ? "" : "s"} queued
+            </span>
+          )}
+          {threads.length > 0 && (
+            <span className={styles.threadCount}>
+              {threads.length} Q&amp;A thread{threads.length === 1 ? "" : "s"}
+            </span>
+          )}
           <input
             className={styles.overallInput}
             value={overallNote}
             onChange={(e) => setOverallNote(e.target.value)}
-            placeholder="Overall feedback (optional) — inline comments will be attached…"
+            placeholder="Overall feedback or question (optional)…"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && overallNote.trim()) {
+                e.preventDefault();
+                void handleBarAsk();
+              }
+            }}
           />
+          <button
+            type="button"
+            className={styles.askBarBtn}
+            disabled={askingGeneral}
+            onClick={() => void handleBarAsk()}
+          >
+            <MessageSquareIcon size={14} /> Ask
+          </button>
           <div className={styles.spacer} />
           <button className={styles.dangerBtn} onClick={handleRequestChanges}>
             <BanIcon /> Request changes

@@ -22,11 +22,11 @@ def _load_session(session_id: str) -> DBSession:
 
 def _repo_path_for(session_row: DBSession) -> Path:
     if (
-        session_row.worktree_path
-        and session_row.worktree_status == "ready"
-        and Path(session_row.worktree_path).exists()
+        session_row.workspace_path
+        and session_row.workspace_status == "ready"
+        and Path(session_row.workspace_path).exists()
     ):
-        return Path(session_row.worktree_path)
+        return Path(session_row.workspace_path)
 
 
     try:
@@ -43,7 +43,7 @@ def resolve_repo_path(session_id: str) -> Path:
 def resolve_repo_and_base(session_id: str) -> tuple[Path, str]:
     session_row = _load_session(session_id)
     path = _repo_path_for(session_row)
-    live = str(path) == (session_row.worktree_path or "")
+    live = str(path) == (session_row.workspace_path or "")
     base = session_row.base_branch
     return path, f"origin/{base}" if live else base
 

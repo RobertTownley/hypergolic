@@ -63,7 +63,7 @@ def app_slot(session: Session, project: Project) -> RepoSlot:
 def harness_slot(session: Session) -> RepoSlot:
     """The session's /harness clone. Raises SandboxGitError when the harness
     isn't a usable repo (then no clone was provisioned either)."""
-    assert session.worktree_branch
+    assert session.workspace_branch
     base = harness_base_branch()
     if base is None:
         raise SandboxGitError(
@@ -75,7 +75,7 @@ def harness_slot(session: Session) -> RepoSlot:
         workdir="/harness",
         host_repo=config.HARNESS_DIR,
         base_branch=base,
-        session_branch=harness_session_branch(session.worktree_branch),
+        session_branch=harness_session_branch(session.workspace_branch),
         ref_scope="harness",
     )
 
@@ -97,7 +97,7 @@ async def exec_repo_git(
             tool_id=SANDBOX_TOOL_ID,
             command=script,
             timeout=timeout,
-            project_root=session.worktree_path,
+            project_root=session.workspace_path,
             container=workspace_service(project),
         )
     except (SandboxError, SandboxUnavailableError) as exc:
@@ -118,10 +118,10 @@ async def running_container(session: Session, project: Project) -> str:
     return container
 
 
-async def assert_sandbox_worktree_clean(
+async def assert_sandbox_workspace_clean(
     session: Session, project: Project, workdir: str = "/app",
 ) -> None:
-    """Raise SandboxGitError unless the in-container worktree is clean."""
+    """Raise SandboxGitError unless the in-container workspace is clean."""
     # `set -e` semantics by hand: a failing `git status` must surface as a
     # nonzero exit (SandboxGitError), never read as "clean".
     script = (
@@ -137,7 +137,7 @@ async def assert_sandbox_worktree_clean(
     out = (await exec_repo_git(session, project, script)).strip()
     if out:
         raise SandboxGitError(
-            "The worktree has uncommitted changes or an in-progress "
+            "The workspace has uncommitted changes or an in-progress "
             f"operation:\n{out}"
         )
 
@@ -218,7 +218,7 @@ async def reconcile_after_land(
 ) -> bool:
     """Move the container checkout onto the freshly landed base tip.
 
-    Only when the worktree is clean and HEAD is the commit that just landed —
+    Only when the workspace is clean and HEAD is the commit that just landed —
     a dirty tree or a checkout elsewhere (agent pushed `other:<base>`) is the
     agent's business; git-native recovery (`git pull origin <base>`) works from
     either. Returns whether the checkout was moved.

@@ -11,7 +11,6 @@ from hypergolic.harness.app.core import App
 from hypergolic.harness.primitives.bundles import Role
 from hypergolic.harness.primitives.tool import Tool
 from hypergolic.harness.project import Project
-from hypergolic.output import CHAT_OUTPUT
 from tests._factories import build_skill, build_workflow
 
 
@@ -20,11 +19,11 @@ async def _noop(inp, ctx):
 
 
 def _tool(tid: str = "t1") -> Tool:
-    return Tool(id=tid, name=tid, description="d", run=_noop)
+    return Tool(approval="ALLOW", id=tid, name=tid, description="d", run=_noop)
 
 
 def _role(rid: str = "r1") -> Role:
-    return Role(id=rid, name=rid, prompt="test", output_format=CHAT_OUTPUT)
+    return Role(id=rid, name=rid, prompt="test")
 
 
 def _project(pid: str = "p1") -> Project:
@@ -35,6 +34,8 @@ def test_app_default_construction():
     app = App()
     assert app.truncate_token_threshold == DEFAULT_TRUNCATE_TOKEN_THRESHOLD
     assert app.default_model == "sonnet"
+    assert app.default_role == "generalist"
+    assert app.default_project is None
     assert app.utility_model == "haiku"
     assert app.models == DEFAULT_MODELS
     assert app.projects == []
@@ -46,9 +47,16 @@ def test_app_default_construction():
 
 
 def test_app_custom_construction():
-    app = App(truncate_token_threshold=100_000, default_model="opus")
+    app = App(
+        truncate_token_threshold=100_000,
+        default_model="opus",
+        default_role="reviewer",
+        default_project="proj-a",
+    )
     assert app.truncate_token_threshold == 100_000
     assert app.default_model == "opus"
+    assert app.default_role == "reviewer"
+    assert app.default_project == "proj-a"
 
 
 _PRICING = Pricing(input=1.0, output=2.0, cache_write=1.0, cache_read=0.1)

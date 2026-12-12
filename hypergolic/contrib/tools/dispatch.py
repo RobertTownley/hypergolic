@@ -21,24 +21,23 @@ from pydantic import Field
 from hypergolic.commands.argv import dispatch_argv
 from hypergolic.contrib.tools.child_session import (
     StartInput,
+    effort_choices,
+    effort_description,
     model_choices,
     model_description,
     run_child_op,
     start_session,
 )
+from hypergolic.harness.primitives.eval_behavior import always_execute
 from hypergolic.harness.primitives.results import ToolResult
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 
-_DISPATCH_RULES = """- The user can see your conversation, but strongly prefer to work autonomously
-- Your parent's prompt is your specification — follow it precisely
-- Be thorough but efficient
-- Your repo is a fresh clone cut from your parent's branch at its committed tip when you were dispatched — you see exactly what the parent had committed, nothing it hadn't. Commit your work, then land it with `git push origin HEAD:<your base branch>`, adding one `-o description=<markdown line>` per line of what changed and why; your parent reviews the merge and accepts or rejects it. Never delete your branch
-- When blocked on a question, `ask_user --to parent`, or `--to user` when it needs the user's judgment"""
-
-DISPATCH_PROMPT = (
-    "You are an agent dispatched to complete a task; your parent session waits until you end your turn.\n\n"
-    + _DISPATCH_RULES
-)
+DISPATCH_PROMPT = """# Dispatched session
+- Your parent's prompt is your specification
+- The user can see your conversation, but work autonomously
+- Your repos are fresh clones; work your parent hasn't committed is absent
+- When blocked, `ask_user --to parent`, or `--to user` when it needs the user's judgment
+"""
 
 
 def build_dispatch_tool(
@@ -60,10 +59,12 @@ def build_dispatch_tool(
     )
 
     ModelEnum = Enum("ModelEnum", model_choices(), type=str)
+    EffortEnum = Enum("EffortEnum", effort_choices(), type=str)
 
     class DispatchInput(StartInput):
         role: DispatchRoleEnum | None = None  # ty: ignore[incompatible-mutable-override]
         model: ModelEnum | None = Field(default=None, description=model_description())  # ty: ignore[incompatible-mutable-override]
+        effort: EffortEnum | None = Field(default=None, description=effort_description())  # ty: ignore[incompatible-mutable-override]
         child: bool = Field(
             default=True,
             description="True: child cut from your committed tip, reviewable via diff_child/merge_child. False: standalone top-level session",
@@ -105,14 +106,15 @@ def build_dispatch_tool(
         input_schema=DispatchInput,
         argv=dispatch_argv,
         usage=(
-            "dispatch [<role>] <prompt...> [--model M] [--attach PATH] [--standalone] [--project P] [--base B] "
-            "[--pins JSON] [--truncate-token-threshold=N] "
+            "dispatch [<role>] <prompt...> [--model M] [--effort E] [--attach PATH] [--standalone] [--project P] "
+            "[--base B] [--pins JSON] [--truncate-token-threshold=N] "
             "[--turn-compaction-floor-tokens=N] [--shape-grep-output=BOOL] | dispatch --reply <child> <text...> | "
             "dispatch --conclude <child> [--keep-branch] | dispatch --resume <request> --outcome "
             "approve|deny|escalate|mock|answer [--message TEXT] [--result TEXT [--error]]"
         ),
+        approval="ALLOW",
         run=run_dispatch,
-        requires_worktree=True,
+        eval_behavior=always_execute,
     )
 
 

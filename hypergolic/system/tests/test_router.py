@@ -7,6 +7,7 @@ from unittest.mock import patch
 from hypergolic import App, Bedrock, Model, Pricing
 from hypergolic.config.models import DEFAULT_MODELS, WEEKDAYS, WorkingHours
 from hypergolic.harness.app import state as app_state
+from hypergolic.sessions.usage import SessionUsage, set_session_usage
 
 
 def test_open_url_http_invokes_webbrowser(api_client):
@@ -57,8 +58,10 @@ def test_get_system_config_lists_default_models(api_client):
     resp = api_client.get("/api/system/config")
     assert resp.status_code == 200
     data = resp.json()
-    assert [m["key"] for m in data["models"]] == ["haiku", "sonnet", "opus", "fable"]
+    assert [m["key"] for m in data["models"]] == ["sonnet", "haiku", "opus", "fable"]
     assert [m["key"] for m in data["models"] if m["is_default"]] == ["sonnet"]
+    assert data["default_role"] == "generalist"
+    assert data["default_project"] is None
     assert isinstance(data["truncate_token_threshold"], int)
 
 
@@ -104,8 +107,9 @@ def test_get_system_config_describes_each_model(api_client, monkeypatch):
     neon = Pricing(input=3.0, output=15.0, cache_write=3.0, cache_read=0.15)
     app = App(
         models=[
-            Model(key="neon", label="Neon", id="neon-1", pricing=neon),
+            Model(key="neon", label="Neon", id="gemini-4-neon", pricing=neon, effort="medium"),
             Model(key="br", label="Bedrock Opus", id="b-1", provider=Bedrock(), pricing=neon),
+            Model(key="fast", label="Fast", id="f-1", pricing=neon, adaptive_thinking=False),
         ],
         default_model="br",
         utility_model="neon",
@@ -113,6 +117,42 @@ def test_get_system_config_describes_each_model(api_client, monkeypatch):
     monkeypatch.setattr(app_state, "_current_app", app)
     models = api_client.get("/api/system/config").json()["models"]
     assert models == [
-        {"key": "neon", "label": "Neon", "provider": "Anthropic", "pricing": neon.model_dump(), "is_default": False},
-        {"key": "br", "label": "Bedrock Opus", "provider": "Bedrock", "pricing": neon.model_dump(), "is_default": True},
+        {
+            "key": "br",
+            "label": "Bedrock Opus",
+            "provider": "Bedrock",
+            "pricing": neon.model_dump(),
+            "is_default": True,
+            "default_effort": None,
+            "supported_efforts": ["low", "medium", "high", "xhigh", "max"],
+        },
+        {
+            "key": "neon",
+            "label": "Neon",
+            "provider": "Anthropic",
+            "pricing": neon.model_dump(),
+            "is_default": False,
+            "default_effort": "medium",
+            "supported_efforts": ["low", "medium", "high"],
+        },
+        {
+            "key": "fast",
+            "label": "Fast",
+            "provider": "Anthropic",
+            "pricing": neon.model_dump(),
+            "is_default": False,
+            "default_effort": None,
+            "supported_efforts": [],
+        },
     ]
+
+
+def test_get_system_config_orders_models_by_default_then_usage_and_returns_defaults(api_client, monkeypatch):
+    app = App(default_model="haiku", default_role="researcher", default_project="proj-x")
+    monkeypatch.setattr(app_state, "_current_app", app)
+    set_session_usage(SessionUsage(models={"fable": 5, "opus": 2, "sonnet": 10}))
+
+    data = api_client.get("/api/system/config").json()
+    assert [m["key"] for m in data["models"]] == ["haiku", "sonnet", "fable", "opus"]
+    assert data["default_role"] == "researcher"
+    assert data["default_project"] == "proj-x"

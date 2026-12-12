@@ -1,9 +1,9 @@
 """`hypergolic run` — drive one headless session turn from the shell.
 
 Loads the harness fresh in this process (picking up uncommitted main.py /
-prompt / tool edits), creates a normal session with worktree + sandbox, runs a
+prompt / tool edits), creates a normal session with workspace + sandbox, runs a
 single turn with approvals auto-denied, and prints the final assistant
-content. `--no-conclude` keeps the worktree and container alive so follow-up
+content. `--no-conclude` keeps the workspace and container alive so follow-up
 runs (`--session CX...`) can iterate; the default tears both down.
 """
 from __future__ import annotations
@@ -30,13 +30,13 @@ from hypergolic.dispatch.state import register_turn_runner
 from hypergolic.enums import SessionStatus
 from hypergolic.git.commands import run_git_command
 from hypergolic.git.sandbox_repo import delete_hypergolic_ref
-from hypergolic.git.worktree_lifecycle import run_teardown, wait_for_ready
+from hypergolic.git.workspace_lifecycle import run_teardown, wait_for_ready
 from hypergolic.logging import setup_logging
 from hypergolic.mcptools.client.manager import get_mcp_manager
 from hypergolic.sandbox.manager.lifecycle import cleanup_session_sandboxes
 from hypergolic.schemas import Session
 from hypergolic.sessions.operations import (
-    clear_session_worktree_fields,
+    clear_session_workspace_fields,
     create_session,
     load_session,
 )
@@ -93,16 +93,16 @@ async def _conclude_session(session: Session) -> None:
     await asyncio.to_thread(set_session_status, session.id, SessionStatus.CONCLUDED)
     await asyncio.to_thread(set_concluded_at, session.id)
     await asyncio.to_thread(
-        clear_session_worktree_fields, session.id, clear_branch=True
+        clear_session_workspace_fields, session.id, clear_branch=True
     )
-    assert session.worktree_branch  # set at create_session, immutable after
+    assert session.workspace_branch  # set at create_session, immutable after
     await asyncio.to_thread(
         delete_hypergolic_ref,
-        session.project_path, session.project_id, session.worktree_branch,
+        session.project_path, session.project_id, session.workspace_branch,
     )
     # Synchronous (not schedule_teardown): this process exits right after, so
     # a daemon thread would be killed mid-removal.
-    await asyncio.to_thread(run_teardown, worktree_path=session.worktree_path)
+    await asyncio.to_thread(run_teardown, workspace_path=session.workspace_path)
     await cleanup_session_sandboxes(session.id)
 
 
@@ -149,7 +149,7 @@ async def _run_turn(
     broker = await start_broker()
 
     try:
-        # Sessions are created inside the running loop so the worktree ready-
+        # Sessions are created inside the running loop so the workspace ready-
         # event registers against it (wait_for_ready wakes via
         # call_soon_threadsafe).
         session: Session = await asyncio.to_thread(make_session)
@@ -208,8 +208,8 @@ def run(
     content_json: str | None = typer.Option(None, help="JSON content-block list for the user message."),
     session: str | None = typer.Option(None, "--session", "-s", help="Continue an open `hypergolic run` session."),
     model: str | None = typer.Option(None, "--model", "-M", help="Model key (default: the App's default_model)."),
-    base_branch: str | None = typer.Option(None, help="Branch the worktree is based on (default: project HEAD)."),
-    conclude: bool = typer.Option(True, help="Tear down worktree + sandbox after the turn. --no-conclude keeps them for follow-up runs."),
+    base_branch: str | None = typer.Option(None, help="Branch the workspace is based on (default: project HEAD)."),
+    conclude: bool = typer.Option(True, help="Tear down workspace + sandbox after the turn. --no-conclude keeps them for follow-up runs."),
     json_output: bool = typer.Option(False, "--json", help="Machine-readable output."),
 ) -> None:
     """Run one headless agent turn against the current harness config."""
@@ -243,9 +243,10 @@ def run(
             raise typer.Exit(2)
         make_session = lambda: existing  # noqa: E731
     else:
-        if not project:
+        project_ref = project or getattr(app, "default_project", None)
+        if not project_ref:
             raise typer.BadParameter("--project is required for a new session")
-        project_obj = _resolve_project(app, project)
+        project_obj = _resolve_project(app, project_ref)
         resolved_base = base_branch or _default_base_branch(project_obj.git_root)
         make_session = lambda: create_session(  # noqa: E731
             project_id=project_obj.id,
@@ -258,7 +259,7 @@ def run(
         session_obj, response, payloads = asyncio.run(
             _run_turn(make_session, user_message, conclude)
         )
-    except Exception as exc:  # e.g. worktree creation failed
+    except Exception as exc:  # e.g. workspace creation failed
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(1) from exc
     _emit(session_obj.id, response, payloads, json_output)

@@ -9,19 +9,24 @@ PROMPTS_DIR = Path(__file__).parent.parent / "contrib" / "prompts"
 DEFAULT_DATABASE_URL = "postgresql://hypergolic:hypergolic@127.0.0.1:54320/hypergolic"
 DEFAULT_OTEL_ENDPOINT = "http://127.0.0.1:54318"
 DEFAULT_GRAFANA_URL = "http://127.0.0.1:54330"
-DEFAULT_TRUNCATE_TOKEN_THRESHOLD = 200_000
+DEFAULT_ROLE_ID = "generalist"
+DEFAULT_TRUNCATE_TOKEN_THRESHOLD = 300_000
 DEFAULT_TURN_COMPACTION_FLOOR_TOKENS = 5_000
 
 # Hypergolic's own runtime state that should NOT be exposed to project
 # sandboxes (which bind-mount ~/.hypergolic read-only at /harness). Lives in
 # a sibling directory so the harness mount carries only configuration, never
-# credentials or worktree contents.
+# credentials or workspace contents.
 HARNESS_DIR = Path.home() / ".hypergolic"
 INTERNALS_DIR = Path.home() / ".hypergolic_internals"
 
 
 def sessions_internals_root() -> Path:
     return INTERNALS_DIR / "sessions"
+
+
+def workspaces_root() -> Path:
+    return INTERNALS_DIR / "workspaces"
 
 
 def session_internals_dir(session_id: str) -> Path:
@@ -44,17 +49,17 @@ class Settings(BaseSettings):
     # set explicitly to run against any other Postgres. The async runtime
     # uses asyncpg while migrations use psycopg, both derived from this URL.
     HYPERGOLIC_DATABASE_URL: str = DEFAULT_DATABASE_URL
+    HYPERGOLIC_HISTORY_DATABASE_URL: str = ""
     HYPERGOLIC_OTEL_ENDPOINT: str = DEFAULT_OTEL_ENDPOINT
     HYPERGOLIC_GRAFANA_URL: str = DEFAULT_GRAFANA_URL
     # Reaping tears down containers the DB says are orphaned; a process
     # whose DB is a throwaway (the test suite) must never do that.
     HYPERGOLIC_SANDBOX_REAP: bool = True
-    HYPERGOLIC_WORKTREES_ROOT: str = str(INTERNALS_DIR / "worktrees")
 
     # Trusted-host autonomy mode. When true:
     #   - every REQUIRE_APPROVAL decision (harness tools, MCP tools, workflow
     #     transition gates) is auto-approved — nothing pauses for a human
-    #   - project sandboxes are never created (worktrees still are); the
+    #   - project sandboxes are never created (workspaces still are); the
     #     sandbox `cmd` tool is removed and start_sandbox refuses to run
     #   - the structured `git` tool is removed (shell git works fine outside
     #     the sandbox) and every session — including children — gets the

@@ -20,7 +20,7 @@ export function useOpenHarnessSession() {
       ).unwrap();
       const baseBranch = current || branches[0] || "";
       if (!baseBranch) {
-        // Repo has no branches (no commits) — can't root a worktree. Bail.
+        // Repo has no branches (no commits) — can't root a workspace. Bail.
         return;
       }
       const result = await dispatch(

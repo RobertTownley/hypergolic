@@ -119,7 +119,7 @@ async def await_approval(
             # The full originating string, so a destructive clause chained after
             # the approved command is visible rather than hidden.
             "command": originating_command(record),
-            "invocation": " ".join([command.id, *body.argv]),
+            "invocation": " ".join([body.command, *body.argv]),
             "cwd": body.cwd,
             "container": record.container,
             "arguments": payload,

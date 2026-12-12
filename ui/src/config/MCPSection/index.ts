@@ -1,1 +1,0 @@
-export { MCPSection } from "./MCPSection";

@@ -1,4 +1,10 @@
 from hypergolic.contrib import contrib_path
+from hypergolic.contrib.roles.conclusions import (
+    EDITOR_CONCLUSION,
+    RESEARCH_CONCLUSION,
+    TASK_CONCLUSION,
+)
+from hypergolic.contrib.roles.review import REVIEW_CONCLUSION
 from hypergolic.contrib.skills.registry import (
     REVIEWER_SKILLS,
     code_quality_skill,
@@ -11,16 +17,10 @@ from hypergolic.contrib.skills.registry import (
     writing_prompts_skill,
 )
 from hypergolic.contrib.tools.command import command_tool
+from hypergolic.contrib.tools.land import LandTool
 from hypergolic.contrib.tools.review import ReviewTool
-from hypergolic.contrib.tools.ui_token import mint_ui_token_tool
 from hypergolic.contrib.workflows import ALL_CONTRIB_WORKFLOWS
 from hypergolic.harness.primitives.bundles import Role
-from hypergolic.output import (
-    EDITOR_OUTPUT,
-    RESEARCH_OUTPUT,
-    REVIEW_OUTPUT,
-    TASK_OUTPUT,
-)
 
 generalist_role = Role(
     id="generalist",
@@ -28,7 +28,7 @@ generalist_role = Role(
     prompt_path=contrib_path("prompts/roles/generalist.md"),
     tools=[
         command_tool,
-        mint_ui_token_tool,
+        LandTool,
     ],
     skills=[
         git_skill,
@@ -41,7 +41,6 @@ generalist_role = Role(
     ],
     workflows=ALL_CONTRIB_WORKFLOWS,
     dispatch_targets=["generalist", "worker", "researcher", "editor"],
-    output_format=None,
 )
 
 worker_role = Role(
@@ -50,8 +49,9 @@ worker_role = Role(
     prompt_path=contrib_path("prompts/roles/worker.md"),
     tools=[
         ReviewTool,
+        LandTool,
     ],
-    output_format=TASK_OUTPUT,
+    conclusion_schema=TASK_CONCLUSION,
 )
 
 reviewer_role = Role(
@@ -59,14 +59,14 @@ reviewer_role = Role(
     name="Reviewer",
     prompt_path=contrib_path("prompts/roles/reviewer.md"),
     skills=REVIEWER_SKILLS,
-    output_format=REVIEW_OUTPUT,
+    conclusion_schema=REVIEW_CONCLUSION,
 )
 
 researcher_role = Role(
     id="researcher",
     name="Researcher",
     prompt_path=contrib_path("prompts/roles/researcher.md"),
-    output_format=RESEARCH_OUTPUT,
+    conclusion_schema=RESEARCH_CONCLUSION,
 )
 
 editor_role = Role(
@@ -75,7 +75,7 @@ editor_role = Role(
     prompt_path=contrib_path("prompts/roles/editor.md"),
     skills=[writing_prompts_skill],
     max_dispatches_per_session=5,
-    output_format=EDITOR_OUTPUT,
+    conclusion_schema=EDITOR_CONCLUSION,
 )
 
 ALL_CONTRIB_ROLES = [

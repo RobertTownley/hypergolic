@@ -33,7 +33,7 @@ When `dispatch` offers the `editor` role, dispatch one before publishing. Give i
 
 ## Keep it true
 - Document only what exists
-- Point to the source of truth (code, `--help`, Notion) instead of restating it
+- Point to the source of truth (code, `--help`, the ticket tracker) instead of restating it
 
 ## Examples
 - Bad: "**Quality**: current convention isn't necessarily right." Bold label, nothing to act on

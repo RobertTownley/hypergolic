@@ -1,6 +1,7 @@
 import { useAppSelector } from "@/store";
 import { selectIsSessionStreaming, selectStreamingBlocksForSession } from "@/store/selectors";
-import { LiveTurn } from "@/chat/Ledger";
+import { LiveTurn, Elapsed } from "@/chat/Ledger";
+import { Spinner } from "@/shared/components/Spinner";
 import { StreamingIndicator } from "./StreamingIndicator";
 import styles from "./ChatView.module.css";
 
@@ -20,11 +21,29 @@ export function StreamingSection({ sessionId, isTruncating, isRetrying }: Stream
 
   if (!streaming) return null;
   const mode = isRetrying ? "retrying" : isTruncating ? "truncating" : "thinking";
-  if (blocks.length === 0) return <StreamingIndicator mode={mode} />;
+  const defined = blocks.filter(Boolean);
+  if (defined.length === 0) return <StreamingIndicator mode={mode} />;
+  const allStopped = defined.every((b) => b.stoppedAt !== undefined);
+  const lastStoppedAt = allStopped
+    ? defined.reduce((max, b) => Math.max(max, b.stoppedAt ?? 0), 0)
+    : undefined;
   return (
     <>
       <LiveTurn blocks={blocks} />
-      {isRetrying ? <StreamingIndicator mode="retrying" /> : <div className={styles.activeBar} />}
+      {isRetrying ? (
+        <StreamingIndicator mode="retrying" />
+      ) : (
+        <>
+          {allStopped && (
+            <div className={styles.generatingRow} data-testid="generating-indicator">
+              <Spinner size="small" />
+              <span>Generating…</span>
+              {lastStoppedAt !== undefined && lastStoppedAt > 0 && <Elapsed since={lastStoppedAt} />}
+            </div>
+          )}
+          <div className={styles.activeBar} />
+        </>
+      )}
     </>
   );
 }

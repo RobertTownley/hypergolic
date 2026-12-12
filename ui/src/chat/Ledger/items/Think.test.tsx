@@ -11,19 +11,37 @@ const long = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n");
 const box = (container: HTMLElement) => container.querySelector<HTMLElement>("[style*='--sb-lines']");
 
 describe("Think", () => {
-  it("folds to its concluding sentence on one line with a token estimate", () => {
-    render(<Think text={"I need the base URLs first. Then check the registry."} />);
-    const line = screen.getByRole("button");
-    expect(line.textContent).toContain("Then check the registry.");
-    expect(line.textContent).toMatch(/~\d+ tok/);
-    expect(screen.queryByTestId("md")).toBeNull();
-  });
-
-  it("opens into a bounded box holding the whole reasoning", () => {
+  it("renders expanded by default in a bounded box with a token estimate", () => {
     const { container } = render(<Think text={long} />);
-    fireEvent.click(screen.getByRole("button"));
+    const head = screen.getByRole("button", { expanded: true });
+    expect(head.textContent).toContain("Thought");
+    expect(head.textContent).toMatch(/~\d+ tok/);
     expect(screen.getByTestId("md").textContent).toBe(long);
     expect(Number(box(container)!.style.getPropertyValue("--sb-lines"))).toBeGreaterThan(6);
+  });
+
+  it("collapses to its concluding sentence without splitting filenames and re-expands on click", () => {
+    render(
+      <Think
+        text={"**Analyzing Case Creation**\n\nFirst check `case_dao.py`. Then inspect `api/new_case.py` to grasp the flow."}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { expanded: true }));
+    const line = screen.getByRole("button", { expanded: false });
+    expect(line.textContent).toContain("Then inspect api/new_case.py to grasp the flow.");
+    expect(line.textContent).toMatch(/~\d+ tok/);
+    expect(screen.queryByTestId("md")).toBeNull();
+
+    fireEvent.click(line);
+    expect(screen.getByTestId("md")).toBeTruthy();
+  });
+
+  it("opens expanded when transitioning from live to finished", () => {
+    const { rerender } = render(<Think text={long} live />);
+    expect(screen.queryByTestId("md")).toBeNull();
+    rerender(<Think text={long} />);
+    expect(screen.getByRole("button", { expanded: true })).toBeTruthy();
+    expect(screen.getByTestId("md").textContent).toBe(long);
   });
 
   it("streams live inside a frosted tail viewport with token estimate and expands on click", () => {

@@ -1,4 +1,5 @@
 import asyncio
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -139,3 +140,62 @@ async def test_dispatch_raises_without_turn_runner():
             )
     finally:
         _state._turn_runner = original
+
+
+@pytest.mark.parametrize("project_id,pin", [("p-1", "pin/711835e00000"), ("other", "pin/711835e00000-")])
+def test_only_a_child_of_another_project_gets_a_per_child_host_pin(project_id, pin):
+    from unittest.mock import MagicMock
+
+    from hypergolic.dispatch import runner
+    from tests._factories import build_session
+
+    parent = build_session("p", project_id="p-1")
+    app = MagicMock()
+    app.find_project.return_value = MagicMock(path="/r")
+    with patch.object(runner, "get_app", return_value=app), patch.object(runner, "run_git_command"), patch.object(
+        runner, "create_session", side_effect=lambda **kw: kw,
+    ):
+        made: Any = runner._create_target(
+            parent, "generalist", "sonnet", None, True, project_id, {"app": "711835e" + "0" * 33}, None,
+            base="main",
+        )
+    assert made["base_branch"].startswith(pin) and (made["base_branch"] == pin) is (project_id == "p-1")
+
+
+def test_create_target_inherits_and_adapts_parent_effort():
+    from hypergolic import App, Model, Pricing
+    from hypergolic.dispatch import runner
+    from hypergolic.harness.project import Project
+    from tests._factories import build_session
+
+    pricing = Pricing(input=1.0, output=2.0, cache_write=1.0, cache_read=0.1)
+    app = App(
+        models=[
+            Model(key="opus", label="Opus", id="claude-opus", pricing=pricing),
+            Model(key="gem", label="Gem", id="gemini-4-neon", pricing=pricing, effort="medium"),
+            Model(key="haiku", label="Haiku", id="claude-haiku", pricing=pricing, adaptive_thinking=False),
+        ],
+        default_model="opus",
+        utility_model="haiku",
+    )
+    app.register_project(Project(id="p-1", name="P", description="d", git_root="/r"))
+    parent = build_session("p", project_id="p-1", model="opus", effort="max")
+
+    with patch.object(runner, "get_app", return_value=app), patch.object(
+        runner, "create_session", side_effect=lambda **kw: kw,
+    ):
+        same: Any = runner._create_target(parent, "generalist", None, None, True, None, {}, None)
+        clamped: Any = runner._create_target(parent, "generalist", "gem", None, True, None, {}, None)
+        dropped: Any = runner._create_target(parent, "generalist", "haiku", None, True, None, {}, None)
+        overridden: Any = runner._create_target(
+            parent, "generalist", "opus", None, True, None, {}, None, effort="low",
+        )
+        no_inherit: Any = runner._create_target(
+            parent, "generalist", "opus", None, True, None, {}, None, inherit_effort=False,
+        )
+
+    assert same["effort"] == "max"
+    assert clamped["effort"] == "high"
+    assert dropped["effort"] is None
+    assert overridden["effort"] == "low"
+    assert no_inherit["effort"] is None

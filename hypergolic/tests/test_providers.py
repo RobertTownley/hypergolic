@@ -170,9 +170,9 @@ def test_provider_names():
 
 
 def test_bedrock_converse_client_uses_the_configured_region(fresh_client_cache):
-    client = BedrockConverse(aws_region="us-east-2", headers={"x-a": "1"}).client()
+    client = BedrockConverse(aws_region="us-west-2", headers={"x-a": "1"}).client()
     assert isinstance(client, AsyncConverse)
-    assert client.region == "us-east-2"
+    assert client.region == "us-west-2"
 
 
 def test_default_models():

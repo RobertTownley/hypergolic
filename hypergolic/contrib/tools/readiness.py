@@ -135,5 +135,6 @@ readiness_probes_tool = Tool(
     argv=positional("tier"),
     usage="run_readiness_probes [<tier>]",
     timeout=300,
+    approval="ALLOW",
     run=_run,
 )

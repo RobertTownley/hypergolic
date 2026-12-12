@@ -32,7 +32,7 @@ async def _build_session_context(session: Session) -> SessionContextResponse:
     tool_infos: list[ToolInfo] = await asyncio.to_thread(command_tool_infos, session)
     all_skills = await asyncio.to_thread(resolve_session_skills, session)
     mcp_enabled = list(await asyncio.to_thread(get_enabled_servers, session.id))
-    activated = await asyncio.to_thread(activation_rows.skill_ids, session.id)
+    activated = await activation_rows.askill_ids(session.id)
     blocks = await build_prompt_blocks(session)
     return SessionContextResponse(
         tools=tool_infos,

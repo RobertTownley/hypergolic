@@ -1,6 +1,7 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { Annotation, GitReviewResponse, RepoScope } from "@/types/api";
 import { fetchGitReview, type CandidateSpan } from "@/api/git";
+import { fetchReviewThreads, type ReviewThread } from "@/api/reviewQuestions";
 import { dedupeCondition } from "@/store/dedupeThunk";
 import { addKeyedCases, asyncEntry, type AsyncEntry } from "@/store/asyncMap";
 
@@ -19,6 +20,10 @@ interface SessionReviewState {
   dismissedToolUseIds: Record<string, true>;
   viewed: Record<string, boolean>;
   comments: ReviewComment[];
+  threads: ReviewThread[];
+  threadsMutationSeq: number;
+  threadSeqById: Record<string, number>;
+  loadSeqByThunkId: Record<string, number>;
   annotations: Annotation[];
   selectedPath: string | null;
   diffMode: DiffMode;
@@ -49,6 +54,10 @@ function ensure(state: ReviewState, sessionId: string): SessionReviewState {
       dismissedToolUseIds: {},
       viewed: {},
       comments: [],
+      threads: [],
+      threadsMutationSeq: 0,
+      threadSeqById: {},
+      loadSeqByThunkId: {},
       annotations: [],
       selectedPath: null,
       diffMode: "unified",
@@ -68,6 +77,23 @@ interface LoadGitReviewArg {
   repoScope?: RepoScope;
   span?: CandidateSpan;
 }
+
+interface LoadReviewThreadsArg {
+  sessionId: string;
+  requestId: string;
+}
+
+export const loadReviewThreads = createAsyncThunk(
+  "review/loadReviewThreads",
+  async ({ sessionId, requestId }: LoadReviewThreadsArg) =>
+    fetchReviewThreads(sessionId, requestId),
+  {
+    condition: dedupeCondition<LoadReviewThreadsArg>(
+      "review/loadReviewThreads",
+      (arg) => `${arg.sessionId}:${arg.requestId}`,
+    ),
+  },
+);
 
 export const loadGitReview = createAsyncThunk(
   "review/loadGitReview",
@@ -120,6 +146,17 @@ const reviewSlice = createSlice({
     setOverallNote(state, action: PayloadAction<{ sessionId: string; note: string }>) {
       ensure(state, action.payload.sessionId).overallNote = action.payload.note;
     },
+    upsertReviewThread(state, action: PayloadAction<{ sessionId: string; thread: ReviewThread }>) {
+      const s = ensure(state, action.payload.sessionId);
+      s.threadsMutationSeq += 1;
+      s.threadSeqById[action.payload.thread.id] = s.threadsMutationSeq;
+      const idx = s.threads.findIndex((t) => t.id === action.payload.thread.id);
+      if (idx >= 0) {
+        s.threads[idx] = action.payload.thread;
+      } else {
+        s.threads.push(action.payload.thread);
+      }
+    },
     addAnnotation(state, action: PayloadAction<{ sessionId: string; annotation: Annotation }>) {
       ensure(state, action.payload.sessionId).annotations.push(action.payload.annotation);
     },
@@ -142,6 +179,42 @@ const reviewSlice = createSlice({
       data: (payload) => payload,
       failMessage: "Failed to fetch review",
     });
+    builder
+      .addCase(loadReviewThreads.pending, (state, action) => {
+        const s = ensure(state, action.meta.arg.sessionId);
+        s.loadSeqByThunkId[action.meta.requestId] = s.threadsMutationSeq;
+      })
+      .addCase(loadReviewThreads.fulfilled, (state, action) => {
+        const s = state.bySession[action.meta.arg.sessionId];
+        if (!s) return;
+        const startedSeq = s.loadSeqByThunkId[action.meta.requestId];
+        delete s.loadSeqByThunkId[action.meta.requestId];
+        if (startedSeq === undefined) return;
+
+        const targetReq = action.meta.arg.requestId;
+        const otherReqThreads = s.threads.filter((t) => t.request_id !== targetReq);
+        const existingById = new Map(
+          s.threads.filter((t) => t.request_id === targetReq).map((t) => [t.id, t]),
+        );
+        const merged: ReviewThread[] = [];
+        const seenIds = new Set<string>();
+        for (const incoming of action.payload) {
+          seenIds.add(incoming.id);
+          const localSeq = s.threadSeqById[incoming.id] ?? 0;
+          const existing = existingById.get(incoming.id);
+          merged.push(existing && localSeq > startedSeq ? existing : incoming);
+        }
+        for (const [id, existing] of existingById) {
+          if (!seenIds.has(id) && (s.threadSeqById[id] ?? 0) > startedSeq) {
+            merged.push(existing);
+          }
+        }
+        s.threads = [...otherReqThreads, ...merged];
+      })
+      .addCase(loadReviewThreads.rejected, (state, action) => {
+        const s = state.bySession[action.meta.arg.sessionId];
+        if (s) delete s.loadSeqByThunkId[action.meta.requestId];
+      });
   },
 });
 
@@ -154,6 +227,7 @@ export const {
   addComment,
   removeComment,
   setOverallNote,
+  upsertReviewThread,
   addAnnotation,
   removeAnnotation,
   clearAnnotations,

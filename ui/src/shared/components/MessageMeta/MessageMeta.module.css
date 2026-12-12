@@ -1,26 +1,43 @@
-.left,
-.right {
+.bar {
   position: absolute;
   top: 6px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   font-size: 11px;
   font-family: var(--font-mono);
   color: var(--meta-color, var(--color-text-muted));
   pointer-events: none;
   user-select: none;
   line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .left {
-  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .right {
-  right: 14px;
+  margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.seq {
+  flex-shrink: 0;
 }
 
 .usage {
   pointer-events: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -14,7 +14,7 @@ def test_empty_session_id_raises_400():
     assert "session_id" in exc.value.detail.lower()
 
 
-def test_falls_back_to_project_when_session_has_no_worktree():
+def test_falls_back_to_project_when_session_has_no_workspace():
     make_project(pid="p1", path="/tmp/base")
     sid = make_session(project_id="p1")
     assert resolve_repo_path(sid) == Path("/tmp/base")
