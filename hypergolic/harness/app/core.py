@@ -126,11 +126,69 @@ class App(SystemPromptMixin, OverridesMixin, ToolRegistryMixin, WatcherRegistryM
         self.models = updated
         self._models_by_key = by_key
 
-    def register_models(self, models: Iterable[Model]) -> None:
-        merged = (*self.models, *tuple(models))
+    def register_models(
+        self,
+        models: Iterable[Model],
+        *,
+        replace: bool = False,
+        default_model: str | None = None,
+        utility_model: str | None = None,
+    ) -> None:
+        incoming = tuple(models)
+        incoming_by_key = _index_models(incoming) if incoming else {}
+        if replace:
+            updated = [incoming_by_key.get(m.key, m) for m in self.models]
+            updated.extend(m for m in incoming if m.key not in self._models_by_key)
+            merged = tuple(updated)
+        else:
+            merged = (*self.models, *incoming)
         by_key = _index_models(merged)
+        next_default = (
+            _require_model_key(by_key, "default_model", default_model)
+            if default_model is not None
+            else self.default_model
+        )
+        next_utility = (
+            _require_model_key(by_key, "utility_model", utility_model)
+            if utility_model is not None
+            else self.utility_model
+        )
         self.models = merged
         self._models_by_key = by_key
+        self.default_model = next_default
+        self.utility_model = next_utility
+
+    def register_model(self, model: Model, *, replace: bool = False) -> None:
+        self.register_models((model,), replace=replace)
+
+    def override_model(self, key: str, /, **fields: object) -> Model:
+        existing = self.find_model(key)
+        if existing is None:
+            raise KeyError(f"Model '{key}' is not configured")
+        if "key" in fields and fields["key"] != key:
+            raise ValueError("Cannot change model key with override_model")
+        base = {name: getattr(existing, name) for name in Model.model_fields}
+        updated = Model.model_validate({**base, **fields})
+        self.register_model(updated, replace=True)
+        return updated
+
+    def remove_model(self, key: str) -> None:
+        if key not in self._models_by_key:
+            raise KeyError(f"Model '{key}' is not configured")
+        if len(self.models) == 1:
+            raise ValueError("Cannot remove the last configured model")
+        if key == self.default_model:
+            raise ValueError(f"Cannot remove default_model '{key}'; change default_model first")
+        if key == self.utility_model:
+            raise ValueError(f"Cannot remove utility_model '{key}'; change utility_model first")
+        self.models = tuple(m for m in self.models if m.key != key)
+        self._models_by_key = _index_models(self.models)
+
+    def set_default_model(self, key: str) -> None:
+        self.default_model = _require_model_key(self._models_by_key, "default_model", key)
+
+    def set_utility_model(self, key: str) -> None:
+        self.utility_model = _require_model_key(self._models_by_key, "utility_model", key)
 
     @overload
     def use[OptsT, ExportsT](

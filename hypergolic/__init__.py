@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from hypergolic.config.models import (
+        DEFAULT_MODELS,
         WEEKDAYS,
         Model,
         Pricing,
@@ -134,6 +135,7 @@ _EXPORTS = {
     "Plugin": "hypergolic.harness.extension",
     "PluginContext": "hypergolic.harness.extension",
     "run_in_project_sandbox": "hypergolic.sandbox.tool.project_exec",
+    "DEFAULT_MODELS": "hypergolic.config.models",
     "Model": "hypergolic.config.models",
     "Provider": "hypergolic.providers",
     "Anthropic": "hypergolic.providers",
@@ -150,6 +152,7 @@ _EXPORTS = {
 }
 
 __all__ = [
+    "DEFAULT_MODELS",
     "EFFORT_LEVELS",
     "WEEKDAYS",
     "Anthropic",

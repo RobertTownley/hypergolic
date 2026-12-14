@@ -16,7 +16,7 @@ GEMINI_EFFORT_LEVELS: tuple[Effort, ...] = ("low", "medium", "high")
 
 
 class Pricing(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     input: float
     output: float
@@ -25,7 +25,7 @@ class Pricing(BaseModel):
 
 
 class Model(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     key: str
     label: str
@@ -43,10 +43,12 @@ class Model(BaseModel):
     def _validate(self) -> Model:
         if self.prompt is not None and self.prompt_path is not None:
             raise ValueError(f"Model '{self.key}': set prompt or prompt_path, not both")
-        if self.efforts is not None and self.effort is not None and self.effort not in self.efforts:
-            raise ValueError(
-                f"Model '{self.key}': effort '{self.effort}' is not in efforts {self.efforts}"
-            )
+        if self.effort is not None:
+            supported = self.supported_efforts()
+            if self.effort not in supported:
+                raise ValueError(
+                    f"Model '{self.key}': effort '{self.effort}' is not in efforts {supported}"
+                )
         return self
 
     def supported_efforts(self) -> tuple[Effort, ...]:

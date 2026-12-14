@@ -60,3 +60,19 @@ def test_adapt_effort_and_output_config():
 
     mid_only = Model(key="m", label="M", id="m-1", pricing=_PRICING, efforts=("medium", "high"))
     assert mid_only.adapt_effort("low") == "medium"
+
+
+def test_model_validates_effort_against_supported_efforts():
+    with pytest.raises(ValueError, match="not in efforts"):
+        Model(key="g", label="G", id="gemini-4-neon", pricing=_PRICING, effort="max")
+    with pytest.raises(ValueError, match="not in efforts"):
+        Model(key="nt", label="NT", id="nt-1", pricing=_PRICING, adaptive_thinking=False, effort="high")
+
+
+def test_model_and_pricing_forbid_extra_fields():
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        Pricing.model_validate({"input": 1.0, "output": 2.0, "cache_write": 1.0, "cache_read": 0.1, "bogus": 1.0})
+    with pytest.raises(ValidationError):
+        Model.model_validate({"key": "x", "label": "X", "id": "x-1", "pricing": _PRICING, "bogus": "nope"})
