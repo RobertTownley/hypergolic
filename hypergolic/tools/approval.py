@@ -5,7 +5,6 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
-from hypergolic.config.settings import settings
 from hypergolic.harness.app.state import get_app
 from hypergolic.harness.bridge import evaluate_harness_approval
 from hypergolic.harness.primitives.approval import (
@@ -105,7 +104,6 @@ def session_decision(decision: ToolApprovalDecision, session: Session) -> ToolAp
     Every approval route (tool call, broker command, merge gate) applies this
     one function:
 
-    - ``HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE`` downgrades it to ``ALLOW``.
     - ``DELEGATE`` when a parent answers for the session (see
       :mod:`hypergolic.tools.approval_delegate`): the approval callback asks
       the parent, which may approve only a merge into the child's own base
@@ -118,8 +116,6 @@ def session_decision(decision: ToolApprovalDecision, session: Session) -> ToolAp
 
     if decision.decision != _REQUIRE_APPROVAL:
         return decision
-    if settings.HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE:
-        return ToolApprovalDecision(decision=_ALLOW)
     if can_delegate(session.id):
         return ToolApprovalDecision(decision=_DELEGATE)
     if getattr(session, "origin", None) == REVIEW_QUESTION_ORIGIN:
@@ -201,7 +197,7 @@ def resolve_mcp_policy(
             if project_policy
             else None
         )
-        if app_decision is not None and app_decision.decision == "ALLOW":
+        if app_decision is not None and app_decision.decision == _ALLOW:
             if proj_decision is not None and proj_decision.decision == _DENY:
                 return proj_decision
             return app_decision

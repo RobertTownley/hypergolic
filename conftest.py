@@ -21,11 +21,7 @@ for _var in (
     "GIT_OBJECT_DIRECTORY", "GIT_PREFIX",
 ):
     os.environ.pop(_var, None)
-for _var in (
-    "HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE", "HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE_COMMANDS",
-    "AWS_BEARER_TOKEN_BEDROCK",
-):
-    os.environ.pop(_var, None)
+os.environ.pop("AWS_BEARER_TOKEN_BEDROCK", None)
 
 _test_home = Path(tempfile.mkdtemp(prefix="hypergolic-test-home-"))
 atexit.register(shutil.rmtree, _test_home, ignore_errors=True)

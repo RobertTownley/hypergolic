@@ -17,7 +17,6 @@ from hypergolic.artifacts.router import router as artifacts_router
 from hypergolic.attachments.router import router as attachments_router
 from hypergolic.auth import readonly_session, redeem_bootstrap_token, verify_token
 from hypergolic.commands.broker import router as broker_router
-from hypergolic.config.settings import settings
 from hypergolic.docs.router import router as docs_router
 from hypergolic.files.harness_router import router as harness_files_router
 from hypergolic.files.router import router as files_router
@@ -144,11 +143,7 @@ async def _startup_steps(app: FastAPI) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if settings.HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE:
-        logger.warning(
-            "HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE is set: all approval gates "
-            "auto-approve and agents run unsandboxed on the host"
-        )
+
     # Started before the startup span so its stall spans stay root traces.
     lag_monitor = start_loop_lag_monitor()
     with tracer.start_as_current_span("server.startup", context=launch_context()):

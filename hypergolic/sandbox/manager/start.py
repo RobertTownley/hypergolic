@@ -3,7 +3,6 @@ import logging
 from collections.abc import Coroutine
 from pathlib import Path
 
-from hypergolic.config.settings import settings
 from hypergolic.sandbox.manager import docker, sandbox_rows
 from hypergolic.sandbox.manager.converge import _is_sandbox_ready, ensure_up
 from hypergolic.sandbox.manager.provisioning import (
@@ -66,12 +65,6 @@ async def start_sandbox(
     project_root: str,
     sandbox_id: str | None = None,
 ) -> str:
-    if settings.HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE:
-        raise SandboxError(
-            "HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE is set: sandboxes are "
-            "disabled; run commands on the host via cmd"
-        )
-
     sid = sandbox_id or tool_id
     if await session_ended(session_id):
         raise SandboxError(

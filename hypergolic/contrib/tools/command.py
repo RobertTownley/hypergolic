@@ -4,14 +4,14 @@ from pydantic import Field
 
 from hypergolic.commands.argv import host_argv
 from hypergolic.harness.primitives.approval import always
-from hypergolic.harness.primitives.results import CommandResult, InputSchema, ToolResult
+from hypergolic.harness.primitives.results import CommandResult, InputSchema
 from hypergolic.harness.primitives.tool import Tool, ToolContext
 from hypergolic.tools.approval_view import (
     ApprovalView,
     BadgeBlock,
     CodeBlock,
 )
-from hypergolic.tools.subprocess_util import format_exec_output, run_subprocess
+from hypergolic.tools.subprocess_util import run_subprocess
 
 
 class CommandInput(InputSchema):
@@ -38,12 +38,6 @@ async def run_host_command(inp: CommandInput, ctx: ToolContext) -> CommandResult
     return CommandResult(stdout=result.stdout, stderr=result.stderr, exit_code=result.returncode)
 
 
-async def run_command(inp: CommandInput, ctx: ToolContext) -> ToolResult:
-    result = await run_host_command(inp, ctx)
-    text = format_exec_output(result.stdout, result.stderr, result.exit_code)
-    return ToolResult.text(text, is_error=result.is_error)
-
-
 command_tool = Tool(
     id="host_cmd",
     tags=["host", "unsandboxed", "outside-sandbox", "escape-hatch"],
@@ -60,9 +54,4 @@ command_tool = Tool(
     ]),
 )
 
-# HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE variant: with no sandbox, the host shell
-# *is* `cmd` — same familiar id, and no description (the standard host-approval
-# line would misdirect the model).
-dangerous_command_tool = command_tool.model_copy(
-    update={"id": "cmd", "description": "", "run": run_command}
-)
+

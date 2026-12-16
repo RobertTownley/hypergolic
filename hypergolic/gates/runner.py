@@ -12,10 +12,18 @@ from __future__ import annotations
 import asyncio
 
 from hypergolic.gates.check import run_check
-from hypergolic.gates.model import AgenticReview, Check, Gate, Parallel, UserApproval
+from hypergolic.gates.model import (
+    AgenticReview,
+    Check,
+    Gate,
+    Parallel,
+    UserApproval,
+    ValidateHarness,
+)
 from hypergolic.gates.request import GateVerdict, LandRequest
 from hypergolic.gates.review import run_agentic_review
 from hypergolic.gates.user_approval import run_user_approval
+from hypergolic.gates.validate_harness import run_validate_harness
 
 
 async def run_pipeline(gates: list[Gate], req: LandRequest) -> GateVerdict:
@@ -33,6 +41,8 @@ async def _run_gate(gate: Gate, req: LandRequest) -> GateVerdict:
         results = await asyncio.gather(*(_run_gate(g, req) for g in gate.gates))
         lines = [line for r in results for line in r.lines]
         return GateVerdict(ok=all(r.ok for r in results), lines=lines)
+    if isinstance(gate, ValidateHarness):
+        return await run_validate_harness(req)
     if isinstance(gate, Check):
         return await run_check(gate, req)
     if isinstance(gate, AgenticReview):

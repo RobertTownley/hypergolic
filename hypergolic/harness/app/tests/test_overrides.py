@@ -172,9 +172,9 @@ def test_unknown_id_raises(call):
 
 
 def test_default_prompt_resolves_without_copied_contrib():
-    """A default skill's prompt resolves from the package even with no ~/.hypergolic copy."""
+    """A default role's prompt resolves from the package even with no ~/.hypergolic copy."""
     app = _app()
-    content = resolve_prompt(app.get_role("generalist"), app)
+    content = resolve_prompt(app.get_role("reviewer"), app)
     assert isinstance(content, str) and content
 
 

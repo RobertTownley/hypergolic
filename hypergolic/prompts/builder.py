@@ -2,7 +2,6 @@ import asyncio
 import logging
 from pathlib import Path
 
-from hypergolic.config.settings import settings
 from hypergolic.git.harness_repo import harness_base_branch
 from hypergolic.git.parent_land import visible_base
 from hypergolic.harness.app.state import get_app, role_conclusion_schema
@@ -52,12 +51,6 @@ def _egress_summary(egress) -> str:
 
 
 def _sandbox_context_lines(session: Session) -> list[str]:
-    if settings.HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE:
-        return [
-            "DANGEROUSLY_AUTO_APPROVE: no sandbox — cmd runs directly "
-            "on the host; approval gates auto-approve"
-        ]
-
     app = get_app()
     project = app.find_project(session.project_id)
     sandbox = project.resolved_sandbox if project else None
@@ -88,7 +81,11 @@ def _sandbox_context_lines(session: Session) -> list[str]:
 
 
 def _session_context_block(session: Session) -> PromptBlock | None:
+    from hypergolic.commands.registry import session_commands
+
     lines = _sandbox_context_lines(session)
+    if "host_cmd" in session_commands(session):
+        lines.append("Host commands: `host_cmd` (requires user approval; check `apropos` first)")
     if not lines:
         return None
     return PromptBlock(source="Session context", text="# Session Context\n" + "\n".join(lines) + "\n")

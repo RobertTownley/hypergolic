@@ -10,7 +10,6 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TypedDict, cast
 
-from hypergolic.config.settings import settings
 from hypergolic.git.workspace import workspace_branch_name, workspace_path_for
 from hypergolic.harness.app.state import app_context, get_app
 from hypergolic.sandbox.manager import reap, repo_creation
@@ -77,11 +76,6 @@ def _finish(session_id: str, status: WorkspaceStatus) -> None:
 
 
 def _require_sandbox_project(project_id: str):
-    if settings.HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE:
-        raise RuntimeError(
-            "HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE disables sandboxes, and "
-            "session workspaces are provisioned inside them."
-        )
     project = get_app().find_project(project_id)
     if project is None:
         raise RuntimeError(f"Unknown project {project_id!r}")

@@ -18,6 +18,5 @@ Choose the right layer:
 
 ## Landing changes
 1. Edit and commit in `/harness`.
-2. Run `validate_harness`.
-3. Run `git push origin main` from `/harness` to run merge gates and squash-land on `main`.
-4. Run `reload_harness` to apply changes without interrupting running sessions (`restart` is only for Hypergolic package changes).
+2. Run `git push origin main` from `/harness` to validate, run merge gates, and squash-land on `main`.
+3. Run `reload_harness` to apply changes without interrupting running sessions (`restart` is only for Hypergolic package changes).

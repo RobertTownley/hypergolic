@@ -24,8 +24,6 @@ if TYPE_CHECKING:
 from hypergolic.commands.argv import parser_for, usage_for
 from hypergolic.commands.docs import index_line
 from hypergolic.commands.tree import group_usage
-from hypergolic.config.settings import settings
-from hypergolic.contrib.tools.command import dangerous_command_tool
 from hypergolic.contrib.tools.diff_child import build_diff_child_tool
 from hypergolic.contrib.tools.dispatch import build_dispatch_tool
 from hypergolic.contrib.tools.evaluate import build_evaluate_tool
@@ -189,14 +187,8 @@ def sandbox_shell(session: Session) -> Tool | None:
     - A project with an explicit :class:`ProjectSandbox` registered its own
       ``cmd`` via ``configure_sandbox``; that one wins.
     - An unconfigured project resolves to the egress-denied default sandbox.
-    - A project that opted out (``configure_sandbox(None)``) has no shell, and
-      neither does a session running under
-      ``HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE``, where there is no sandbox at all
-      and the host shell takes the ``cmd`` id instead.
+    - A project that opted out (``configure_sandbox(None)``) has no shell.
     """
-
-    if settings.HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE:
-        return None if _commands_disabled() else dangerous_command_tool
 
     project = get_app().find_project(session.project_id)
     if project is None:
@@ -433,7 +425,7 @@ def session_commands(session: Session) -> dict[str, Tool]:
     _add_builtin_commands(commands, app, project, role, session, wf_state=wf_state)
     _add_fallback_commands(commands, session, wf_state=wf_state)
 
-    if settings.HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE or _commands_disabled():
+    if _commands_disabled():
         commands.pop("host_cmd", None)
 
     # The shell is the wire tool, not a command reachable from inside itself.
