@@ -190,17 +190,20 @@ def load_plugin(
 
     raw_target = Path(plugin_or_path).expanduser()
     if ref is None:
-        target = raw_target.resolve(strict=False)
-        if not (target / "plugin.py").is_file():
-            raise ExtensionError(f"No plugin.py in {target}")
-        repo = _try_git_root(target)
-        root = target
-        resolved_sha = None
+        raw = Path(os.path.abspath(raw_target))
+        repo = _try_git_root(raw)
         if repo is not None:
-            subdir = _relative_to_repo(target, Path("."), repo)
+            probe = _existing_ancestor(raw)
+            subdir = _relative_to_repo(probe, raw.relative_to(probe), repo)
+            target = repo / subdir
             override = _workspace_override(repo, subdir, "plugin.py")
-            if override is not None:
-                root = override
+            root = override if override is not None else target
+        else:
+            target = raw_target.resolve(strict=False)
+            root = target
+        if not (root / "plugin.py").is_file():
+            raise ExtensionError(f"No plugin.py in {root}")
+        resolved_sha = None
     else:
         repo, subdir, target = _resolve_git_target(plugin_or_path, "plugin.py")
         root, resolved_sha = _materialize_root(
@@ -452,7 +455,8 @@ def _checkout(
     caller_hint: str,
 ) -> tuple[Path, str]:
     sha, matched_ref = _resolve_ref_sha(repo, ref, caller_hint)
-    parent = config.INTERNALS_DIR / cache_bucket / hashlib.sha1(str(repo).encode()).hexdigest()[:12]
+    cache_key = hashlib.sha1(f"{repo}\0{subdir.as_posix()}".encode()).hexdigest()[:12]
+    parent = config.INTERNALS_DIR / cache_bucket / cache_key
     dest = parent / sha
     checkout_root = dest if subdir == Path(".") else dest / subdir
     if not (checkout_root / entry_filename).is_file():

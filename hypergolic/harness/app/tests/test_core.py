@@ -202,3 +202,76 @@ def test_working_hours_rejects_empty_or_bare_window(value):
 def test_working_hours_accepts_generator():
     hours = WorkingHours(start=time(12), end=time(17))
     assert App(working_hours=(w for w in [hours])).working_hours == (hours,)
+
+
+def _test_model(key: str, *, model_id: str | None = None) -> Model:
+    return Model(
+        key=key,
+        label=key.title(),
+        id=model_id or f"{key}-1",
+        pricing=Pricing(input=1.0, output=2.0, cache_write=1.0, cache_read=0.1),
+    )
+
+
+def test_register_models_replace_and_defaults():
+    app = App()
+    updated_sonnet = _test_model("sonnet", model_id="claude-sonnet-custom")
+    extra = _test_model("neon", model_id="gemini-4-neon")
+
+    app.register_models([updated_sonnet, extra], replace=True, default_model="neon", utility_model="haiku")
+
+    keys = [m.key for m in app.models]
+    assert keys.index("sonnet") == [m.key for m in DEFAULT_MODELS].index("sonnet")
+    assert keys[-1] == "neon"
+    assert app.find_model("sonnet") == updated_sonnet
+    assert app.default_model == "neon"
+    assert app.utility_model == "haiku"
+
+
+def test_register_models_rejects_duplicate_in_incoming_batch():
+    app = App()
+    with pytest.raises(ValueError, match="Duplicate model key"):
+        app.register_models([_test_model("x"), _test_model("x")], replace=True)
+
+
+def test_register_model_and_override_model():
+    app = App()
+    neon = _test_model("neon", model_id="gemini-4-neon")
+    app.register_model(neon)
+    assert app.find_model("neon") == neon
+
+    updated = app.override_model("neon", effort="high", label="Neon High")
+    assert updated.effort == "high"
+    assert updated.label == "Neon High"
+    assert app.find_model("neon") == updated
+
+    with pytest.raises(KeyError, match="not configured"):
+        app.override_model("missing", effort="low")
+    with pytest.raises(ValueError, match="Cannot change model key"):
+        app.override_model("neon", key="other")
+    with pytest.raises(ValueError, match="not in efforts"):
+        app.override_model("neon", effort="max")
+
+
+def test_remove_model_and_set_defaults():
+    app = App(models=[_test_model("a"), _test_model("b"), _test_model("c")], default_model="a", utility_model="b")
+    app.remove_model("c")
+    assert [m.key for m in app.models] == ["a", "b"]
+
+    with pytest.raises(KeyError, match="not configured"):
+        app.remove_model("c")
+    with pytest.raises(ValueError, match="default_model"):
+        app.remove_model("a")
+    with pytest.raises(ValueError, match="utility_model"):
+        app.remove_model("b")
+
+    app.set_default_model("b")
+    assert app.default_model == "b"
+    app.remove_model("a")
+    assert [m.key for m in app.models] == ["b"]
+
+    with pytest.raises(ValueError, match="last configured model"):
+        app.remove_model("b")
+
+    with pytest.raises(ValueError, match="not a configured model"):
+        app.set_utility_model("missing")

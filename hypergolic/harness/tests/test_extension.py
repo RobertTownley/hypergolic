@@ -374,3 +374,54 @@ def test_resolve_git_target_handles_samefile_alias(repo, monkeypatch):
         assert ext_mod._lookup_session_workspace(alias) == ws2
     finally:
         ext_mod.clear_session_workspaces()
+
+
+def test_two_plugins_in_same_repo_keep_separate_checkouts(tmp_path):
+    from hypergolic import App
+
+    plugin_repo = tmp_path / "monorepo"
+    plugin_repo.mkdir()
+    _git(plugin_repo, "init", "-q", "-b", "main")
+    for name in ("alpha", "beta"):
+        sub = plugin_repo / name
+        sub.mkdir()
+        (sub / "plugin.py").write_text(
+            "from hypergolic import Plugin\n"
+            f"plugin = Plugin(setup=lambda ctx: ({name!r}, ctx.root))\n"
+        )
+    _commit(plugin_repo)
+
+    app = App()
+    name_a, root_a = app.use(plugin_repo / "alpha")
+    name_b, root_b = app.use(plugin_repo / "beta")
+    assert name_a == "alpha"
+    assert name_b == "beta"
+    assert (root_a / "plugin.py").is_file()
+    assert (root_b / "plugin.py").is_file()
+    assert root_a.parent.parent != root_b.parent.parent
+
+
+def test_load_plugin_ref_none_honors_workspace_override_for_new_subdir(tmp_path):
+    from hypergolic import App
+    from hypergolic.harness import extension as ext_mod
+
+    host_repo = tmp_path / "host_repo"
+    host_repo.mkdir()
+    _git(host_repo, "init", "-q", "-b", "main")
+    (host_repo / "README.md").write_text("hi\n")
+    _commit(host_repo)
+
+    ws = tmp_path / "workspace"
+    sub = ws / "plugins" / "fresh"
+    sub.mkdir(parents=True)
+    (sub / "plugin.py").write_text(
+        "from hypergolic import Plugin\n"
+        "plugin = Plugin(setup=lambda ctx: 'from-workspace')\n"
+    )
+
+    app = App()
+    ext_mod.use_session_workspace(str(host_repo), str(ws))
+    try:
+        assert app.use(host_repo / "plugins" / "fresh", ref=None) == "from-workspace"
+    finally:
+        ext_mod.clear_session_workspaces()

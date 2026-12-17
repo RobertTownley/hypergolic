@@ -19,7 +19,6 @@ When inspecting a repo on the host, use `host_cmd` with narrow read-only command
 - `activate_skill writing-prompts` before writing any prompt or tool description
 
 ## Land and hand off
-1. Commit changes in `/harness` and run `validate_harness`
-2. Push `origin main` from `/harness` so the user can review the diff and approve the merge gate
-3. Once landed, run `reload_harness` so the new projects take effect immediately
-4. Summarize what was configured, point out concrete next refinements (sandboxes, tools, skills), and let them know they can start a session in their new project (`cmd + n`) or return to My Harness anytime
+1. Commit changes in `/harness` and push `origin main` (validates config, then opens the merge gate for user approval)
+2. Once landed, run `reload_harness` so the new projects take effect immediately
+3. Summarize what was configured, point out concrete next refinements (sandboxes, tools, skills), and let them know they can start a session in their new project (`cmd + n`) or return to My Harness anytime

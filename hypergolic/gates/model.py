@@ -91,6 +91,14 @@ class UserApproval(_Gate):
         return "user approval"
 
 
+class ValidateHarness(_Gate):
+    """Validate the candidate harness config (imports, validate_app, ty check)."""
+
+    @property
+    def label(self) -> str:
+        return "validate harness"
+
+
 class Parallel(_Gate):
     """Run child gates concurrently. Only non-interactive gates may nest."""
 
@@ -121,7 +129,7 @@ class Parallel(_Gate):
         return any(_child_applies(c, self, repo) for c in self.gates)
 
 
-Gate = Check | AgenticReview | UserApproval | Parallel
+Gate = Check | AgenticReview | UserApproval | ValidateHarness | Parallel
 
 
 def _child_applies(child: Check | AgenticReview, group: Parallel, repo: SandboxRepo) -> bool:

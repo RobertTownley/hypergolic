@@ -412,3 +412,19 @@ def test_to_system_blocks_pins_cache_control_on_shared_frozen_prefix():
         PromptBlock(source="Session context", text="   "),
     ]
     assert [i for i, b in enumerate(to_system_blocks(empty_tail)) if "cache_control" in b] == [0]
+
+
+def test_session_context_mentions_host_cmd_only_when_available():
+    from hypergolic.contrib.tools.command import command_tool
+
+    roles = [
+        Role(id="generalist", name="Generalist", tools=[command_tool]),
+        Role(id="worker", name="Worker"),
+    ]
+    _app(roles=roles)
+
+    gen_ctx = _build_session_context(_session(role="generalist"))
+    assert "Host commands: `host_cmd` (requires user approval; check `apropos` first)" in gen_ctx
+
+    worker_ctx = _build_session_context(_session(role="worker"))
+    assert "host_cmd" not in worker_ctx

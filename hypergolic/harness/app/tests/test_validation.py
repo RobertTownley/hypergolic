@@ -262,3 +262,13 @@ def test_validate_unregistered_default_project_error():
     app.register_role(Role(id="generalist", name="Generalist", prompt="test"))
     errors = validate_app(app)
     assert any("default_project 'missing-proj' is not a registered project" in e for e in errors)
+
+
+def test_validate_unconfigured_default_and_utility_models():
+    app = App()
+    app.register_role(Role(id="generalist", name="Generalist", prompt="test"))
+    app.default_model = "nonexistent-default"
+    app.utility_model = "nonexistent-utility"
+    errors = validate_app(app)
+    assert any("default_model 'nonexistent-default'" in e for e in errors)
+    assert any("utility_model 'nonexistent-utility'" in e for e in errors)

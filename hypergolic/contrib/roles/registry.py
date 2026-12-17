@@ -25,7 +25,6 @@ from hypergolic.harness.primitives.bundles import Role
 generalist_role = Role(
     id="generalist",
     name="Generalist",
-    prompt_path=contrib_path("prompts/roles/generalist.md"),
     tools=[
         command_tool,
         LandTool,

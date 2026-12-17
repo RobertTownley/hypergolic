@@ -32,11 +32,11 @@ def _relative(host_path: str | Path, root: Path) -> Path | None:
 
 
 def _extension_workspace_path(host_path: Path) -> str | None:
-    ext_cache = config.INTERNALS_DIR / "extensions"
-    rel_cache = _relative(host_path, ext_cache)
-    if rel_cache is not None and len(rel_cache.parts) >= 3:
-        in_repo = Path(*rel_cache.parts[2:])
-        return f"{WORKSPACE_MOUNT}/{in_repo.as_posix()}"
+    for bucket in ("extensions", "plugins"):
+        rel_cache = _relative(host_path, config.INTERNALS_DIR / bucket)
+        if rel_cache is not None and len(rel_cache.parts) >= 3:
+            in_repo = Path(*rel_cache.parts[2:])
+            return f"{WORKSPACE_MOUNT}/{in_repo.as_posix()}"
 
     from hypergolic.harness.app.state import get_app
 

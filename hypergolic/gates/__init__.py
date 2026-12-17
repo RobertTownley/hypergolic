@@ -6,6 +6,7 @@ from hypergolic.gates.model import (
     Parallel,
     SandboxRepo,
     UserApproval,
+    ValidateHarness,
     default_gates,
     default_harness_gates,
     pipeline_for,
@@ -13,6 +14,6 @@ from hypergolic.gates.model import (
 
 __all__ = [
     "AgenticReview", "Check", "Gate", "OnStaleBase", "Parallel",
-    "SandboxRepo", "UserApproval", "default_gates", "default_harness_gates",
-    "pipeline_for",
+    "SandboxRepo", "UserApproval", "ValidateHarness", "default_gates",
+    "default_harness_gates", "pipeline_for",
 ]

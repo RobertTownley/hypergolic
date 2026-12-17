@@ -56,18 +56,6 @@ class Settings(BaseSettings):
     # whose DB is a throwaway (the test suite) must never do that.
     HYPERGOLIC_SANDBOX_REAP: bool = True
 
-    # Trusted-host autonomy mode. When true:
-    #   - every REQUIRE_APPROVAL decision (harness tools, MCP tools, workflow
-    #     transition gates) is auto-approved — nothing pauses for a human
-    #   - project sandboxes are never created (workspaces still are); the
-    #     sandbox `cmd` tool is removed and start_sandbox refuses to run
-    #   - the structured `git` tool is removed (shell git works fine outside
-    #     the sandbox) and every session — including children — gets the
-    #     host shell, published as `cmd`
-    # Only set this on machines where the execution environment is fully
-    # trusted: the agent runs arbitrary shell commands on the host, with the
-    # server's credentials and network access, unattended.
-    HYPERGOLIC_DANGEROUSLY_AUTO_APPROVE: bool = False
 
     # Static AWS credentials for Bedrock/Mantle providers. If left
     # empty, the SDK uses the default AWS credential chain (env vars,

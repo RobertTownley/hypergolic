@@ -18,7 +18,7 @@ Create or edit a project extension (`app.extend`) or shared plugin (`app.use`). 
 - Mark machine-specific host mounts with `HostMount(..., optional=True)` so teammates without that directory can start the sandbox cleanly.
 - Register project-specific MCP servers with `project.register_mcp_server(...)` and `project.mcp_approval_policy`.
 
-## Validating and landing
-- Edit the extension in `/app`, not `/harness`, and run `validate_harness` to validate and type-check both `/harness` and your workspace extension edits.
-- Land extension changes through `/app`. Once merged to the target `ref` (default `"main"`, falling back to `"origin/main"`), run `reload_harness`.
+## Landing
+- Edit the extension in `/app`, not `/harness`, and land through `/app` — landing automatically validates and type-checks both `/harness` and the extension.
+- Once merged to the target `ref` (default `"main"`, falling back to `"origin/main"`), run `reload_harness`.
 - Pass `on_error="warn"` to `app.extend(...)` if you want missing dependencies or refs to degrade gracefully into validation errors instead of aborting `main.py` import.

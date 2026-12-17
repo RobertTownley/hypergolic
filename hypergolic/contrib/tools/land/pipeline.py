@@ -14,7 +14,7 @@ from hypergolic.gates.candidate import (
     tip_message,
 )
 from hypergolic.gates.config import gates_for
-from hypergolic.gates.model import LandMode, OnStaleBase, SandboxRepo
+from hypergolic.gates.model import LandMode, OnStaleBase, SandboxRepo, ValidateHarness
 from hypergolic.gates.request import GateVerdict, LandRequest
 from hypergolic.gates.runner import run_pipeline
 from hypergolic.git.archive import archive_ref_name
@@ -171,7 +171,8 @@ async def _gate_and_advance(
             message=message, pull_hint=dest.pull_hint,
         )
         if on_stale == "land":
-            gates = []  # already green; land the rebased candidate directly
+            # Already approved; keep harness validation on the rebased tree.
+            gates = [g for g in gates if isinstance(g, ValidateHarness)]
         lines.append(
             f"{shown} moved while gates ran; "
             + ("landing onto the new tip" if on_stale == "land" else "re-running gates")

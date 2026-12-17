@@ -196,6 +196,10 @@ def _review_gates(gates: list[Gate] | None) -> list[AgenticReview]:
 
 def _validate_models(app: App) -> list[str]:
     errors: list[str] = []
+    if app.find_model(app.default_model) is None:
+        errors.append(f"default_model '{app.default_model}' is not a configured model")
+    if app.find_model(app.utility_model) is None:
+        errors.append(f"utility_model '{app.utility_model}' is not a configured model")
     for model in app.models:
         if model.prompt_path:
             path = Path(model.prompt_path).expanduser()
