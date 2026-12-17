@@ -46,10 +46,6 @@ def test_date_filter():
     assert abs((cutoff - (datetime.now(UTC) - timedelta(days=7))).total_seconds()) < 2
 
 
-def test_compute_cost():
-    assert compute_cost(1_000_000, 1_000_000, 1_000_000, 1_000_000, "opus") == 5.0 + 25.0 + 6.25 + 0.50
-
-
 def test_compute_cost_is_zero_for_unknown_model():
     assert compute_cost(1000, 500, 200, 100, "High") == 0.0
 

@@ -59,7 +59,7 @@ async def test_replay_inherits_source_session_conditions_and_blocks():
     assert hydrated.project == "proj-src"
     assert hydrated.role_id == "reviewer"
     assert hydrated.model_key == "haiku"
-    assert hydrated.effort_level is None
+    assert hydrated.effort_level == "max"
     assert hydrated.pins == {"app": sha, "harness": "main"}
     assert captured["kwargs"]["initial_blocks"] == [img_block, txt_block]
     assert captured["kwargs"]["inherit_effort"] is False

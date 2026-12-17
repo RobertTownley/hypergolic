@@ -40,13 +40,13 @@ class AproposOutput(InputSchema):
     total: int = 0
 
 
-_BRIEF = 120
+_BRIEF = 140
 _BRIEF_USAGE = 84
 
 
 def _brief(text: str) -> str:
-    first = text.split(". ")[0].strip()
-    return first if len(first) <= _BRIEF else first[: _BRIEF - 1] + "\u2026"
+    text = text.strip()
+    return text if len(text) <= _BRIEF else text[: _BRIEF - 1] + "\u2026"
 
 
 def _brief_usage(usage: str) -> str:

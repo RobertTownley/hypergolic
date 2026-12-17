@@ -46,14 +46,14 @@ app = App(
             label="Claude Sonnet 5.5",
             id="claude-sonnet-5-5",
             provider=proxy,
-            pricing=Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30),
+            pricing=Pricing(input=2.0, output=10.0, cache_write=2.5, cache_read=0.10),
         ),
         Model(
             key="opus",
             label="Claude Opus 5.5",
             id="claude-opus-5-5",
             provider=proxy,
-            pricing=Pricing(input=5.0, output=25.0, cache_write=6.25, cache_read=0.50),
+            pricing=Pricing(input=4.0, output=20.0, cache_write=5.0, cache_read=0.20),
             prompt="Prefer small, reviewable commits.",
         ),
         Model(

@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from hypergolic.config.models import DEFAULT_MODELS, Model, Pricing
 from hypergolic.db.engine import get_db
 from hypergolic.db.models import DBSessionWorkflow, DBToolInvocation
 from hypergolic.harness.app.core import App
@@ -169,8 +170,11 @@ def test_patch_session_effort_updates_and_broadcasts(api_client, sid):
 
     assert api_client.patch("/api/sessions/missing", json={"effort": "low"}).status_code == 404
 
-    haiku_sid = make_session(sid="s-haiku", project_id="p1", model="haiku")
-    bad = api_client.patch(f"/api/sessions/{haiku_sid}", json={"effort": "low"})
+    pricing = Pricing(input=1.0, output=1.0, cache_write=1.0, cache_read=1.0)
+    plain = Model(key="plain", label="Plain", id="m", pricing=pricing, adaptive_thinking=False)
+    set_app(App(models=[*DEFAULT_MODELS, plain]))
+    plain_sid = make_session(sid="s-plain", project_id="p1", model="plain")
+    bad = api_client.patch(f"/api/sessions/{plain_sid}", json={"effort": "low"})
     assert bad.status_code == 400
     assert "does not support effort" in bad.json()["detail"]
 
